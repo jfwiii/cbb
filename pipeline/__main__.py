@@ -213,6 +213,30 @@ def cmd_seed_teams(args) -> int:
                         if n.get("full") and not r["names"].get("full"):
                             r["names"] = n
     rows = sorted(seen.values(), key=lambda r: (not r["conf"], r["key"]))
+    if args.append:
+        # Keep existing ids; add only teams whose key isn't there yet.
+        with open(args.out_csv, newline="") as fh:
+            existing = list(csv.DictReader(fh))
+        keys = {r.get("ncaa_key") or r["slug"] for r in existing}
+        slugs = {r["slug"] for r in existing}
+        next_id = max(int(r["team_id"]) for r in existing) + 1
+        added = []
+        with open(args.out_csv, "a", newline="") as fh:
+            w = csv.writer(fh)
+            for r in rows:
+                if r["key"] in keys:
+                    continue
+                n = r["names"]
+                slug = r["key"].removeprefix("name:")
+                if slug in slugs:
+                    slug = f"{slug}-{next_id}"
+                w.writerow([next_id, slug, (n.get("short") or slug).strip(), n.get("full") or "",
+                            n.get("char6") or "", "ncaa" if r["conf"] else "non-ncaa", r["key"]])
+                added.append((next_id, r["key"], "ncaa" if r["conf"] else "non-ncaa"))
+                slugs.add(slug)
+                next_id += 1
+        log(f"appended {len(added)} teams to {args.out_csv}: {added}")
+        return 0
     with open(args.out_csv, "w", newline="") as fh:
         w = csv.writer(fh)
         w.writerow(crosswalk.TEAMS_COLS)
@@ -270,6 +294,7 @@ def main(argv=None) -> int:
     common(p, needs_db=False)
     p.add_argument("--range", action="append", required=True, help="START:END, repeatable")
     p.add_argument("--out-csv", default="data/teams.csv")
+    p.add_argument("--append", action="store_true", help="keep existing ids; add new teams only")
     p.set_defaults(fn=cmd_seed_teams)
 
     p = sub.add_parser("export-teams", help="write data/teams.csv from the database")

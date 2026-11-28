@@ -1355,3 +1355,42 @@ team_id,slug,name,full_name,char6,kind,ncaa_key
 1354,williams-baptist,Williams Baptist,,,non-ncaa,williams-baptist
 1355,wright-st-lake,Wright St.-Lake,,,non-ncaa,wright-st-lake
 1356,york-ne,York (NE),,,non-ncaa,york-ne
+1357,bryn-athyn,Bryn Athyn,,BRYN,ncaa,bryn-athyn
+1358,fontbonne,Fontbonne,,FONTB,ncaa,fontbonne
+1359,northland,Northland,,NORTHL,ncaa,northland
+1360,academy-of-art,Academy of Art,,ACAART,non-ncaa,academy-of-art
+1361,berkeley-ny,Berkeley (NY),,,non-ncaa,berkeley-ny
+1362,bloomfield,Bloomfield,,BLOOMF,non-ncaa,bloomfield
+1363,bry-strat-syr,Bry. & Strat. (Syr.),,,non-ncaa,bry-strat-syr
+1364,camp-harrodsburg,Camp. Harrodsburg,,,non-ncaa,camp-harrodsburg
+1365,capilano,Capilano (CAN),,,non-ncaa,capilano
+1366,cent-christian-ks,Cent. Christian (KS),,,non-ncaa,cent-christian-ks
+1367,concordia-mi,Concordia (MI),,CONCMI,non-ncaa,concordia-mi
+1368,governors-st,Governors St.,,,non-ncaa,governors-st
+1369,graceland-ia,Graceland (IA),,GRALND,non-ncaa,graceland-ia
+1370,grand-view,Grand View,,GR VW,non-ncaa,grand-view
+1371,hope-intl,Hope Int'l,,HOPEIN,non-ncaa,hope-intl
+1372,johnson,Johnson (TN),,JHNSON,non-ncaa,johnson
+1373,johnson-wales-nc,JWU (Charlotte),,JOWANC,non-ncaa,johnson-wales-nc
+1374,lambton-can,Lambton (CAN),,,non-ncaa,lambton-can
+1375,limestone,Limestone,,LIMEST,non-ncaa,limestone
+1376,lsu-alexandria,LSU-Alexandria,,LSUALX,non-ncaa,lsu-alexandria
+1377,marian-ind,Marian (IN),,MRNIND,non-ncaa,marian-ind
+1378,middle-ga-st,Middle Ga. St.,,MGA ST,non-ncaa,middle-ga-st
+1379,multnomah-bible,Multnomah,,,non-ncaa,multnomah-bible
+1380,oregon-tech,Oregon Tech,,,non-ncaa,oregon-tech
+1381,penn-st-wilkes-barre,Penn St.-Wilkes Barre,,,non-ncaa,penn-st-wilkes-barre
+1382,philander-smith,Philander Smith,,PHISMI,non-ncaa,philander-smith
+1383,portland-bible,Portland Bible,,PORBIB,non-ncaa,portland-bible
+1384,shawnee-st,Shawnee St.,,SHAWST,non-ncaa,shawnee-st
+1385,sonoma-st,Sonoma St.,,SONOMA,non-ncaa,sonoma-st
+1386,southeastern-fl,Southeastern (FL),,SEUNIV,non-ncaa,southeastern-fl
+1387,southern-ore,Southern Ore.,,S ORE,non-ncaa,southern-ore
+1388,st-andrews,St. Andrews,,,non-ncaa,st-andrews
+1389,st-mary-ks,St. Mary (KS),,STMRKS,non-ncaa,st-mary-ks
+1390,taylor-university,Taylor (IN),,TAYLOR,non-ncaa,taylor-university
+1391,tex-am-texarkana,Tex. A&M-Texarkana,,,non-ncaa,tex-am-texarkana
+1392,texas-wesleyan,Texas Wesleyan,,TX WES,non-ncaa,texas-wesleyan
+1393,vancouver-island-cn,Vancouver Island,,,non-ncaa,vancouver-island-cn
+1394,wayland-baptist,Wayland Baptist,,WAYBAP,non-ncaa,wayland-baptist
+1395,xavier-la,Xavier (LA),,XAVLA,non-ncaa,xavier-la
