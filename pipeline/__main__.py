@@ -250,6 +250,35 @@ def cmd_seed_teams(args) -> int:
     return 0
 
 
+def purge_season(conn, sid: int) -> dict:
+    """Delete everything loaded for one season (e.g. to redo a broken backfill)."""
+    a, b = config.season_bounds(sid)
+    ids = "SELECT game_id FROM games WHERE season_id=?"
+    counts = {}
+    for t in ("player_game_box", "team_game_box", "game_quality", "pbp_raw_index", "predictions",
+              "watch_scores"):
+        counts[t] = conn.execute(f"DELETE FROM {t} WHERE game_id IN ({ids})", (sid,)).rowcount
+    counts["games"] = conn.execute("DELETE FROM games WHERE season_id=?", (sid,)).rowcount
+    counts["ratings_daily"] = conn.execute(
+        "DELETE FROM ratings_daily WHERE date BETWEEN ? AND ?", (a.isoformat(), b.isoformat())).rowcount
+    counts["model_meta"] = conn.execute("DELETE FROM model_meta WHERE season_id=?", (sid,)).rowcount
+    for t in ("team_seasons", "conferences", "player_seasons"):
+        counts[t] = conn.execute(f"DELETE FROM {t} WHERE season_id=?", (sid,)).rowcount
+    row = conn.execute("SELECT value FROM kv WHERE key='backfill_next'").fetchone()
+    if row and a.isoformat() <= json.loads(row[0])["start"] <= b.isoformat():
+        conn.execute("DELETE FROM kv WHERE key='backfill_next'")
+        counts["backfill_next"] = 1
+    conn.commit()
+    return counts
+
+
+def cmd_purge(args) -> int:
+    conn = db.connect(args.db)
+    log(f"purged season {args.season}: {purge_season(conn, args.season)}")
+    conn.execute("VACUUM")
+    return 0
+
+
 def cmd_export_teams(args) -> int:
     conn = db.connect(args.db)
     crosswalk.export_teams_csv(conn, Path(args.data_dir) / "teams.csv")
@@ -296,6 +325,11 @@ def main(argv=None) -> int:
     p.add_argument("--out-csv", default="data/teams.csv")
     p.add_argument("--append", action="store_true", help="keep existing ids; add new teams only")
     p.set_defaults(fn=cmd_seed_teams)
+
+    p = sub.add_parser("purge-season", help="delete one season's loaded data")
+    common(p)
+    p.add_argument("--season", type=int, required=True, help="season id (2025 = 2024-25)")
+    p.set_defaults(fn=cmd_purge)
 
     p = sub.add_parser("export-teams", help="write data/teams.csv from the database")
     common(p)

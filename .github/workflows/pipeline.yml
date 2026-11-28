@@ -37,6 +37,10 @@ on:
         description: "nightly: force a full-season schedule refresh"
         type: boolean
         default: false
+      purge_season:
+        description: "Delete this season's data first (e.g. 2025 = 2024-25), then run"
+        type: string
+        default: ""
 
 permissions:
   contents: write   # push gh-pages, create/upload Release assets
@@ -53,8 +57,10 @@ jobs:
     timeout-minutes: 350
     services:
       ncaa-api:
-        # Self-hosted henrygd/ncaa-api (ncaa.com route pattern), pinned.
-        image: henrygd/ncaa-api:3.2.0
+        # Self-hosted henrygd/ncaa-api (ncaa.com route pattern), pinned by digest to the
+        # 2026-09-17 "latest" build. 3.2.0 served past seasons under ncaa.com's legacy game
+        # ids, whose box score and play-by-play routes fail (broke the 2024-25 backfill).
+        image: henrygd/ncaa-api@sha256:4dce501f85a2f9d53e50d628b376bb1d4bf999860395fd7cb67ca8eb652b745a
         ports: ["3000:3000"]
     env:
       NCAA_API_BASE: http://localhost:3000
@@ -117,6 +123,10 @@ jobs:
           else
             echo "No database release yet: starting a fresh database."
           fi
+
+      - name: Purge a season
+        if: steps.gate.outputs.run == 'true' && inputs.purge_season != ''
+        run: python -m pipeline purge-season --season "${{ inputs.purge_season }}"
 
       - name: Ingest
         id: ingest
