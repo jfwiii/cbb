@@ -1,6 +1,6 @@
 "use client";
 import { useMemo, useState } from "react";
-import { f1, f3, fmtDate, pctColor, signed, useData } from "@/lib/data";
+import { f1, f3, fmtDate, pctColor, SHADE, signed, useData } from "@/lib/data";
 import { BetaBadge, CsvButton, DivTabs, Loading, Sparkline, TeamLink, Th, ValRank } from "@/components/ui";
 
 const COLS = [
@@ -32,7 +32,7 @@ export default function RatingsView({ div }) {
         <div className="sd">
           Opponent- and venue-adjusted efficiency, fitted separately for each division. AdjEM is points per 100
           possessions better than an average {div.toUpperCase()} team on a neutral court. Games against other
-          divisions count toward records only. Faded rows have fewer than 5 in-division games; hover a rank for its 80% range.
+          divisions count toward records only. Hover a rank for its 80% range.
         </div>
       </div>
       <Loading state={cur}>
@@ -63,7 +63,7 @@ function Table({ div, data, asof, setAsof, hist }) {
   }, [asof, hist.data, data]);
 
   const n = rows.length;
-  const shade = (rank, hb) => (hb == null || !rank ? undefined : pctColor(100 * (1 - (rank - 1) / Math.max(n - 1, 1)), 0.22));
+  const shade = (rank, hb) => (hb == null || !rank ? undefined : pctColor(100 * (1 - (rank - 1) / Math.max(n - 1, 1)), SHADE));
 
   const shown = useMemo(() => {
     let r = rows.filter((t) => (!confs.length || confs.includes(t.conf)) &&
@@ -118,7 +118,7 @@ function Table({ div, data, asof, setAsof, hist }) {
           </thead>
           <tbody>
             {shown.map((t) => (
-              <tr key={t.id} className={t.small ? "smallsample" : ""}>
+              <tr key={t.id} className={t.small ? "small" : ""}>
                 <td className="rkcell" title={t.rk_lo ? `80% range: ${t.rk_lo}–${t.rk_hi}` : undefined}>{t.rk}</td>
                 <td className="name sticky"><TeamLink slug={t.slug} name={t.name} /></td>
                 <td className="tl conf">{t.conf ? t.conf.toUpperCase() : "—"}</td>
@@ -135,6 +135,9 @@ function Table({ div, data, asof, setAsof, hist }) {
             ))}
           </tbody>
         </table>
+      </div>
+      <div className="legend">
+        Shading: rank within {div.toUpperCase()}, sky blue (bottom) → grey → orange (top). Dimmed numbers: fewer than 5 in-division games.
       </div>
     </>
   );

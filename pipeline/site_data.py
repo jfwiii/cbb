@@ -91,6 +91,7 @@ def build(conn: sqlite3.Connection, site: Path, sid: int, factor_result: dict) -
 
     players = season_players(conn, sid)
     meta_all = {}
+    div_ctx = {}
     for div in config.DIVISIONS:
         meta = conn.execute("SELECT * FROM model_meta WHERE season_id=? AND division=? AND "
                             "model_version=? ORDER BY date DESC LIMIT 1",
@@ -217,21 +218,32 @@ def build(conn: sqlite3.Connection, site: Path, sid: int, factor_result: dict) -
                  "twop_pct": True, "tp_pct": True, "tpar": None, "min_pct": None}
         ppct = {k: rank_pct({p["player_id"]: p[k] for p in div_players}, hb)
                 for k, hb in pkeys.items() if hb is not None}
+        usage_ref = usage_line([p for p in div_players if p["ortg"] is not None])
+        div_ctx[div] = {"cur": cur, "frow": frow, "fr": fr, "ft": ft, "meta": meta,
+                        "usage_ref": usage_ref}
         for t in cur:
             team_json(conn, site, sid, div, t, teams, rec, conf_rec, cur, frow.get(t), ft.get(t),
-                      fr, players.get(t, []), ppct, today)
+                      fr, players.get(t, []), ppct, today, usage_ref)
         files.append(f"teams/<slug>.json ({len(cur)} {div} teams)")
 
-    # ---- tonight -----------------------------------------------------------------
+    # ---- tonight + game detail ------------------------------------------------------
+    n_detail = 0
     for k in range(-3, 8):
         d = today + dt.timedelta(days=k)
-        _w(site / f"tonight/{d.isoformat()}.json", tonight(conn, sid, d, teams, rec))
+        slate = tonight(conn, sid, d, teams, rec)
+        _w(site / f"tonight/{d.isoformat()}.json", slate)
+        for g in slate["games"]:
+            gd = game_detail(conn, sid, g, teams, rec, div_ctx, players)
+            if gd:
+                _w(site / f"game/{g['id']}.json", gd)
+                n_detail += 1
     files.append("tonight/<date>.json (today-3 .. today+7)")
+    files.append(f"game/<id>.json ({n_detail} matchups)")
     return files
 
 
 def team_json(conn, site, sid, div, t, teams, rec, conf_rec, cur, frow, ft, fr, plist, ppct,
-              today):
+              today, usage_ref=None):
     tm = teams[t]
     v = cur[t]
     sched = []
@@ -317,6 +329,7 @@ def team_json(conn, site, sid, div, t, teams, rec, conf_rec, cur, frow, ft, fr, 
         "weights": fr["weights"],
         "schedule": sched,
         "players": pl,
+        "usage_ref": usage_ref,
     })
 
 
@@ -351,3 +364,125 @@ def tonight(conn, sid, d: dt.date, teams, rec) -> dict:
         })
     games.sort(key=lambda x: (x["watch"] is None, -(x["watch"] or 0), x["tip"] or ""))
     return {"date": d.isoformat(), "model_version": MODEL_VERSION, "beta": True, "games": games}
+
+
+def usage_line(plist: list[dict]) -> dict | None:
+    """Minutes-weighted least-squares line of ORtg on Usg% among qualified division players:
+    the typical efficiency at each usage level, as a reference for team charts."""
+    if len(plist) < 20:
+        return None
+    w = [p["min"] for p in plist]
+    x = [p["usg"] for p in plist]
+    y = [p["ortg"] for p in plist]
+    sw = sum(w)
+    mx = sum(wi * xi for wi, xi in zip(w, x)) / sw
+    my = sum(wi * yi for wi, yi in zip(w, y)) / sw
+    sxx = sum(wi * (xi - mx) ** 2 for wi, xi in zip(w, x))
+    sxy = sum(wi * (xi - mx) * (yi - my) for wi, xi, yi in zip(w, x, y))
+    slope = sxy / sxx if sxx else 0.0
+    return {"slope": round(slope, 3), "intercept": round(my - slope * mx, 2), "n": len(plist)}
+
+
+def key_players(plist: list[dict], n: int = 6) -> list[dict]:
+    out = []
+    for p in plist[:n]:
+        g = p["g"] or 1
+        out.append({"name": p["name"], "cls": p["class"], "pos": p["position"], "no": p["jersey"],
+                    "min": r1(p["min"] / g), "pts": r1(p["pts"] / g),
+                    "reb": r1((p["oreb"] + p["dreb"]) / g), "ast": r1(p["ast"] / g),
+                    "ortg": r1(p["ortg"]), "usg": r1(p["usg"]), "ts": r1(p["ts"]),
+                    "min_pct": r1(p["min_pct"])})
+    return out
+
+
+MATCH_ROWS = [("eff", "Efficiency"), ("efg", "eFG%"), ("tov", "TOV%"), ("orb", "ORB%"),
+              ("ftr", "FTr"), ("tpar", "3PAr")]
+GOOD = {"eff": True, "efg": True, "tov": False, "orb": True, "ftr": True, "tpar": None}
+
+
+def game_detail(conn, sid, g, teams, rec, div_ctx, players) -> dict | None:
+    """Matchup view data: each offense against the other defense, factor by factor, with a
+    projected value for this game (division average + offense effect + defense effect)."""
+    h, a = g["home"], g["away"]
+    hid = next((t for t, v in teams.items() if v["slug"] == h["slug"]), None)
+    aid = next((t for t, v in teams.items() if v["slug"] == a["slug"]), None)
+    if hid is None or aid is None:
+        return None
+    same_div = h["div"] == a["div"] and h["div"] in div_ctx
+    ctx = div_ctx.get(h["div"]) if same_div else None
+
+    def side(tid, s):
+        tm = teams[tid]
+        out = {"slug": tm["slug"], "name": tm["name"], "div": tm["division"],
+               "conf": tm["conf_id"], "w": rec[tid][0], "l": rec[tid][1],
+               "players": key_players(players.get(tid, []))}
+        if ctx and tid in ctx["cur"]:
+            v = ctx["cur"][tid]
+            out["ratings"] = {"rk": v["rank_em"], "em": r1(v["adj_em"]), "o": r1(v["adj_o"]),
+                              "o_rk": v["rank_o"], "d": r1(v["adj_d"]), "d_rk": v["rank_d"],
+                              "t": r1(v["adj_t"]), "t_rk": v["rank_t"], "n": len(ctx["cur"])}
+        return out
+
+    out = {"id": g["id"], "date": None, "tip": g["tip"], "status": g["status"], "tv": g["tv"],
+           "venue": g["venue"], "neutral": g["neutral"], "conf_game": g["conf_game"],
+           "crossover": g["crossover"], "home_win_prob": g["home_win_prob"], "poss": g["poss"],
+           "watch": g["watch"], "components": g["components"], "tags": g["tags"],
+           "home": {**side(hid, h), "pts": h["pts"], "pred": h["pred"]},
+           "away": {**side(aid, a), "pts": a["pts"], "pred": a["pred"]}}
+    row = conn.execute("SELECT date FROM games WHERE game_id=?", (g["id"],)).fetchone()
+    out["date"] = row[0] if row else None
+
+    if ctx and ctx["frow"].get(hid) and ctx["frow"].get(aid):
+        avg = ctx["fr"]["avg"]
+        poss = g["poss"]
+        blocks = []
+        for off_id, def_id, off_key in ((aid, hid, "away"), (hid, aid, "home")):
+            fo, fd = ctx["frow"][off_id], ctx["frow"][def_id]
+            pred_pts = out[off_key]["pred"]
+            rows = []
+            for k, label in MATCH_ROWS:
+                o = fo["adjusted"]["off"].get(k) or [None, None, None]
+                dv = fd["adjusted"]["def"].get(k) or [None, None, None]
+                if k == "eff":
+                    proj = r1(100 * pred_pts / poss) if pred_pts and poss else None
+                elif k == "tpar":
+                    ao = ctx["ft"][off_id]["adjusted"]["off"].get("tpar")
+                    ad = ctx["ft"][def_id]["adjusted"]["def"].get("tpar")
+                    base = avg.get("tpar")
+                    proj = r1(ao + ad - base) if None not in (ao, ad, base) else None
+                    o = [r1(ao), None, None]
+                    dv = [r1(ad), None, None]
+                else:
+                    base = avg.get(k)
+                    proj = r1(o[0] + dv[0] - base) if None not in (o[0], dv[0], base) else None
+                # edge: which side ranks better in this matchup (percentiles are "good" scaled)
+                gap = None if o[2] is None or dv[2] is None else round(o[2] - dv[2], 1)
+                rows.append({"k": k, "label": label, "off": o, "def": dv, "proj": proj,
+                             "avg": r1(avg.get(k)) if k != "eff" else r1(ctx["meta"]["mu"]),
+                             "gap": gap})
+            tempo = [fo.get("extra", {}).get("tempo"), fd.get("extra", {}).get("tempo")]
+            watch = max((r for r in rows if r["gap"] is not None and r["k"] != "eff"),
+                        key=lambda r: abs(r["gap"]), default=None)
+            blocks.append({"off": off_key, "def": "home" if off_key == "away" else "away",
+                           "rows": rows, "tempo": tempo,
+                           "matchup_to_watch": watch["k"] if watch else None})
+        out["blocks"] = blocks
+
+    if g["status"] == "final":
+        box = {}
+        for r in conn.execute("SELECT * FROM team_game_box WHERE game_id=?", (g["id"],)):
+            box[r["team_id"]] = {k: r[k] for k in r.keys() if k not in ("game_id", "opp_id")}
+        def act(tid, oid):
+            b, o = box.get(tid), box.get(oid)
+            if not b or not o:
+                return None
+            def pc(x, y):
+                return r1(100 * x / y) if y else None
+            poss = ((b["poss"] or 0) + (o["poss"] or 0)) / 2
+            return {"eff": pc(b["pts"], poss), "efg": pc(b["fgm"] + 0.5 * b["tpm"], b["fga"]),
+                    "tov": pc(b["tov"], b["poss"]), "orb": pc(b["oreb"], b["oreb"] + o["dreb"]),
+                    "ftr": pc(b["ftm"], b["fga"]), "tpar": pc(b["tpa"], b["fga"]),
+                    "box": b, "poss": r1(poss)}
+        out["home"]["actual"] = act(hid, aid)
+        out["away"]["actual"] = act(aid, hid)
+    return out

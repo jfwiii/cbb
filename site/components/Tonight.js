@@ -1,5 +1,6 @@
 "use client";
 import { useMemo, useState } from "react";
+import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { addDays, fmtDate, pct0, tipET, todayET, useData } from "@/lib/data";
 import { BetaBadge, DivPill, Loading, TeamLink } from "@/components/ui";
@@ -42,6 +43,7 @@ function WatchCard({ g }) {
       <div className="wmeta">
         <span>{final ? "FINAL" : g.status === "live" ? "LIVE" : tipET(g.tip)}{g.tv ? ` · ${g.tv}` : ""}{g.neutral ? " · neutral" : ""}</span>
         {fav ? <span className="muted">{(fav[0] === "home" ? g.home : g.away).name} {pct0(fav[1])}{g.poss ? ` · ${Math.round(g.poss)} poss` : ""}</span> : g.crossover ? <span className="muted">Crossover · records only</span> : null}
+        <Link href={`/game/?id=${g.id}`} className="tlink" style={{ color: "var(--gold)" }}>Matchup ›</Link>
         {c ? (
           <div className="bars">
             <Bar label="Close+good" v={c.close_good} />

@@ -56,7 +56,8 @@ export function tipET(utc) {
 /** Percentile (0-100, 100 = good) -> colorblind-safe diverging color: blue -> grey -> orange. */
 export function pctColor(p, alpha = 1) {
   if (p == null) return "transparent";
-  const lo = [59, 130, 246], mid = [100, 116, 139], hi = [245, 158, 11];
+  // Sky blue and orange read clearly against the navy background; grey in the middle.
+  const lo = [56, 189, 248], mid = [120, 134, 155], hi = [251, 146, 60];
   const t = Math.max(0, Math.min(1, p / 100));
   const [a, b, u] = t < 0.5 ? [lo, mid, t / 0.5] : [mid, hi, (t - 0.5) / 0.5];
   const c = a.map((v, i) => Math.round(v + (b[i] - v) * u));
@@ -80,3 +81,6 @@ export function downloadCsv(filename, header, rows) {
 export function useGlossary() {
   return useData("glossary.json").data || {};
 }
+
+/** Opacity for percentile cell shading in tables. */
+export const SHADE = 0.34;

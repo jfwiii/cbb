@@ -39,11 +39,11 @@ export function PercentileChip({ p }) {
 }
 
 /** Column header with glossary hover text. */
-export function Th({ k, label, onClick, sorted, dir, left, title }) {
+export function Th({ k, label, onClick, sorted, dir, left, title, cls }) {
   const g = useGlossary();
   const def = title || (g[k] ? `${g[k].name}: ${g[k].def}` : undefined);
   return (
-    <th className={`${left ? "tl" : ""} ${sorted ? "sorted" : ""}`} onClick={onClick} title={def}>
+    <th className={`${left ? "tl" : ""} ${sorted ? "sorted" : ""} ${cls || ""}`} onClick={onClick} title={def}>
       {label ?? k}{sorted ? <span className="arr">{dir > 0 ? "▲" : "▼"}</span> : null}
     </th>
   );

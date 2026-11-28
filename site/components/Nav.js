@@ -8,7 +8,6 @@ const TABS = [
   ["/d2/ratings/", "D2 Ratings"],
   ["/d3/ratings/", "D3 Ratings"],
   ["/d1/factors/", "Four Factors"],
-  ["/status/", "Status"],
 ];
 
 export default function Nav() {

@@ -72,6 +72,18 @@ td.name { text-align: left; font-family: 'Outfit', sans-serif; font-size: 13.5px
 .tlink:hover { color: var(--gold); }
 .rk { font-size: 9.5px; color: var(--t3); margin-left: 4px; display: inline-block; min-width: 18px; text-align: left; }
 .smallsample { opacity: .5; }
+/* Small samples: dim the numbers, keep the team name readable */
+tr.small td:not(.name):not(.rkcell) { opacity: .55; }
+.legend { font-family: 'DM Mono', monospace; font-size: 10px; color: var(--t3); margin: 8px 2px 0; }
+/* Four Factors: compact cells, offense/defense groups */
+table.ff tbody td { padding: 6px 7px; }
+table.ff thead th { padding: 9px 7px; }
+.grp-hd { text-align: center !important; font-family: 'Bebas Neue', sans-serif !important; font-size: 14px !important; letter-spacing: 1.2px !important; color: var(--t1) !important; cursor: default !important; }
+.grp-off { border-bottom: 2px solid var(--orange) !important; }
+.grp-def { border-bottom: 2px solid var(--blue) !important; }
+.gsep { border-left: 2px solid #3a5272; }
+td.eff, th.eff { font-weight: 600; font-size: 13px; color: #fff; }
+td.eff { background-color: rgba(255,255,255,.035); }
 .conf { font-family: 'DM Mono', monospace; font-size: 10.5px; color: #a0bcda; }
 .sticky { position: sticky; left: 0; z-index: 1; background: inherit; }
 tbody tr:nth-child(even) td.sticky { background: #161f2e; } tbody tr:nth-child(odd) td.sticky { background: #1a2535; }

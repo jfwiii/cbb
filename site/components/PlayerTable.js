@@ -1,6 +1,6 @@
 "use client";
 import { useMemo, useState } from "react";
-import { f1, pctColor } from "@/lib/data";
+import { f1, pctColor, SHADE } from "@/lib/data";
 import { CsvButton, Th } from "@/components/ui";
 
 const ADV = [
@@ -13,33 +13,62 @@ const BOX = [["pts", "PTS"], ["oreb", "OREB"], ["dreb", "DREB"], ["ast", "AST"],
   ["fgm", "FGM"], ["fga", "FGA"], ["tpm", "3PM"], ["tpa", "3PA"], ["ftm", "FTM"], ["fta", "FTA"]];
 const VIEWS = ["Advanced", "Per 40", "Per game", "Totals"];
 
-function Scatter({ players }) {
-  const pts = players.filter((p) => p.ortg[0] != null && p.min_pct[0] >= 10);
+/** Minutes-weighted least-squares line through (x, y) points: [slope, intercept]. */
+function fitLine(pts) {
+  const sw = pts.reduce((a, p) => a + p.w, 0);
+  if (pts.length < 3 || !sw) return null;
+  const mx = pts.reduce((a, p) => a + p.w * p.x, 0) / sw, my = pts.reduce((a, p) => a + p.w * p.y, 0) / sw;
+  const sxx = pts.reduce((a, p) => a + p.w * (p.x - mx) ** 2, 0);
+  const sxy = pts.reduce((a, p) => a + p.w * (p.x - mx) * (p.y - my), 0);
+  if (!sxx) return null;
+  const b = sxy / sxx;
+  return [b, my - b * mx];
+}
+
+function Scatter({ players, usageRef, div }) {
+  const pts = players.filter((p) => p.ortg[0] != null && p.min_pct[0] >= 10)
+    .map((p) => ({ name: p.name, x: p.usg[0], y: p.ortg[0], w: p.min || 0, m: p.min_pct[0] }));
   if (pts.length < 3) return null;
-  const W = 560, H = 220, pad = 34;
-  const xs = pts.map((p) => p.usg[0]), ys = pts.map((p) => p.ortg[0]);
-  const x0 = Math.min(10, ...xs), x1 = Math.max(30, ...xs), y0 = Math.min(80, ...ys), y1 = Math.max(130, ...ys);
-  const X = (v) => pad + ((v - x0) / (x1 - x0)) * (W - pad * 2), Y = (v) => H - pad + 8 - ((v - y0) / (y1 - y0)) * (H - pad * 2);
+  const W = 1000, H = 300, L = 46, R = 16, T = 16, B = 34;
+  const x0 = Math.min(8, ...pts.map((p) => p.x)) - 1, x1 = Math.max(32, ...pts.map((p) => p.x)) + 1;
+  const y0 = Math.min(80, ...pts.map((p) => p.y)) - 4, y1 = Math.max(130, ...pts.map((p) => p.y)) + 4;
+  const X = (v) => L + ((v - x0) / (x1 - x0)) * (W - L - R);
+  const Y = (v) => H - B - ((v - y0) / (y1 - y0)) * (H - T - B);
+  const team = fitLine(pts);
+  const line = ([b, a], props) => (
+    <line x1={X(x0)} y1={Y(a + b * x0)} x2={X(x1)} y2={Y(a + b * x1)} clipPath="url(#plot)" {...props} />
+  );
+  const xt = []; for (let v = Math.ceil(x0 / 5) * 5; v <= x1; v += 5) xt.push(v);
+  const yt = []; for (let v = Math.ceil(y0 / 10) * 10; v <= y1; v += 10) yt.push(v);
   return (
     <div className="panel" style={{ marginBottom: 14 }}>
-      <h3>Usage vs. efficiency <span className="lbl">ORtg against Usg% · dot size = Min%</span></h3>
-      <svg width="100%" viewBox={`0 0 ${W} ${H}`} style={{ maxWidth: W }}>
-        <line x1={pad} x2={W - pad} y1={Y(100)} y2={Y(100)} stroke="var(--bdr)" strokeDasharray="3 3" />
-        <line x1={X(20)} x2={X(20)} y1={pad - 10} y2={H - pad + 8} stroke="var(--bdr)" strokeDasharray="3 3" />
-        <text x={pad} y={H - 6} fill="var(--t3)" fontSize="9" fontFamily="DM Mono">Usg% {x0.toFixed(0)}–{x1.toFixed(0)} →</text>
-        <text x={4} y={pad - 14} fill="var(--t3)" fontSize="9" fontFamily="DM Mono">ORtg ↑</text>
+      <h3>Usage vs. efficiency <span className="lbl">ORtg against Usg% · dot size = Min% · players with 10%+ of minutes</span></h3>
+      <svg width="100%" viewBox={`0 0 ${W} ${H}`} role="img" aria-label="Player ORtg against usage">
+        <defs><clipPath id="plot"><rect x={L} y={T} width={W - L - R} height={H - T - B} /></clipPath></defs>
+        {yt.map((v) => <g key={"y" + v}><line x1={L} x2={W - R} y1={Y(v)} y2={Y(v)} stroke="#22324a" />
+          <text x={L - 8} y={Y(v) + 4} textAnchor="end" fill="var(--t3)" fontSize="12" fontFamily="DM Mono">{v}</text></g>)}
+        {xt.map((v) => <text key={"x" + v} x={X(v)} y={H - B + 18} textAnchor="middle" fill="var(--t3)" fontSize="12" fontFamily="DM Mono">{v}%</text>)}
+        <text x={W - R} y={H - 4} textAnchor="end" fill="var(--t3)" fontSize="12" fontFamily="DM Mono">Usg% →</text>
+        <text x={L} y={T - 4} fill="var(--t3)" fontSize="12" fontFamily="DM Mono">ORtg ↑</text>
+        {usageRef ? line([usageRef.slope, usageRef.intercept], { stroke: "var(--t2)", strokeDasharray: "6 5", strokeWidth: 1.5 }) : null}
+        {team ? line(team, { stroke: "var(--gold)", strokeWidth: 2, opacity: 0.85 }) : null}
         {pts.map((p) => (
           <g key={p.name}>
-            <circle cx={X(p.usg[0])} cy={Y(p.ortg[0])} r={3 + p.min_pct[0] / 12} fill="var(--gold)" fillOpacity=".35" stroke="var(--gold)" />
-            <text x={X(p.usg[0]) + 6} y={Y(p.ortg[0]) - 6} fill="var(--t2)" fontSize="9.5" fontFamily="Outfit">{p.name.split(" ").slice(-1)[0]}</text>
+            <circle cx={X(p.x)} cy={Y(p.y)} r={4 + p.m / 9} fill="var(--gold)" fillOpacity=".3" stroke="var(--gold)" />
+            <text x={X(p.x) + 8 + p.m / 9} y={Y(p.y) + 4} fill="var(--t1)" fontSize="13" fontFamily="Outfit">{p.name.split(" ").slice(-1)[0]}</text>
           </g>
         ))}
       </svg>
+      <div className="legend">
+        <span style={{ color: "var(--gold)" }}>━</span> team trend (minutes-weighted) ·{" "}
+        <span style={{ color: "var(--t2)" }}>╍</span> typical {div.toUpperCase()} player at each usage level
+        {usageRef ? ` (${usageRef.n} players with 40%+ of minutes)` : ""}. Above the dashed line = more efficient than typical for that load.
+      </div>
     </div>
   );
 }
 
-export default function PlayerTable({ players, team }) {
+export default function PlayerTable({ players, team, usageRef }) {
   const [view, setView] = useState("Advanced");
   const [sort, setSort] = useState(["min_pct", -1]);
   const [showBench, setBench] = useState(false);
@@ -72,13 +101,13 @@ export default function PlayerTable({ players, team }) {
       {cols.map(([k]) => {
         const v = val(p, k);
         const pc = view === "Advanced" && Array.isArray(p[k]) ? p[k][1] : null;
-        return <td key={k} style={{ background: pc != null ? pctColor(pc, 0.22) : undefined }} title={pc != null ? `${Math.round(pc)}th pct among qualified ${team.div.toUpperCase()} players` : undefined}>{v == null ? "—" : Number(v).toFixed(digits)}</td>;
+        return <td key={k} style={{ background: pc != null ? pctColor(pc, SHADE) : undefined }} title={pc != null ? `${Math.round(pc)}th pct among qualified ${team.div.toUpperCase()} players` : undefined}>{v == null ? "—" : Number(v).toFixed(digits)}</td>;
       })}
     </tr>
   );
   return (
     <>
-      {view === "Advanced" ? <Scatter players={players} /> : null}
+      {view === "Advanced" ? <Scatter players={players} usageRef={usageRef} div={team.div} /> : null}
       <div className="tbl-ctrl">
         <div className="fbtns">{VIEWS.map((v) => <button key={v} className={`fb ${view === v ? "on" : ""}`} onClick={() => { setView(v); setSort([v === "Advanced" ? "min_pct" : "pts", -1]); }}>{v}</button>)}</div>
         <span className="lbl">Shading: percentile among {team.div.toUpperCase()} players with ≥40% of minutes</span>

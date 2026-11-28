@@ -159,7 +159,8 @@ def parse_boxscore(box: dict) -> dict[str, dict]:
             players.append({
                 "first": (p.get("firstName") or "").strip(),
                 "last": (p.get("lastName") or "").strip(),
-                "jersey": str(p.get("number") or "").strip(),
+                # ncaa.com sends #0 as the integer 0, so test for None, not falsiness.
+                "jersey": "" if p.get("number") in (None, "") else str(p.get("number")).strip(),
                 "position": (p.get("position") or "").strip(),
                 "class": (p.get("year") or "").strip(),
                 "starter": 1 if p.get("starter") else 0,

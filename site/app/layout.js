@@ -28,7 +28,6 @@ export default function RootLayout({ children }) {
         <main>{children}</main>
         <footer className="site">
           <span>Data: ncaa.com (via henrygd/ncaa-api), ESPN · updated nightly</span>
-          <a href="/status/">Data status</a>
           <a href="/methodology/">Methodology</a>
           <a href="https://jfwiii.github.io/cbb/index.json">Downloads</a>
         </footer>
