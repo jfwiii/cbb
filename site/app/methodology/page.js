@@ -1,7 +1,7 @@
 export const metadata = { title: "Methodology · jfwiii.net College Basketball" };
 
 const STEPS = [
-  ["Data", "Every D1, D2 and D3 game from ncaa.com's scoreboards, box scores and play-by-play, pulled nightly at about 4:17 a.m. ET with a 10:17 a.m. catch-up. ESPN cross-checks D1 and supplies neutral sites and TV."],
+  ["Data", "Every D1, D2 and D3 game from ncaa.com's scoreboards, box scores and play-by-play, pulled nightly at about 4:19 a.m. ET with a 10:19 a.m. catch-up. ESPN cross-checks D1 and supplies neutral sites and TV."],
   ["Validation", "Box totals must match the final score, both team boxes must exist, possessions must be plausible, and duplicates are dropped. Failing games stay out of the ratings and are listed on the status page."],
   ["Ratings", "For each division separately, a ridge regression fits points per 100 possessions = average + offense − opponent defense + home court. Games against other divisions count toward records only. Every rating carries an uncertainty band."],
   ["Early season", "Each team starts from last season's final rating, pulled toward its conference mean, and its own games take over as they accumulate. Older games count a little less, and runaway margins are down-weighted."],

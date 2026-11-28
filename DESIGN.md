@@ -366,8 +366,8 @@ The main job runs at about 4:15 a.m. ET from November through early April, and a
 
 - **4:15 a.m.:** the latest West Coast tips end around 1 a.m. ET, and games in Hawaii (Big West in D1; Hawaii-based schools in D2) can end near 3 a.m. ET. Box scores usually post within an hour of the final, so this leaves margin and still updates before morning.
 - **10:15 a.m.:** D2 and D3 sports information directors often file box scores and corrections the next morning. This pass picks those up.
-- **Off the hour:** GitHub schedules can start late when load is heavy, and runs scheduled on the hour are the most crowded. So the cron lines are `17 9 * * *` and `17 15 * * *` (UTC).
-- **Daylight saving:** GitHub cron runs in UTC, so after DST starts on March 14, 2027 the runs move to 5:17 and 11:17 a.m. ET. That's still fine for the tournament.
+- **Off the hour:** GitHub schedules can start late when load is heavy, and runs scheduled on the hour are the most crowded. So the cron lines are `19 9 * * *` and `19 15 * * *` (UTC). (Moved from :17 on 2026-11-28 when the owner re-committed the cron lines, because GitHub never fired the schedule as committed by the session's app.)
+- **Daylight saving:** GitHub cron runs in UTC, so after DST starts on March 14, 2027 the runs move to 5:19 and 11:19 a.m. ET. That's still fine for the tournament.
 
 **Running it**
 
