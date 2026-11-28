@@ -41,6 +41,7 @@ class Params:
     prior_keep: float = 0.6        # last-season rating kept; rest pulled to conference mean
     sigma_inflate: float = 1.10    # in-sample margin residuals understate real error
     sigma_floor: float = 9.0
+    scale: str = "additive"        # "additive" (PPP) or "log" (multiplicative, KenPom-style)
 
 
 P = Params()
@@ -151,9 +152,15 @@ def _solve(n_params, rows_idx, rows_val, y, w, penalized, lam, prior_vec):
     return coef, Ainv * sigma2, pred
 
 
-def fit(games: list[dict], teams: list[int], through: dt.date, prior: dict) -> dict | None:
-    """Fit ratings using games on or before `through`."""
-    gs = [g for g in games if g["date"] <= through.isoformat()]
+def fit(games: list[dict], teams: list[int], through: dt.date, prior: dict,
+        params: "Params | None" = None, before: bool = False) -> dict | None:
+    """Fit ratings using games on or before `through` (strictly before when `before`).
+
+    Prior values are deviations in the model's own scale (PPP points, or log units)."""
+    P = params or globals()["P"]
+    log_scale = P.scale == "log"
+    cut = through.isoformat()
+    gs = [g for g in games if (g["date"] < cut if before else g["date"] <= cut)]
     if len(gs) < 5:
         return None
     idx = {t: i for i, t in enumerate(teams)}
@@ -167,12 +174,14 @@ def fit(games: list[dict], teams: list[int], through: dt.date, prior: dict) -> d
         wr = 0.5 ** (age / P.half_life_days)
         venue = 0 if g["neutral"] else 1
         h, a = idx[g["home_id"]], idx[g["away_id"]]
+        hp = 100 * g["home_score"] / g["poss"]
+        ap = 100 * g["away_score"] / g["poss"]
         rows_idx.append([0, 1, 2 + h, 2 + n + a])
         rows_val.append([1, venue, 1, 1])
-        y.append(100 * g["home_score"] / g["poss"])
+        y.append(math.log(max(hp, 1.0)) if log_scale else hp)
         rows_idx.append([0, 1, 2 + a, 2 + n + h])
         rows_val.append([1, -venue, 1, 1])
-        y.append(100 * g["away_score"] / g["poss"])
+        y.append(math.log(max(ap, 1.0)) if log_scale else ap)
         base_w += [wr, wr]
         gref += [gi, gi]
     if len(y) < 10:
@@ -190,10 +199,11 @@ def fit(games: list[dict], teams: list[int], through: dt.date, prior: dict) -> d
     # Blowout down-weighting: compare each game's margin with the fitted margin.
     gref = np.array(gref)
     poss = np.array([gs[i]["poss"] for i in gref])
+    to_ppp = np.exp if log_scale else (lambda v: v)
     margin_err = np.zeros(len(gs))
     for r in range(0, len(y), 2):
-        act = (y[r] - y[r + 1]) * poss[r] / 100
-        exp = (pred[r] - pred[r + 1]) * poss[r] / 100
+        act = (to_ppp(y[r]) - to_ppp(y[r + 1])) * poss[r] / 100
+        exp = (to_ppp(pred[r]) - to_ppp(pred[r + 1])) * poss[r] / 100
         margin_err[gref[r]] = abs(act - exp)
     excess = np.maximum(0, margin_err[gref] - P.blowout_cap)
     w = base_w / (1 + excess / P.blowout_scale)
@@ -218,8 +228,8 @@ def fit(games: list[dict], teams: list[int], through: dt.date, prior: dict) -> d
     # Margin residual SD (for win probabilities)
     errs = []
     for r in range(0, len(y), 2):
-        act = (y[r] - y[r + 1]) * poss[r] / 100
-        exp = (pred[r] - pred[r + 1]) * poss[r] / 100
+        act = (to_ppp(y[r]) - to_ppp(y[r + 1])) * poss[r] / 100
+        exp = (to_ppp(pred[r]) - to_ppp(pred[r + 1])) * poss[r] / 100
         errs.append(act - exp)
     sigma = max(P.sigma_floor, float(np.std(errs)) * P.sigma_inflate)
 
@@ -231,12 +241,18 @@ def fit(games: list[dict], teams: list[int], through: dt.date, prior: dict) -> d
     out = {}
     for t, i in idx.items():
         o, d = 2 + i, 2 + n + i
-        se_em = math.sqrt(max(cov[o, o] + cov[d, d] - 2 * cov[o, d], 0))
-        out[t] = {"adj_o": mu + coef[o], "adj_d": mu + coef[d], "adj_em": coef[o] - coef[d],
-                  "adj_t": float(tcoef[0] + tcoef[1 + i]), "se_em": se_em,
-                  "games": games_played[t]}
-    return {"teams": out, "mu": mu, "h": hca, "mu_t": float(tcoef[0]), "sigma": sigma,
-            "n_games": len(gs)}
+        se = math.sqrt(max(cov[o, o] + cov[d, d] - 2 * cov[o, d], 0))
+        if log_scale:   # report in PPP units; keep log deviations for priors
+            ao, ad = math.exp(mu + coef[o]), math.exp(mu + coef[d])
+            out[t] = {"adj_o": ao, "adj_d": ad, "adj_em": ao - ad, "se_em": se * math.exp(mu),
+                      "dev": (float(coef[o]), float(coef[d]))}
+        else:
+            out[t] = {"adj_o": mu + coef[o], "adj_d": mu + coef[d], "adj_em": coef[o] - coef[d],
+                      "se_em": se, "dev": (float(coef[o]), float(coef[d]))}
+        out[t].update({"adj_t": float(tcoef[0] + tcoef[1 + i]), "games": games_played[t],
+                       "t_dev": float(tcoef[1 + i])})
+    return {"teams": out, "mu": math.exp(mu) if log_scale else mu, "h": hca,
+            "mu_t": float(tcoef[0]), "sigma": sigma, "n_games": len(gs), "scale": P.scale}
 
 
 def components(games: list[dict], teams: list[int]) -> int:
@@ -267,8 +283,12 @@ def predict(fitres: dict, home: int, away: int, neutral: bool) -> dict | None:
     poss = th["adj_t"] * ta["adj_t"] / mu_t if mu_t else (th["adj_t"] + ta["adj_t"]) / 2
     venue = 0 if neutral else 1
     mu, h = fitres["mu"], fitres["h"]
-    home_ppp = mu + (th["adj_o"] - mu) + (ta["adj_d"] - mu) + h * venue
-    away_ppp = mu + (ta["adj_o"] - mu) + (th["adj_d"] - mu) - h * venue
+    if fitres.get("scale") == "log":   # multiplicative: offense x defense / average, times home edge
+        home_ppp = th["adj_o"] * ta["adj_d"] / mu * math.exp(h * venue)
+        away_ppp = ta["adj_o"] * th["adj_d"] / mu * math.exp(-h * venue)
+    else:
+        home_ppp = mu + (th["adj_o"] - mu) + (ta["adj_d"] - mu) + h * venue
+        away_ppp = mu + (ta["adj_o"] - mu) + (th["adj_d"] - mu) - h * venue
     hp, ap = home_ppp * poss / 100, away_ppp * poss / 100
     return {"home_pts": hp, "away_pts": ap, "poss": poss,
             "home_win_prob": phi((hp - ap) / fitres["sigma"])}

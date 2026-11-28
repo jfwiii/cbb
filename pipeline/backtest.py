@@ -1,0 +1,357 @@
+"""Time-ordered backtest and tuning (DESIGN.md, "Validation").
+
+  1. Time-ordered only: every game is predicted from a fit on games strictly before its
+     date (refit every `refit_every` game dates during sweeps, daily for final numbers).
+     No random cross-validation.
+  2. Tune on one season, report on the next one, which tuning never sees.
+  3. Metrics: margin MAE / RMSE, log loss, Brier, accuracy, calibration in 10% bins.
+  4. Baselines: home court alone; last season's final ratings carried forward.
+
+Usage:
+  python -m pipeline.backtest --db work/cbb.sqlite --tune 2025 --test 2026 --out reports/phase3
+"""
+from __future__ import annotations
+
+import argparse
+import collections
+import dataclasses
+import datetime as dt
+import json
+import math
+import sqlite3
+import statistics
+import sys
+import time
+from pathlib import Path
+
+import numpy as np
+
+from . import config, db
+from .ratings import Params, division_games, division_teams, fit, phi, predict
+
+EPS = 1e-6
+
+
+# --------------------------------------------------------------------------- #
+# Data
+# --------------------------------------------------------------------------- #
+def load_season(conn: sqlite3.Connection, sid: int) -> dict:
+    out = {}
+    conf = dict(conn.execute("SELECT team_id, conf_id FROM team_seasons WHERE season_id=?",
+                             (sid,)).fetchall())
+    for div in config.DIVISIONS:
+        games = division_games(conn, sid, div)
+        teams = division_teams(conn, sid, div)
+        if len(games) >= 50:
+            out[div] = {"games": games, "teams": teams, "conf": conf}
+    return out
+
+
+def prior_from(prev_fit: dict | None, teams: list[int], conf: dict, keep: float) -> dict:
+    """Prior deviations (O, D, T) from last season's final fit, pulled toward the conference
+    mean (same construction as production)."""
+    if not prev_fit:
+        return {}
+    prev = {t: (*v["dev"], v["t_dev"]) for t, v in prev_fit["teams"].items()}
+    by_conf = collections.defaultdict(list)
+    for t in teams:
+        if t in prev:
+            by_conf[conf.get(t)].append(prev[t])
+    cmean = {c: tuple(float(np.mean([v[i] for v in vals])) for i in range(3))
+             for c, vals in by_conf.items()}
+    out = {}
+    for t in teams:
+        cm = cmean.get(conf.get(t), (0.0, 0.0, 0.0))
+        if t in prev:
+            out[t] = tuple(keep * prev[t][i] + (1 - keep) * cm[i] for i in range(3))
+        else:
+            out[t] = tuple(0.5 * cm[i] for i in range(3))
+    return out
+
+
+# --------------------------------------------------------------------------- #
+# Running a season
+# --------------------------------------------------------------------------- #
+def run_season(season: dict, params: Params, prev_final: dict | None = None,
+               refit_every: int = 1) -> tuple[list[dict], dict]:
+    """Predict every in-division game from earlier games only.
+
+    Returns (predictions, {div: final fit}) — the final fits seed the next season's prior."""
+    preds, finals = [], {}
+    for div, d in season.items():
+        games, teams = d["games"], d["teams"]
+        prior = prior_from((prev_final or {}).get(div), teams, d["conf"], params.prior_keep)
+        by_date = collections.defaultdict(list)
+        for g in games:
+            by_date[g["date"]].append(g)
+        dates = sorted(by_date)
+        current = None
+        for k, ds in enumerate(dates):
+            day = dt.date.fromisoformat(ds)
+            if current is None or k % refit_every == 0:
+                current = fit(games, teams, day, prior, params, before=True) or current
+            if current is None:
+                continue
+            for g in by_date[ds]:
+                p = predict(current, g["home_id"], g["away_id"], bool(g["neutral"]))
+                if not p:
+                    continue
+                preds.append({"div": div, "date": ds, "game_id": g["game_id"],
+                              "margin": g["home_score"] - g["away_score"],
+                              "pred": p["home_pts"] - p["away_pts"], "p": p["home_win_prob"],
+                              "sigma": current["sigma"], "neutral": g["neutral"],
+                              "poss": g["poss"]})
+        last = dt.date.fromisoformat(dates[-1]) + dt.timedelta(days=1)
+        finals[div] = fit(games, teams, last, prior, params, before=True)
+    return preds, finals
+
+
+def baselines(season: dict, train_preds: list[dict] | None, prev_final: dict | None) -> dict:
+    """Home-court-only and last-season-carried-forward predictions for a season."""
+    out = {"home_court": [], "last_season": []}
+    for div, d in season.items():
+        games = d["games"]
+        # home edge and spread from the *previous* season when available (no peeking)
+        hm = [p["margin"] for p in (train_preds or []) if p["div"] == div and not p["neutral"]]
+        allm = [p["margin"] for p in (train_preds or []) if p["div"] == div]
+        h = statistics.mean(hm) if hm else 3.0
+        sd = statistics.pstdev(allm) if len(allm) > 10 else 12.0
+        pf = (prev_final or {}).get(div)
+        for g in games:
+            m = g["home_score"] - g["away_score"]
+            hp = 0.0 if g["neutral"] else h
+            out["home_court"].append({"div": div, "margin": m, "pred": hp, "p": phi(hp / sd),
+                                      "date": g["date"], "game_id": g["game_id"]})
+            if pf:
+                p = predict(pf, g["home_id"], g["away_id"], bool(g["neutral"]))
+                if p:
+                    out["last_season"].append({"div": div, "margin": m,
+                                               "pred": p["home_pts"] - p["away_pts"],
+                                               "p": p["home_win_prob"], "date": g["date"],
+                                               "game_id": g["game_id"]})
+    return out
+
+
+# --------------------------------------------------------------------------- #
+# Metrics
+# --------------------------------------------------------------------------- #
+def metrics(preds: list[dict], sigma_scale: float = 1.0) -> dict:
+    if not preds:
+        return {"n": 0}
+    m = np.array([p["margin"] for p in preds], dtype=float)
+    pm = np.array([p["pred"] for p in preds], dtype=float)
+    if sigma_scale != 1.0 and "sigma" in preds[0]:
+        prob = np.array([phi(p["pred"] / (p["sigma"] * sigma_scale)) for p in preds])
+    else:
+        prob = np.array([p["p"] for p in preds], dtype=float)
+    won = (m > 0).astype(float)
+    pc = np.clip(prob, EPS, 1 - EPS)
+    cal = []
+    for lo in range(0, 100, 10):
+        sel = (prob * 100 >= lo) & (prob * 100 < lo + 10 if lo < 90 else prob * 100 <= 100)
+        if sel.sum():
+            cal.append({"bin": f"{lo}-{lo + 10}%", "n": int(sel.sum()),
+                        "predicted": round(float(prob[sel].mean()), 3),
+                        "actual": round(float(won[sel].mean()), 3)})
+    return {
+        "n": len(preds),
+        "mae": round(float(np.mean(np.abs(m - pm))), 3),
+        "rmse": round(float(np.sqrt(np.mean((m - pm) ** 2))), 3),
+        "log_loss": round(float(-np.mean(won * np.log(pc) + (1 - won) * np.log(1 - pc))), 4),
+        "brier": round(float(np.mean((prob - won) ** 2)), 4),
+        "accuracy": round(float(np.mean((prob > 0.5) == (won > 0.5))), 4),
+        "calibration": cal,
+    }
+
+
+def by_div(preds, **kw):
+    out = {"all": metrics(preds, **kw)}
+    for div in config.DIVISIONS:
+        sub = [p for p in preds if p["div"] == div]
+        if sub:
+            out[div] = metrics(sub, **kw)
+    return out
+
+
+# --------------------------------------------------------------------------- #
+# Tuning: coordinate descent over a small grid
+# --------------------------------------------------------------------------- #
+GRID = {
+    "lam": [1.0, 2.0, 3.0, 5.0, 8.0],
+    "half_life_days": [30.0, 45.0, 75.0, 120.0, 400.0],
+    "blowout_cap": [10.0, 14.0, 18.0, 25.0, 60.0],
+    "blowout_scale": [6.0, 12.0, 24.0],
+    "prior_keep": [0.3, 0.45, 0.6, 0.75, 0.9],
+    "scale": ["additive", "log"],
+}
+
+
+def score(preds: list[dict]) -> float:
+    """Tuning objective: margin MAE (pts). Probabilities are calibrated separately via sigma."""
+    return metrics(preds)["mae"] if preds else float("inf")
+
+
+def tune(seasons: dict[int, dict], tune_sid: int, base: Params, refit_every: int, log,
+         tune_prior: bool) -> tuple[Params, list[dict]]:
+    """Coordinate descent over GRID on the tuning season. When the tuning season has a prior
+    season loaded, the prior is rebuilt for each candidate with the same settings."""
+    cache = {}
+
+    def evaluate(prm: Params) -> float:
+        key = json.dumps(dataclasses.asdict(prm), sort_keys=True)
+        if key not in cache:
+            prev = None
+            if tune_sid - 1 in seasons:
+                _, prev = run_season(seasons[tune_sid - 1], prm, None, refit_every=10_000)
+            preds, _ = run_season(seasons[tune_sid], prm, prev, refit_every)
+            cache[key] = score(preds)
+        return cache[key]
+
+    best = base
+    best_score = evaluate(best)
+    log(f"tune start: MAE {best_score:.3f} with {dataclasses.asdict(best)}")
+    history = [{"step": "start", "params": dataclasses.asdict(best), "mae": best_score}]
+    for rnd in range(2):
+        improved = False
+        for name, values in GRID.items():
+            if name == "prior_keep" and not tune_prior:
+                continue
+            for v in values:
+                if getattr(best, name) == v:
+                    continue
+                cand = dataclasses.replace(best, **{name: v})
+                t0 = time.time()
+                sc = evaluate(cand)
+                log(f"  round {rnd + 1} {name}={v}: MAE {sc:.3f} ({time.time() - t0:.0f}s)")
+                if sc < best_score - 1e-4:
+                    best, best_score, improved = cand, sc, True
+                    history.append({"step": f"round {rnd + 1}: {name}={v}",
+                                    "params": dataclasses.asdict(best), "mae": sc})
+        if not improved:
+            break
+    return best, history
+
+
+def calibrate_sigma(preds: list[dict]) -> float:
+    """Pick the sigma multiplier minimizing log loss on the tuning season."""
+    best = (None, float("inf"))
+    for k in np.arange(0.80, 1.41, 0.05):
+        ll = metrics(preds, sigma_scale=float(k))["log_loss"]
+        if ll < best[1]:
+            best = (float(k), ll)
+    return round(best[0], 2)
+
+
+# --------------------------------------------------------------------------- #
+# Report
+# --------------------------------------------------------------------------- #
+def table(rows: dict, title: str) -> list[str]:
+    L = [f"**{title}**", "", "| | Games | MAE | RMSE | Log loss | Brier | Accuracy |",
+         "| --- | --- | --- | --- | --- | --- | --- |"]
+    for name, m in rows.items():
+        if not m.get("n"):
+            continue
+        L.append(f"| {name} | {m['n']:,} | {m['mae']:.2f} | {m['rmse']:.2f} | {m['log_loss']:.4f} | "
+                 f"{m['brier']:.4f} | {100 * m['accuracy']:.1f}% |")
+    return L + [""]
+
+
+def main(argv=None) -> int:
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--db", default="work/cbb.sqlite")
+    ap.add_argument("--tune", type=int, required=True, help="tuning season id (2025 = 2024-25)")
+    ap.add_argument("--test", type=int, required=True, help="test season id, never used to tune")
+    ap.add_argument("--refit-every", type=int, default=3, help="game dates between refits in sweeps")
+    ap.add_argument("--no-tune", action="store_true", help="evaluate default settings only")
+    ap.add_argument("--out", default="reports/phase3")
+    args = ap.parse_args(argv)
+    log = lambda m: print(f"[{dt.datetime.now():%H:%M:%S}] {m}", file=sys.stderr, flush=True)  # noqa
+
+    conn = db.connect(args.db)
+    seasons = {}
+    for sid in sorted({args.tune - 1, args.tune, args.test}):
+        s = load_season(conn, sid)
+        if s:
+            seasons[sid] = s
+            log(f"season {sid}: " + ", ".join(f"{d} {len(v['games'])} games" for d, v in s.items()))
+    if args.tune not in seasons or args.test not in seasons:
+        log("tuning and test seasons must both be loaded")
+        return 2
+    tune_prior = args.tune - 1 in seasons
+
+    default = Params()
+    if args.no_tune:
+        best, history = default, []
+    else:
+        best, history = tune(seasons, args.tune, default, args.refit_every, log, tune_prior)
+
+    # Final, daily-refit numbers: tuning season (in-sample for tuning) and test season.
+    def full(prm: Params, sid: int):
+        prev = None
+        if sid - 1 in seasons:
+            _, prev = run_season(seasons[sid - 1], prm, None, refit_every=10_000)
+        return run_season(seasons[sid], prm, prev, refit_every=1)
+
+    log("daily-refit evaluation of default and tuned settings")
+    tune_def, _ = full(default, args.tune)
+    tune_best, tune_final = full(best, args.tune)
+    k = calibrate_sigma(tune_best)
+    best = dataclasses.replace(best, sigma_inflate=round(best.sigma_inflate * k, 3))
+    test_def, _ = full(default, args.test)
+    test_best, _ = full(best, args.test)
+    # Last season carried forward needs the tuning season's final ratings
+    base = baselines(seasons[args.test], tune_best, tune_final)
+    # Compare everything on exactly the same games (the model skips each season's first days,
+    # and last season's ratings can't price teams that weren't in the division).
+    common = {p["game_id"] for p in test_best} & {p["game_id"] for p in base["last_season"]}
+    keep = lambda ps: [p for p in ps if p["game_id"] in common]  # noqa: E731
+    test_def, test_best = keep(test_def), keep(test_best)
+    base = {k: keep(v) for k, v in base.items()}
+
+    res = {
+        "generated_at": dt.datetime.now(dt.timezone.utc).isoformat(timespec="seconds"),
+        "tune_season": args.tune, "test_season": args.test,
+        "tuning_has_prior": tune_prior, "refit_every_in_sweeps": args.refit_every,
+        "default_params": dataclasses.asdict(default), "tuned_params": dataclasses.asdict(best),
+        "sigma_multiplier": k, "history": history,
+        "tune": {"default": by_div(tune_def), "tuned": by_div(tune_best)},
+        "test": {"default": by_div(test_def), "tuned": by_div(test_best),
+                 "home_court": by_div(base["home_court"]),
+                 "last_season": by_div(base["last_season"])},
+    }
+    out = Path(args.out)
+    out.mkdir(parents=True, exist_ok=True)
+    (out / "backtest.json").write_text(json.dumps(res, indent=2))
+
+    sname = lambda sid: f"{sid - 1}–{str(sid)[2:]}"  # noqa: E731
+    L = [f"# Backtest: tune {sname(args.tune)}, test {sname(args.test)}", "",
+         f"Generated {res['generated_at']}. Every prediction uses only games before its date. "
+         f"Tuning sweeps refit every {args.refit_every} game dates; the numbers below refit daily. "
+         f"The test season never influenced any setting.", ""]
+    if not tune_prior:
+        L += [f"Note: {sname(args.tune - 1)} isn't loaded, so the tuning season starts without a "
+              f"prior and `prior_keep` was not tuned (left at {best.prior_keep}).", ""]
+    L += ["## Settings", "", "| Setting | Default | Tuned |", "| --- | --- | --- |"]
+    for f_ in dataclasses.fields(Params):
+        L.append(f"| {f_.name} | {getattr(default, f_.name)} | {getattr(best, f_.name)} |")
+    L += ["", f"Win-probability spread (sigma) multiplier from the tuning season: {k}.", ""]
+    for div in ("all",) + config.DIVISIONS:
+        rows = {"Tuned model": res["test"]["tuned"].get(div, {}),
+                "Default settings": res["test"]["default"].get(div, {}),
+                "Baseline: last season's final ratings": res["test"]["last_season"].get(div, {}),
+                "Baseline: home court only": res["test"]["home_court"].get(div, {})}
+        L += table(rows, f"Test season {sname(args.test)}, {div.upper() if div != 'all' else 'all divisions'}")
+    L += ["## Calibration (test season, all divisions, tuned model)", "",
+          "| Predicted bin | Games | Predicted | Actual |", "| --- | --- | --- | --- |"]
+    for c in res["test"]["tuned"]["all"]["calibration"]:
+        L.append(f"| {c['bin']} | {c['n']:,} | {100 * c['predicted']:.1f}% | {100 * c['actual']:.1f}% |")
+    L += ["", "## Tuning path", ""]
+    for h in history:
+        L.append(f"- {h['step']}: MAE {h['mae']:.3f}")
+    (out / "backtest.md").write_text("\n".join(L) + "\n")
+    print("\n".join(L))
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())
