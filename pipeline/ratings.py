@@ -42,6 +42,13 @@ class Params:
     sigma_inflate: float = 1.10    # in-sample margin residuals understate real error
     sigma_floor: float = 9.0
     scale: str = "additive"        # "additive" (PPP) or "log" (multiplicative, KenPom-style)
+    # Home court (h is the per-team bump in pts/100: the home team +h, the visitor -h).
+    #   fit:   estimated freely from this season's games
+    #   prev:  shrunk toward the previous full season's estimate for the division
+    #   fixed: shrunk toward hca_value
+    hca_mode: str = "fit"
+    hca_value: float = 2.0         # pts/100 per side, used by "fixed"
+    hca_lam: float = 1e6           # strength of the pull for prev/fixed (1e6 = pinned)
 
 
 P = Params()
@@ -132,7 +139,8 @@ def prior_for(conn, sid: int, div: str, teams: list[int]) -> dict[int, tuple[flo
 # Fitting
 # --------------------------------------------------------------------------- #
 def _solve(n_params, rows_idx, rows_val, y, w, penalized, lam, prior_vec):
-    """Weighted ridge via normal equations. rows_idx/val: (R, k) sparse design rows."""
+    """Weighted ridge via normal equations. rows_idx/val: (R, k) sparse design rows.
+    `lam` is a scalar or an array aligned with `penalized`."""
     A = np.zeros((n_params, n_params))
     b = np.zeros(n_params)
     R, k = rows_idx.shape
@@ -153,7 +161,8 @@ def _solve(n_params, rows_idx, rows_val, y, w, penalized, lam, prior_vec):
 
 
 def fit(games: list[dict], teams: list[int], through: dt.date, prior: dict,
-        params: "Params | None" = None, before: bool = False) -> dict | None:
+        params: "Params | None" = None, before: bool = False,
+        h_prev: float | None = None) -> dict | None:
     """Fit ratings using games on or before `through` (strictly before when `before`).
 
     Prior values are deviations in the model's own scale (PPP points, or log units)."""
@@ -195,7 +204,19 @@ def fit(games: list[dict], teams: list[int], through: dt.date, prior: dict,
         if t in prior:
             prior_vec[2 + i], prior_vec[2 + n + i] = prior[t][0], prior[t][1]
 
-    coef, cov, pred = _solve(n_params, rows_idx, rows_val, y, base_w, penalized, P.lam, prior_vec)
+    # Home court: free, or pulled toward last season's value / a fixed value.
+    lam_vec = np.full(len(penalized), P.lam)
+    h_target = None
+    if P.hca_mode == "fixed":
+        h_target = P.hca_value / 105.0 if log_scale else P.hca_value   # pts/100 -> log units
+    elif P.hca_mode == "prev" and h_prev is not None:
+        h_target = h_prev                            # already in this model's scale
+    if h_target is not None:
+        penalized = np.concatenate([[1], penalized])
+        lam_vec = np.concatenate([[P.hca_lam], lam_vec])
+        prior_vec[1] = h_target
+
+    coef, cov, pred = _solve(n_params, rows_idx, rows_val, y, base_w, penalized, lam_vec, prior_vec)
     # Blowout down-weighting: compare each game's margin with the fitted margin.
     gref = np.array(gref)
     poss = np.array([gs[i]["poss"] for i in gref])
@@ -207,7 +228,7 @@ def fit(games: list[dict], teams: list[int], through: dt.date, prior: dict,
         margin_err[gref[r]] = abs(act - exp)
     excess = np.maximum(0, margin_err[gref] - P.blowout_cap)
     w = base_w / (1 + excess / P.blowout_scale)
-    coef, cov, pred = _solve(n_params, rows_idx, rows_val, y, w, penalized, P.lam, prior_vec)
+    coef, cov, pred = _solve(n_params, rows_idx, rows_val, y, w, penalized, lam_vec, prior_vec)
 
     # Tempo: possessions/40 = mu_t + T[home] + T[away]
     t_idx, t_val, ty, tw = [], [], [], []
@@ -312,6 +333,10 @@ def run(conn: sqlite3.Connection, seasons: list[int] | None = None, recompute_da
             if not teams or len(games) < 5:
                 continue
             prior = prior_for(conn, sid, div, teams)
+            row = conn.execute("SELECT h FROM model_meta WHERE season_id=? AND division=? AND "
+                               "model_version=? ORDER BY date DESC LIMIT 1",
+                               (sid - 1, div, MODEL_VERSION)).fetchone()
+            prev_h = row[0] if row else None
             dates = sorted({g["date"] for g in games})
             last_game_day = dt.date.fromisoformat(dates[-1])
             through_days = [dt.date.fromisoformat(d) for d in dates]
@@ -330,7 +355,7 @@ def run(conn: sqlite3.Connection, seasons: list[int] | None = None, recompute_da
                 ds = d.isoformat()
                 if ds in done and ds < cutoff:
                     continue
-                res = fit(games, teams, d, prior)
+                res = fit(games, teams, d, prior, h_prev=prev_h)
                 if not res:
                     continue
                 fits[ds] = res

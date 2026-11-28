@@ -80,7 +80,9 @@ def run_season(season: dict, params: Params, prev_final: dict | None = None,
     preds, finals = [], {}
     for div, d in season.items():
         games, teams = d["games"], d["teams"]
-        prior = prior_from((prev_final or {}).get(div), teams, d["conf"], params.prior_keep)
+        pf = (prev_final or {}).get(div)
+        prior = prior_from(pf, teams, d["conf"], params.prior_keep)
+        h_prev = pf["h"] if pf else None
         by_date = collections.defaultdict(list)
         for g in games:
             by_date[g["date"]].append(g)
@@ -89,7 +91,7 @@ def run_season(season: dict, params: Params, prev_final: dict | None = None,
         for k, ds in enumerate(dates):
             day = dt.date.fromisoformat(ds)
             if current is None or k % refit_every == 0:
-                current = fit(games, teams, day, prior, params, before=True) or current
+                current = fit(games, teams, day, prior, params, before=True, h_prev=h_prev) or current
             if current is None:
                 continue
             for g in by_date[ds]:
@@ -102,7 +104,7 @@ def run_season(season: dict, params: Params, prev_final: dict | None = None,
                               "sigma": current["sigma"], "neutral": g["neutral"],
                               "poss": g["poss"]})
         last = dt.date.fromisoformat(dates[-1]) + dt.timedelta(days=1)
-        finals[div] = fit(games, teams, last, prior, params, before=True)
+        finals[div] = fit(games, teams, last, prior, params, before=True, h_prev=h_prev)
     return preds, finals
 
 
@@ -183,6 +185,9 @@ GRID = {
     "blowout_scale": [6.0, 12.0, 24.0],
     "prior_keep": [0.3, 0.45, 0.6, 0.75, 0.9],
     "scale": ["additive", "log"],
+    "hca_mode": ["fit", "prev", "fixed"],
+    "hca_value": [1.0, 1.5, 2.0, 2.5, 3.0],
+    "hca_lam": [300.0, 3000.0, 1e6],
 }
 
 
@@ -308,7 +313,14 @@ def main(argv=None) -> int:
     test_def, test_best = keep(test_def), keep(test_best)
     base = {k: keep(v) for k, v in base.items()}
 
+    home_edge = {}
+    for div, f in (tune_final or {}).items():
+        if f:
+            h = f["h"] * (f["mu"] if f.get("scale") == "log" else 1.0)   # pts/100 per side
+            home_edge[div] = {"per_side_per100": round(h, 2),
+                              "margin_pts_per_game": round(2 * h * f["mu_t"] / 100, 2)}
     res = {
+        "home_edge_end_of_tuning_season": home_edge,
         "generated_at": dt.datetime.now(dt.timezone.utc).isoformat(timespec="seconds"),
         "tune_season": args.tune, "test_season": args.test,
         "tuning_has_prior": tune_prior, "refit_every_in_sweeps": args.refit_every,
@@ -335,6 +347,10 @@ def main(argv=None) -> int:
     for f_ in dataclasses.fields(Params):
         L.append(f"| {f_.name} | {getattr(default, f_.name)} | {getattr(best, f_.name)} |")
     L += ["", f"Win-probability spread (sigma) multiplier from the tuning season: {k}.", ""]
+    if home_edge:
+        L += ["Home edge at the end of the tuning season (tuned settings): " + "; ".join(
+            f"{d.upper()} {v['margin_pts_per_game']:+.1f} pts/game ({v['per_side_per100']:.2f}/100 per side)"
+            for d, v in home_edge.items()), ""]
     for div in ("all",) + config.DIVISIONS:
         rows = {"Tuned model": res["test"]["tuned"].get(div, {}),
                 "Default settings": res["test"]["default"].get(div, {}),
