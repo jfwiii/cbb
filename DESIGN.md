@@ -409,6 +409,7 @@ The goal is a working site as soon as possible. The first usable version ships b
 5. **Phase 4 — Rest of the site and tournament mode:** Players, Conferences with simulations, Game pages, methodology page, a Watch Score tuning pass after a week of real use of Tonight, conference tournament sims, D1 and D2 NCAA templates ported from tournament.jfwiii.net, automatic switch-over, and the D1 composite decision. Tournament mode has to be done before conference tournaments start.
    - Gate: a full dry run against the 2026 D1 and D2 brackets reproduces the live site's stage tables.
 6. **Phase 5 — Play-by-play:** event parser per source format, `game_quality` PBP checks, garbage-time trimming in the ratings, shot-type and transition splits, FD/40, on/off ORtg / DRtg / net rating, the BPM-style rating (tested against ORtg + Usg% on next-season impact), post-game Excitement and the Watch Score archive.
+   - Also: D2/D3 tip times. ncaa.com sometimes lists placeholder or outdated times (e.g. Christian Brothers @ Harding on 2026-11-28 listed at 4:00 PM ET; the school had 7:00 PM CT). Cross-check against school schedule pages (PrestoSports/Sidearm) alongside the PBP parsers. D1 times come via ESPN and are reliable.
    - Gate: on D1, PBP-derived points match the box score in at least 99% of games before any PBP stat is shown.
 
 ## Open questions
