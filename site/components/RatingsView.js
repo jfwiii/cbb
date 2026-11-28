@@ -118,7 +118,7 @@ function Table({ div, data, asof, setAsof, hist }) {
           </thead>
           <tbody>
             {shown.map((t) => (
-              <tr key={t.id} className={t.small ? "small" : ""}>
+              <tr key={t.id}>
                 <td className="rkcell" title={t.rk_lo ? `80% range: ${t.rk_lo}–${t.rk_hi}` : undefined}>{t.rk}</td>
                 <td className="name sticky"><TeamLink slug={t.slug} name={t.name} /></td>
                 <td className="tl conf">{t.conf ? t.conf.toUpperCase() : "—"}</td>
@@ -137,7 +137,7 @@ function Table({ div, data, asof, setAsof, hist }) {
         </table>
       </div>
       <div className="legend">
-        Shading: rank within {div.toUpperCase()}, sky blue (bottom) → grey → orange (top). Dimmed numbers: fewer than 5 in-division games.
+        Shading: rank within {div.toUpperCase()}, sky blue (bottom) → grey → orange (top).
       </div>
     </>
   );

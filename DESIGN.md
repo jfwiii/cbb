@@ -152,7 +152,7 @@ Oliver's 40/25/20/15 weights are only approximate. Instead, each division-season
 3. Metrics: margin MAE and RMSE; log loss and Brier score for win probabilities; a calibration plot (predicted vs. actual win rate in 10% bins).
 4. Baselines to beat: home court alone, and last season's final ratings carried forward. For D1, also check rank correlation with KenPom's final 2025–26 ratings.
 
-**Small samples:** team stats based on fewer than 5 games are greyed. Player leaderboards require at least 40% of team minutes.
+**Small samples:** the uncertainty band and rank range carry the small-sample warning; values are not greyed out. Player leaderboards require at least 40% of team minutes.
 
 **Conference ratings:** each conference is ranked by its members' average AdjEM. A 10,000-run simulation of the remaining conference schedule gives projected standings, title odds and seed odds.
 
@@ -217,7 +217,7 @@ Pages are dense and numbers-first, in the tournament.jfwiii.net style: dark, as 
 - **Percentile color:** one colorblind-safe diverging scale, blue (bottom) → neutral grey (middle) → orange (top), never red/green. The scale follows what's good, not the raw number: a low TOV% shades orange.
 - **Labels:** D1 / D2 / D3 as small pills; conference short names link to conference pages.
 - **Definitions:** every column header shows its definition on hover or tap, all pulled from one glossary file so the wording never drifts.
-- **Honesty about samples:** values based on fewer than 5 games are greyed with a "small sample" note; rank ranges appear on hover.
+- **Honesty about samples:** rank ranges appear on hover, and a team page notes when it has fewer than 5 in-division games. Text stays full brightness for every team; small samples are not greyed out (changed 2026-11-28 at the owner's request).
 - **Mobile:** sticky team or player column with horizontal scroll on wide tables; Tonight becomes a stack of cards.
 
 ### Stat names

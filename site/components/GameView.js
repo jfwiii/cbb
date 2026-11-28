@@ -14,7 +14,7 @@ function TeamHead({ s, final, other }) {
   const won = final && s.pts > other.pts;
   return (
     <div style={{ flex: 1, minWidth: 220 }}>
-      <div className="lbl"><DivPill div={s.div} /> {s.conf ? s.conf.toUpperCase() : ""} · {s.w}-{s.l}{s.ratings ? ` · #${s.ratings.rk} of ${s.ratings.n}` : ""}</div>
+      <div className="lbl" style={{ marginBottom: 8 }}><DivPill div={s.div} /> {s.conf ? s.conf.toUpperCase() : ""} · {s.w}-{s.l}{s.ratings ? ` · #${s.ratings.rk} of ${s.ratings.n}` : ""}</div>
       <div className="tname" style={{ fontFamily: "'Bebas Neue',sans-serif", fontSize: 38, lineHeight: 1, color: won ? "var(--gold)" : undefined }}>
         <TeamLink slug={s.slug} name={s.name} />
       </div>

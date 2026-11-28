@@ -187,7 +187,7 @@ function Schedule({ d }) {
           {rows.map((g) => {
             const fx = g.factors;
             return (
-              <tr key={g.id} className={g.crossover ? "smallsample" : ""} title={g.crossover ? "Crossover / non-NCAA opponent: counts toward the record only" : undefined}>
+              <tr key={g.id} title={g.crossover ? "Crossover / non-NCAA opponent: counts toward the record only" : undefined}>
                 <td className="tl"><Link href={`/game/?id=${g.id}`} className="tlink">{fmtDate(g.date, { month: "short", day: "numeric" })}</Link></td>
                 <td className="tl">{g.site === "A" ? "@ " : g.site === "N" ? "vs " : ""}<TeamLink slug={g.opp.slug} name={g.opp.name} />{g.opp.rk ? <span className="rk">#{g.opp.rk}</span> : null}{g.opp.div && g.opp.div !== d.team.div ? <> <DivPill div={g.opp.div} /></> : null}{g.conf_game ? <span className="rk">conf</span> : null}</td>
                 <td>{g.status === "final" ? <span style={{ color: g.pts > g.opp_pts ? "var(--gold)" : undefined }}>{g.pts > g.opp_pts ? "W" : "L"} {g.pts}-{g.opp_pts}</span> : tipET(g.tip)}</td>

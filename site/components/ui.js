@@ -20,7 +20,7 @@ export function TeamLink({ slug, name }) {
 /** Value with small grey rank after it, KenPom-style. */
 export function ValRank({ v, rk, digits = 1, small }) {
   return (
-    <span className={small ? "smallsample" : ""}>
+    <span>
       {v == null ? "—" : Number(v).toFixed(digits)}
       {rk ? <span className="rk">{rk}</span> : null}
     </span>

@@ -95,7 +95,7 @@ function Table({ div, data }) {
           </thead>
           <tbody>
             {rows.map((t) => (
-              <tr key={t.id} className={t[split].g < 5 ? "small" : ""}>
+              <tr key={t.id}>
                 <td className="name sticky"><TeamLink slug={t.slug} name={t.name} /></td>
                 <td className="tl conf">{t.conf ? t.conf.toUpperCase() : "—"}</td>
                 <td>{t[split].g}</td>
@@ -115,8 +115,7 @@ function Table({ div, data }) {
         </table>
       </div>
       <div className="legend">
-        Dimmed numbers: fewer than 5 games in this split. Opponent columns are shaded by what's good for the
-        defense (a low Opp eFG% is orange).
+        Opponent columns are shaded by what's good for the defense (a low Opp eFG% is orange).
       </div>
     </>
   );

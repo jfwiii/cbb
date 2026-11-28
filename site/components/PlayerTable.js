@@ -25,6 +25,53 @@ function fitLine(pts) {
   return [b, my - b * mx];
 }
 
+/** Greedy label placement: for each dot (biggest first), try spots around it and keep the
+ *  one that overlaps least with other dots, the trend lines and labels already placed. */
+function placeLabels(pts, X, Y, lines, { x0, x1, L, R, T, B, W, H }) {
+  const CH = 7.1, LH = 14;                       // approx. glyph width and line height (viewBox units)
+  const boxes = [];                              // placed label boxes
+  const dots = pts.map((p) => ({ cx: X(p.x), cy: Y(p.y), r: 4 + p.m / 9 }));
+  const segs = lines.map(([b, a]) => [X(x0), Y(a + b * x0), X(x1), Y(a + b * x1)]);
+  const hitsRect = (a, b) => !(a.x2 < b.x1 || b.x2 < a.x1 || a.y2 < b.y1 || b.y2 < a.y1);
+  const segHits = (r, [ax, ay, bx, by]) => {
+    // sample the segment across the box's x-range
+    if (r.x2 < Math.min(ax, bx) || r.x1 > Math.max(ax, bx)) return false;
+    for (const x of [r.x1, (r.x1 + r.x2) / 2, r.x2]) {
+      const y = ay + ((by - ay) * (x - ax)) / (bx - ax || 1);
+      if (y >= r.y1 - 2 && y <= r.y2 + 2) return true;
+    }
+    return false;
+  };
+  const order = pts.map((p, i) => i).sort((i, j) => pts[j].m - pts[i].m);
+  const out = [];
+  for (const i of order) {
+    const p = pts[i], d = dots[i];
+    const text = p.name.split(" ").slice(-1)[0];
+    const w = text.length * CH, g = d.r + 4;
+    const cands = [
+      [d.cx + g, d.cy + 4, "start"], [d.cx - g, d.cy + 4, "end"],
+      [d.cx, d.cy - g - 3, "middle"], [d.cx, d.cy + g + 12, "middle"],
+      [d.cx + g * 0.8, d.cy - g * 0.8, "start"], [d.cx - g * 0.8, d.cy - g * 0.8, "end"],
+      [d.cx + g * 0.8, d.cy + g * 0.8 + 8, "start"], [d.cx - g * 0.8, d.cy + g * 0.8 + 8, "end"],
+    ];
+    let best = null;
+    cands.forEach(([x, y, anchor], k) => {
+      const x1 = anchor === "start" ? x : anchor === "end" ? x - w : x - w / 2;
+      const r = { x1, x2: x1 + w, y1: y - LH + 3, y2: y + 3 };
+      let cost = k * 0.01;                                       // mild preference order
+      if (r.x1 < L || r.x2 > W - R || r.y1 < T || r.y2 > H - B) cost += 50;
+      dots.forEach((o, j) => { if (j !== i && hitsRect(r, { x1: o.cx - o.r, x2: o.cx + o.r, y1: o.cy - o.r, y2: o.cy + o.r })) cost += 10; });
+      if (hitsRect(r, { x1: d.cx - d.r, x2: d.cx + d.r, y1: d.cy - d.r, y2: d.cy + d.r })) cost += 10;
+      segs.forEach((sg) => { if (segHits(r, sg)) cost += 6; });
+      boxes.forEach((b) => { if (hitsRect(r, b)) cost += 20; });
+      if (!best || cost < best.cost) best = { cost, x, y, anchor, r };
+    });
+    boxes.push(best.r);
+    out.push({ name: p.name, text, x: best.x, y: best.y, anchor: best.anchor });
+  }
+  return out;
+}
+
 function Scatter({ players, usageRef, div }) {
   const pts = players.filter((p) => p.ortg[0] != null && p.min_pct[0] >= 10)
     .map((p) => ({ name: p.name, x: p.usg[0], y: p.ortg[0], w: p.min || 0, m: p.min_pct[0] }));
@@ -53,10 +100,11 @@ function Scatter({ players, usageRef, div }) {
         {usageRef ? line([usageRef.slope, usageRef.intercept], { stroke: "var(--t2)", strokeDasharray: "6 5", strokeWidth: 1.5 }) : null}
         {team ? line(team, { stroke: "var(--gold)", strokeWidth: 2, opacity: 0.85 }) : null}
         {pts.map((p) => (
-          <g key={p.name}>
-            <circle cx={X(p.x)} cy={Y(p.y)} r={4 + p.m / 9} fill="var(--gold)" fillOpacity=".3" stroke="var(--gold)" />
-            <text x={X(p.x) + 8 + p.m / 9} y={Y(p.y) + 4} fill="var(--t1)" fontSize="13" fontFamily="Outfit">{p.name.split(" ").slice(-1)[0]}</text>
-          </g>
+          <circle key={p.name} cx={X(p.x)} cy={Y(p.y)} r={4 + p.m / 9} fill="var(--gold)" fillOpacity=".3" stroke="var(--gold)" />
+        ))}
+        {placeLabels(pts, X, Y, [team, usageRef ? [usageRef.slope, usageRef.intercept] : null].filter(Boolean),
+                     { x0, x1, L, R, T, B, W, H }).map((l) => (
+          <text key={l.name} x={l.x} y={l.y} textAnchor={l.anchor} fill="var(--t1)" fontSize="13" fontFamily="Outfit">{l.text}</text>
         ))}
       </svg>
       <div className="legend">
