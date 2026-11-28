@@ -1394,3 +1394,24 @@ team_id,slug,name,full_name,char6,kind,ncaa_key
 1393,vancouver-island-cn,Vancouver Island,,,non-ncaa,vancouver-island-cn
 1394,wayland-baptist,Wayland Baptist,,WAYBAP,non-ncaa,wayland-baptist
 1395,xavier-la,Xavier (LA),,XAVLA,non-ncaa,xavier-la
+1396,antelope-valley,Antelope Valley,,AVC,ncaa,antelope-valley
+1397,ave-maria,Ave Maria,,AVEMAR,ncaa,ave-maria
+1398,bacone,Bacone,,BACONE,ncaa,bacone
+1399,baptist-bible-pa,Clarks Summit,,BAPBIB,ncaa,baptist-bible-pa
+1400,bethel-in,Bethel (IN),,,ncaa,bethel-in
+1401,birmingham-so,Birmingham-So.,,BRMSOU,ncaa,birmingham-so
+1402,cabrini,Cabrini,,CABRIN,ncaa,cabrini
+1403,eastern-nazarene,Eastern Nazarene,,E NAZ,ncaa,eastern-nazarene
+1404,fla-christian,Johnson (FL),,FL CHR,ncaa,fla-christian
+1405,langston,Langston,,LANGST,ncaa,langston
+1406,lsu-shreveport,LSU-Shreveport,,LSU SH,ncaa,lsu-shreveport
+1407,mcmaster-can,McMaster (CAN),,,ncaa,mcmaster-can
+1408,montana-state-northern,Mont. St.-Northern,,MONNOR,ncaa,montana-state-northern
+1409,sacred-heart-pr,Sacred Heart (PR),,,ncaa,sacred-heart-pr
+1410,saint-katherine-college,St. Katherine,,STKATH,ncaa,saint-katherine-college
+1411,saint-rose,Saint Rose,,STROSE,ncaa,saint-rose
+1412,st-augustines,Saint Augustine's,,ST AUG,ncaa,st-augustines
+1413,wells,Wells,,WELLS,ncaa,wells
+1414,california-merced,UC Merced,,UC MCD,non-ncaa,california-merced
+1415,northwood-fl,Keiser,,NWODFL,non-ncaa,northwood-fl
+1416,notre-dame-oh,Notre Dame (OH),,NDC OH,non-ncaa,notre-dame-oh
