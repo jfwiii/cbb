@@ -49,6 +49,9 @@ class Params:
     hca_mode: str = "fit"
     hca_value: float = 2.0         # pts/100 per side, used by "fixed"
     hca_lam: float = 1e6           # strength of the pull for prev/fixed (1e6 = pinned)
+    # Returning minutes: how much last season's rating carries over scales with the share
+    # of last season's minutes that came back. keep = prior_keep * (1 - w + w * returning)
+    ret_weight: float = 0.0
 
 
 P = Params()
@@ -89,6 +92,42 @@ def division_teams(conn, sid: int, div: str) -> list[int]:
         (sid, div))]
 
 
+def returning_minutes(conn, sid: int) -> dict[int, float]:
+    """{team_id: share of last season's minutes played by players on the same team this
+    season}. Players are matched by normalized name within a team, so transfers count as
+    departures. The season's roster is taken from everyone who appears in its box scores
+    (in effect preseason knowledge; a player who hasn't appeared yet counts as gone)."""
+    rows = conn.execute(
+        """SELECT ps.team_id, ps.name_key, SUM(COALESCE(pg.minutes, 0)) AS mins,
+                  EXISTS (SELECT 1 FROM player_seasons cur WHERE cur.team_id = ps.team_id
+                          AND cur.season_id = ? AND cur.name_key = ps.name_key) AS back
+           FROM player_game_box pg
+           JOIN games g ON g.game_id = pg.game_id AND g.season_id = ?
+           JOIN player_seasons ps ON ps.player_id = pg.player_id AND ps.team_id = pg.team_id
+             AND ps.season_id = ?
+           GROUP BY ps.team_id, ps.name_key""", (sid, sid - 1, sid - 1)).fetchall()
+    tot, back = collections.Counter(), collections.Counter()
+    for r in rows:
+        tot[r["team_id"]] += r["mins"] or 0
+        if r["back"]:
+            back[r["team_id"]] += r["mins"] or 0
+    return {t: back[t] / tot[t] for t in tot if tot[t] > 0}
+
+
+def store_returning_minutes(conn, sid: int) -> dict[int, float]:
+    ret = returning_minutes(conn, sid)
+    for t, v in ret.items():
+        conn.execute("UPDATE team_seasons SET returning_min_pct=? WHERE team_id=? AND season_id=?",
+                     (round(v, 4), t, sid))
+    return ret
+
+
+def keep_for(params: "Params", ret: float | None) -> float:
+    if ret is None or params.ret_weight == 0:
+        return params.prior_keep
+    return params.prior_keep * (1 - params.ret_weight + params.ret_weight * ret)
+
+
 def prior_date(conn, sid: int, div: str) -> str | None:
     """Date of the last-season fit the prior comes from (None = no prior)."""
     return conn.execute(
@@ -125,11 +164,14 @@ def prior_for(conn, sid: int, div: str, teams: list[int]) -> dict[int, tuple[flo
             by_conf[conf.get(t)].append(prev[t])
     conf_mean = {c: tuple(float(np.mean([v[i] for v in vals])) for i in range(3))
                  for c, vals in by_conf.items()}
+    ret = dict(conn.execute("SELECT team_id, returning_min_pct FROM team_seasons WHERE "
+                            "season_id=?", (sid,)).fetchall())
     out = {}
     for t in teams:
         cm = conf_mean.get(conf.get(t), (0.0, 0.0, 0.0))
         if t in prev:
-            out[t] = tuple(P.prior_keep * prev[t][i] + (1 - P.prior_keep) * cm[i] for i in range(3))
+            k = keep_for(P, ret.get(t))
+            out[t] = tuple(k * prev[t][i] + (1 - k) * cm[i] for i in range(3))
         else:
             out[t] = tuple(0.5 * cm[i] for i in range(3))  # new to the division
     return out
@@ -327,6 +369,7 @@ def run(conn: sqlite3.Connection, seasons: list[int] | None = None, recompute_da
         "SELECT DISTINCT season_id FROM games ORDER BY 1")]
     current = {}
     for sid in seasons:
+        store_returning_minutes(conn, sid)
         for div in config.DIVISIONS:
             teams = division_teams(conn, sid, div)
             games = division_games(conn, sid, div)

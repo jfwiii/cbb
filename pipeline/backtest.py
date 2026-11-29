@@ -27,7 +27,8 @@ from pathlib import Path
 import numpy as np
 
 from . import config, db
-from .ratings import Params, division_games, division_teams, fit, phi, predict
+from .ratings import (Params, division_games, division_teams, fit, keep_for, phi, predict,
+                      returning_minutes)
 
 EPS = 1e-6
 
@@ -39,17 +40,19 @@ def load_season(conn: sqlite3.Connection, sid: int) -> dict:
     out = {}
     conf = dict(conn.execute("SELECT team_id, conf_id FROM team_seasons WHERE season_id=?",
                              (sid,)).fetchall())
+    ret = returning_minutes(conn, sid)
     for div in config.DIVISIONS:
         games = division_games(conn, sid, div)
         teams = division_teams(conn, sid, div)
         if len(games) >= 50:
-            out[div] = {"games": games, "teams": teams, "conf": conf}
+            out[div] = {"games": games, "teams": teams, "conf": conf, "ret": ret}
     return out
 
 
-def prior_from(prev_fit: dict | None, teams: list[int], conf: dict, keep: float) -> dict:
+def prior_from(prev_fit: dict | None, teams: list[int], conf: dict, keep: float,
+               params: Params | None = None, ret: dict | None = None) -> dict:
     """Prior deviations (O, D, T) from last season's final fit, pulled toward the conference
-    mean (same construction as production)."""
+    mean (same construction as production), scaled by returning minutes when set."""
     if not prev_fit:
         return {}
     prev = {t: (*v["dev"], v["t_dev"]) for t, v in prev_fit["teams"].items()}
@@ -63,7 +66,8 @@ def prior_from(prev_fit: dict | None, teams: list[int], conf: dict, keep: float)
     for t in teams:
         cm = cmean.get(conf.get(t), (0.0, 0.0, 0.0))
         if t in prev:
-            out[t] = tuple(keep * prev[t][i] + (1 - keep) * cm[i] for i in range(3))
+            k = keep_for(params, (ret or {}).get(t)) if params else keep
+            out[t] = tuple(k * prev[t][i] + (1 - k) * cm[i] for i in range(3))
         else:
             out[t] = tuple(0.5 * cm[i] for i in range(3))
     return out
@@ -81,7 +85,7 @@ def run_season(season: dict, params: Params, prev_final: dict | None = None,
     for div, d in season.items():
         games, teams = d["games"], d["teams"]
         pf = (prev_final or {}).get(div)
-        prior = prior_from(pf, teams, d["conf"], params.prior_keep)
+        prior = prior_from(pf, teams, d["conf"], params.prior_keep, params, d.get("ret"))
         h_prev = pf["h"] if pf else None
         by_date = collections.defaultdict(list)
         for g in games:
@@ -188,6 +192,7 @@ GRID = {
     "hca_mode": ["fit", "prev", "fixed"],
     "hca_value": [1.0, 1.5, 2.0, 2.5, 3.0],
     "hca_lam": [300.0, 3000.0, 1e6],
+    "ret_weight": [0.0, 0.5, 0.8, 1.0],
 }
 
 
@@ -219,7 +224,7 @@ def tune(seasons: dict[int, dict], tune_sid: int, base: Params, refit_every: int
     for rnd in range(2):
         improved = False
         for name, values in GRID.items():
-            if name == "prior_keep" and not tune_prior:
+            if name in ("prior_keep", "ret_weight") and not tune_prior:
                 continue
             for v in values:
                 if getattr(best, name) == v:
@@ -270,7 +275,7 @@ def reference_check(conn, season: dict, params: Params, prev_final: dict | None)
         return None
     d = season["d1"]
     pf = (prev_final or {}).get("d1")
-    prior = prior_from(pf, d["teams"], d["conf"], params.prior_keep)
+    prior = prior_from(pf, d["teams"], d["conf"], params.prior_keep, params, d.get("ret"))
     fitres = fit(d["games"], d["teams"], REF_DATE, prior, params, before=True,
                  h_prev=pf["h"] if pf else None)
     teams = {r["team_id"]: r for r in conn.execute(
