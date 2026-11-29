@@ -22,7 +22,7 @@ function TeamHead({ s, final, other }) {
         <TeamLink slug={s.slug} name={s.full_name || s.name} />
       </div>
       {s.nickname ? <div className="lbl" style={{ letterSpacing: 0.4, marginTop: 2 }}>{s.nickname}</div> : null}
-      {rt ? <div className="lbl" style={{ letterSpacing: 0.4 }}>{s.ratings ? "" : `Pregame #${rt.rk} · `}AdjEM {signed(rt.em)} · AdjO {f1(rt.o)} · AdjD {f1(rt.d)} · AdjT {f1(rt.t)}</div> : null}
+      {rt ? <div className="lbl" style={{ letterSpacing: 0.4 }}>{s.ratings ? "" : `Pregame #${rt.rk} · `}<span title="Adjusted efficiency margin, offensive efficiency, defensive efficiency and tempo">Margin {signed(rt.em)} · Off {f1(rt.o)} · Def {f1(rt.d)} · Tempo {f1(rt.t)}</span></div> : null}
       <div style={{ fontFamily: "'DM Mono',monospace", fontSize: 30, marginTop: 6 }}>
         {final ? s.pts : s.pred != null ? <span className="muted">{Math.round(s.pred)}</span> : ""}
       </div>
@@ -194,7 +194,7 @@ function ArchivedPregame({ g }) {
     <div className="panel" style={{ marginBottom: 14 }}>
       <h3>Pregame prediction</h3>
       <div className="tw" style={{ border: "none" }}><table>
-        <thead><tr><th className="tl">Team</th><th>Rank</th><th>AdjEM</th><th>AdjO</th><th>AdjD</th><th>AdjT</th><th>Win prob</th><th className="eff">Projected</th><th className="eff">Actual</th></tr></thead>
+        <thead><tr><th className="tl">Team</th><th>Rank</th><th>Margin</th><th>Off</th><th>Def</th><th>Tempo</th><th>Win prob</th><th className="eff">Projected</th><th className="eff">Actual</th></tr></thead>
         <tbody>{rows.map((s) => { const r = s.pregame_rating || {}; const p = s === g.home ? g.home_win_prob : 1 - g.home_win_prob; return (
           <tr key={s.slug}><td className="name">{s.name}</td><td>{r.rk ? `#${r.rk}` : "—"}</td><td>{signed(r.em)}</td><td>{f1(r.o)}</td><td>{f1(r.d)}</td><td>{f1(r.t)}</td>
             <td>{pct0(p)}</td><td className="eff">{s.pred != null ? Math.round(s.pred) : "—"}</td><td className="eff">{s.pts}</td></tr>); })}
