@@ -13,7 +13,7 @@ export default function ConferenceView({ div, conf }) {
       <>
         <div className="sh">
           <div className="lbl"><Link href={`/${div}/conferences/`} className="tlink">{div.toUpperCase()} conferences</Link></div>
-          <div className="st">{confLabel(d.conf)}<BetaBadge /></div>
+          <div className="st">{d.name || confLabel(d.conf)}{d.short && d.short !== d.name ? <span className="town" style={{ fontSize: 13 }}>{d.short}</span> : null}<BetaBadge /></div>
           <div className="sd">Average AdjEM {signed(d.avg_em)}. Projections and title odds from {d.sims.toLocaleString()} simulations of the {d.remaining_games} remaining conference games; ties share the title.</div>
         </div>
         <div className="fbtns" style={{ marginBottom: 14 }}>
@@ -34,7 +34,7 @@ function Standings({ d }) {
         <thead><tr><Th k="Team" left /><Th k="Conf" label="Conf W-L" /><Th k="W · L" label="Overall" /><Th k="Rk" /><Th k="AdjEM" /><Th k="AdjO" /><Th k="AdjD" /><Th k="Proj" label="Proj conf" title="Projected final conference record" /><Th k="Title %" title="Regular-season title odds (ties share)" /></tr></thead>
         <tbody>{d.standings.map((s) => (
           <tr key={s.slug}>
-            <td className="name"><TeamLink slug={s.slug} name={s.name} /></td>
+            <td className="name"><TeamLink slug={s.slug} name={s.name} />{s.town ? <span className="town">{s.town}</span> : null}</td>
             <td>{s.cw}-{s.cl}</td><td>{s.w}-{s.l}</td>
             <td className="muted">{s.rk ?? "—"}</td><td>{signed(s.em)}</td><td>{f1(s.o)}</td><td>{f1(s.d)}</td>
             <td>{f1(s.proj_w)}-{f1(s.proj_l)}</td>

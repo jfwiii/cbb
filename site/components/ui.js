@@ -89,3 +89,31 @@ export function DivTabs({ div, base }) {
     </div>
   );
 }
+
+/** Style tags: one pill per tag (⇄ = the pairing runs both ways); hover for the details. */
+export function Tags({ tags, max, detail }) {
+  if (!tags?.length) return null;
+  const shown = max ? tags.slice(0, max) : tags;
+  return (
+    <>
+      <div className="tags">
+        {shown.map((t, i) => (
+          <span key={i} className={`tag ${t.kind}`} title={t.detail || ""}>
+            {t.name}{t.both ? " ⇄" : ""}
+          </span>
+        ))}
+        {max && tags.length > max ? <span className="tag" title={tags.slice(max).map((t) => t.name).join(", ")}>+{tags.length - max}</span> : null}
+      </div>
+      {detail ? shown.filter((t) => t.detail).map((t, i) => (
+        <div key={i} className="tag-detail"><b>{t.name}{t.both ? " ⇄" : ""}:</b> {t.detail}</div>
+      )) : null}
+    </>
+  );
+}
+
+/** Conference label: short on narrow screens, full name on wide ones. */
+export function ConfName({ short, name, conf }) {
+  const s = short || (conf || "").toUpperCase();
+  if (!name || name === s) return <span>{s}</span>;
+  return <span title={name}><span className="narrow-only">{s}</span><span className="wide-only">{name}</span></span>;
+}

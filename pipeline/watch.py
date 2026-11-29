@@ -30,6 +30,12 @@ PAIRING_BONUS = 0.15
 S_FULL_SWING = 0.25      # a 25-point swing in title odds scores S = 1
 SIMS = 4000
 FACTOR_NAME = {"efg": "shooting", "tov": "turnovers", "orb": "the glass", "ftr": "the line"}
+# What "top 10%" means on each side of a factor, for tag descriptions
+OFF_PHRASE = {"efg": "shooting", "tov": "ball security", "orb": "offensive rebounding",
+              "ftr": "getting to the line"}
+DEF_PHRASE = {"efg": "shot defense", "tov": "forcing turnovers", "orb": "defensive rebounding",
+              "ftr": "defending without fouling"}
+WEAK_DEF = {"efg": "shot defense", "orb": "defensive rebounding", "ftr": "fouling"}
 
 
 def _pct(values: dict, higher_better=True) -> dict:
@@ -74,51 +80,60 @@ def style_profiles(fit: dict, fac: dict) -> dict:
 
 
 def tags_for(a: int, b: int, prof: dict, names: dict) -> tuple[list[dict], bool]:
+    """Style tags for a matchup. A pairing that runs both ways (each offense against the
+    other's defense) becomes one tag with both=True; every tag carries a plain description."""
     g = prof["good"]
     top = lambda k, t: g[k].get(t, 0.5) >= 0.9      # noqa: E731
     bot = lambda k, t: g[k].get(t, 0.5) <= 0.1      # noqa: E731
+    na, nb = names.get(a, "Home"), names.get(b, "Away")
     tags = []
     both = lambda k, fn: fn(k, a) and fn(k, b)       # noqa: E731
-    if both("tempo", top):
-        tags.append({"kind": "shared", "name": "Track Meet", "factor": "tempo"})
-    if both("tempo", bot):
-        tags.append({"kind": "shared", "name": "Rock Fight", "factor": "tempo"})
-    if both("off_efg", top):
-        tags.append({"kind": "shared", "name": "Shooting Gallery", "factor": "shooting"})
-    if both("off_orb", top):
-        tags.append({"kind": "shared", "name": "Glass War", "factor": "the glass"})
-    if both("def_tov", top):
-        tags.append({"kind": "shared", "name": "Turnover Chaos", "factor": "turnovers"})
+    shared = [("tempo", top, "Track Meet", "tempo", "Both teams play fast (top 10% in tempo)"),
+              ("tempo", bot, "Rock Fight", "tempo", "Both teams play slow (bottom 10% in tempo)"),
+              ("off_efg", top, "Shooting Gallery", "shooting", "Both offenses shoot well (top 10% in eFG%)"),
+              ("off_orb", top, "Glass War", "the glass", "Both crash the offensive glass (top 10% in ORB%)"),
+              ("def_tov", top, "Turnover Chaos", "turnovers", "Both defenses force turnovers (top 10%)")]
+    for k, fn, name, factor, detail in shared:
+        if both(k, fn):
+            tags.append({"kind": "shared", "name": name, "factor": factor, "detail": detail})
+
     pairing = False
+    directional = []    # (key, kind, name, factor, offense team, detail)
     for o, d in ((a, b), (b, a)):
+        no, nd = names.get(o), names.get(d)
         for f in ("efg", "tov", "orb", "ftr"):
             if top("off_" + f, o) and top("def_" + f, d):
-                tags.append({"kind": "strength", "factor": FACTOR_NAME[f],
-                             "name": f"Unstoppable vs. Immovable: {FACTOR_NAME[f]}",
-                             "teams": [names.get(o), names.get(d)]})
-                pairing = True
-        mismatch = [("efg", "Open Season"), ("orb", "Second-Chance Feast"),
-                    ("ftr", "Parade to the Line")]
-        for f, label in mismatch:
+                directional.append((("strength", f), "strength",
+                                    f"Unstoppable vs. Immovable: {FACTOR_NAME[f]}", FACTOR_NAME[f], o,
+                                    f"{no}'s {OFF_PHRASE[f]} vs. {nd}'s {DEF_PHRASE[f]} (both top 10%)"))
+        for f, label in (("efg", "Open Season"), ("orb", "Second-Chance Feast"), ("ftr", "Parade to the Line")):
             if top("off_" + f, o) and bot("def_" + f, d):
-                tags.append({"kind": "mismatch", "name": label, "factor": FACTOR_NAME[f],
-                             "teams": [names.get(o), names.get(d)]})
-                pairing = True
+                directional.append(((label,), "mismatch", label, FACTOR_NAME[f], o,
+                                    f"{no}'s {OFF_PHRASE[f]} (top 10%) vs. {nd}'s {WEAK_DEF[f]} (bottom 10%)"))
         if bot("off_tov", o) and top("def_tov", d):
-            tags.append({"kind": "mismatch", "name": "Pickpocket Alert", "factor": "turnovers",
-                         "teams": [names.get(o), names.get(d)]})
-            pairing = True
-    if (top("tempo", a) and bot("tempo", b)) or (top("tempo", b) and bot("tempo", a)):
-        tags.append({"kind": "mismatch", "name": "Tempo Tug-of-War", "factor": "tempo"})
+            directional.append((("Pickpocket Alert",), "mismatch", "Pickpocket Alert", "turnovers", o,
+                                f"{no} turns it over a lot (bottom 10%) vs. {nd}'s pressure (top 10%)"))
+    seen = {}
+    for key, kind, name, factor, o, detail in directional:
         pairing = True
-    # dedupe by name+teams
-    seen, out = set(), []
+        if key in seen:
+            t = seen[key]
+            if o not in t["_off"]:
+                t["both"] = True
+                t["_off"].append(o)
+                t["detail"] += f"; {detail}"
+            continue
+        t = {"kind": kind, "name": name, "factor": factor, "detail": detail, "both": False, "_off": [o]}
+        seen[key] = t
+        tags.append(t)
+    if (top("tempo", a) and bot("tempo", b)) or (top("tempo", b) and bot("tempo", a)):
+        fast, slow = (na, nb) if top("tempo", a) else (nb, na)
+        tags.append({"kind": "mismatch", "name": "Tempo Tug-of-War", "factor": "tempo",
+                     "detail": f"{fast} plays fast (top 10%), {slow} slow (bottom 10%)"})
+        pairing = True
     for t in tags:
-        key = (t["name"], tuple(t.get("teams") or ()))
-        if key not in seen:
-            seen.add(key)
-            out.append(t)
-    return out, pairing
+        t.pop("_off", None)
+    return tags, pairing
 
 
 def x_component(a: int, b: int, prof: dict, pairing: bool) -> float:

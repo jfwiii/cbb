@@ -39,7 +39,8 @@ function Header({ d }) {
       <div className="thead">
         <span className="tname">{t.name}</span>
         <DivPill div={t.div} />
-        {t.conf ? <a className="conf tlink" href={`/${t.div}/conf/${t.conf}/`}>{(t.conf_name || t.conf).toUpperCase()}</a> : null}
+        {t.conf ? <a className="conf tlink" href={`/${t.div}/conf/${t.conf}/`} title={t.conf_short}>{t.conf_name || t.conf.toUpperCase()}</a> : null}
+        {t.town ? <span className="conf muted">{t.town}</span> : null}
         <BetaBadge />
       </div>
       <div className="strip">

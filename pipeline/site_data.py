@@ -19,6 +19,7 @@ from pathlib import Path
 from . import config
 from .factors import FACTORS
 from .players import season_players
+from .names import conf_name, conf_short, team_towns
 from .ratings import MODEL_VERSION
 
 LOGO = "https://www.ncaa.com/sites/default/files/images/logos/schools/bgl/{slug}.svg"
@@ -69,6 +70,11 @@ def build(conn: sqlite3.Connection, site: Path, sid: int, factor_result: dict) -
            LEFT JOIN team_seasons ts ON ts.team_id=t.team_id AND ts.season_id=?
            LEFT JOIN conferences c ON c.conf_id=ts.conf_id AND c.season_id=ts.season_id""",
         (sid,))}
+    towns = team_towns(conn)
+    for t, v in teams.items():
+        v["town"] = towns.get(t)
+        v["conf_short"] = conf_short(v["conf_id"])
+        v["conf_full"] = conf_name(v["conf_id"])
     rec = collections.defaultdict(lambda: [0, 0])
     conf_rec = collections.defaultdict(lambda: [0, 0])
     for g in conn.execute("SELECT home_id, away_id, home_score, away_score, is_conference "
@@ -84,7 +90,8 @@ def build(conn: sqlite3.Connection, site: Path, sid: int, factor_result: dict) -
             conf_rec[l][1] += 1
 
     _w(site / "teams/index.json", sorted(
-        [{"slug": t["slug"], "name": t["name"], "div": t["division"], "conf": t["conf_id"]}
+        [{"slug": t["slug"], "name": t["name"], "div": t["division"], "conf": t["conf_id"],
+          "conf_short": t["conf_short"], "town": t["town"]}
          for t in teams.values() if t["division"] in config.DIVISIONS],
         key=lambda x: x["name"]))
     files.append("teams/index.json")
@@ -126,6 +133,7 @@ def build(conn: sqlite3.Connection, site: Path, sid: int, factor_result: dict) -
             tm = teams[t]
             rows.append({
                 "id": t, "slug": tm["slug"], "name": tm["name"], "conf": tm["conf_id"],
+                "conf_short": tm["conf_short"], "conf_name": tm["conf_full"], "town": tm["town"],
                 "w": rec[t][0], "l": rec[t][1], "cw": conf_rec[t][0], "cl": conf_rec[t][1],
                 "rk": v["rank_em"], "em": r1(v["adj_em"]), "o": r1(v["adj_o"]),
                 "o_rk": v["rank_o"], "d": r1(v["adj_d"]), "d_rk": v["rank_d"],
@@ -140,7 +148,8 @@ def build(conn: sqlite3.Connection, site: Path, sid: int, factor_result: dict) -
         _w(site / f"ratings/{div}.json", {
             "season": sid, "div": div, "asof": ds, "model_version": MODEL_VERSION, "beta": True,
             "mu": r1(meta["mu"]), "home": r1(meta["h"]), "sigma": r1(meta["sigma"]),
-            "n_games": meta["n_games"], "trend_dates": trend_dates, "teams": rows})
+            "n_games": meta["n_games"], "trend_dates": trend_dates, "dates": fit_dates,
+            "teams": rows})
         _w(site / f"ratings/{div}-history.json", {
             "dates": fit_dates,
             "teams": {str(t): {k: [r1(hist[t][d][k]) if d in hist[t] else None
@@ -176,7 +185,8 @@ def build(conn: sqlite3.Connection, site: Path, sid: int, factor_result: dict) -
         frows = []
         for t in sorted(ft, key=lambda x: teams[x]["name"]):
             out = {"id": t, "slug": teams[t]["slug"], "name": teams[t]["name"],
-                   "conf": teams[t]["conf_id"]}
+                   "conf": teams[t]["conf_id"], "conf_short": teams[t]["conf_short"],
+                   "town": teams[t]["town"]}
             for split in ("season", "last10", "conference"):
                 s = ft[t]["splits"][split]
                 out[split] = {"g": s["g"], "tempo": r1(s["tempo"]),
@@ -315,7 +325,8 @@ def team_json(conn, site, sid, div, t, teams, rec, conf_rec, cur, frow, ft, fr, 
     _w(site / f"teams/{tm['slug']}.json", {
         "season": sid, "asof": v["date"], "model_version": MODEL_VERSION, "beta": True,
         "team": {"id": t, "slug": tm["slug"], "name": tm["name"], "div": div,
-                 "conf": tm["conf_id"], "conf_name": tm["conf_name"], "color": tm["color"],
+                 "conf": tm["conf_id"], "conf_name": tm["conf_full"], "conf_short": tm["conf_short"],
+                 "town": tm["town"], "color": tm["color"],
                  "logo": LOGO.format(slug=tm["slug"])},
         "record": {"w": rec[t][0], "l": rec[t][1], "cw": conf_rec[t][0], "cl": conf_rec[t][1]},
         "ratings": {"rk": v["rank_em"], "em": r1(v["adj_em"]), "o": r1(v["adj_o"]),
@@ -354,7 +365,9 @@ def tonight(conn, sid, d: dt.date, teams, rec) -> dict:
 
         def side(tm, tid, pts, rk, pred):
             return {"slug": tm.get("slug"), "name": tm.get("name"), "div": tm.get("division"),
-                    "conf": tm.get("conf_id"), "w": rec[tid][0], "l": rec[tid][1], "rk": rk,
+                    "conf": tm.get("conf_id"), "conf_short": tm.get("conf_short"),
+                    "conf_name": tm.get("conf_full"), "town": tm.get("town"),
+                    "w": rec[tid][0], "l": rec[tid][1], "rk": rk,
                     "pts": pts, "pred": r1(pred)}
         games.append({
             "id": g["game_id"], "tip": g["tipoff_utc"], "status": g["status"],
@@ -418,7 +431,8 @@ def game_detail(conn, sid, g, teams, rec, div_ctx, players) -> dict | None:
     def side(tid, s):
         tm = teams[tid]
         out = {"slug": tm["slug"], "name": tm["name"], "div": tm["division"],
-               "conf": tm["conf_id"], "w": rec[tid][0], "l": rec[tid][1],
+               "conf": tm["conf_id"], "conf_short": tm["conf_short"], "conf_name": tm["conf_full"],
+               "town": tm["town"], "w": rec[tid][0], "l": rec[tid][1],
                "players": key_players(players.get(tid, []))}
         if ctx and tid in ctx["cur"]:
             v = ctx["cur"][tid]

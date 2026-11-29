@@ -15,14 +15,14 @@ export default function ConferencesView({ div }) {
         <>
           <div className="tbl-ctrl"><DivTabs div={div} base="conferences" /><span className="spacer" />
             <CsvButton filename={`${div}-conferences.csv`} header={["Rk", "Conference", "Teams", "Avg AdjEM", "Best", "Worst", "Favorite", "Title %"]}
-              rows={() => d.conferences.map((c) => [c.rk, confLabel(c.conf), c.teams, c.avg_em, c.best.name, c.worst.name, c.favorite.name, c.favorite.title])} />
+              rows={() => d.conferences.map((c) => [c.rk, c.name || confLabel(c.conf), c.teams, c.avg_em, c.best.name, c.worst.name, c.favorite.name, c.favorite.title])} />
           </div>
           <div className="tw"><table>
             <thead><tr><Th k="Rk" /><Th k="Conference" left /><Th k="Teams" /><Th k="AdjEM" label="Avg AdjEM" /><Th k="Best" left /><Th k="Worst" left /><Th k="Favorite" left title="Highest regular-season title odds" /><Th k="Title %" /></tr></thead>
             <tbody>{d.conferences.map((c) => (
               <tr key={c.conf}>
                 <td className="rkcell">{c.rk}</td>
-                <td className="name"><Link href={`/${div}/conf/${c.conf}/`} className="tlink">{confLabel(c.conf)}</Link></td>
+                <td className="name"><Link href={`/${div}/conf/${c.conf}/`} className="tlink">{c.name || confLabel(c.conf)}</Link>{c.short && c.short !== c.name ? <span className="town">{c.short}</span> : null}</td>
                 <td>{c.teams}</td>
                 <td>{signed(c.avg_em)}</td>
                 <td className="tl"><TeamLink slug={c.best.slug} name={c.best.name} /> <span className="rk">{signed(c.best.em)}</span></td>

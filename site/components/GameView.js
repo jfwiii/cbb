@@ -1,6 +1,6 @@
 "use client";
 import { f1, fmtDate, pct0, pctColor, SHADE, signed, tipET, useData } from "@/lib/data";
-import { BetaBadge, DivPill, Loading, TeamLink } from "@/components/ui";
+import { BetaBadge, ConfName, DivPill, Loading, Tags, TeamLink } from "@/components/ui";
 
 const GOOD_LOW = { tov: true }; // for the offense, lower is better
 
@@ -14,7 +14,8 @@ function TeamHead({ s, final, other }) {
   const won = final && s.pts > other.pts;
   return (
     <div style={{ flex: 1, minWidth: 220 }}>
-      <div className="lbl" style={{ marginBottom: 8 }}><DivPill div={s.div} /> {s.conf ? s.conf.toUpperCase() : ""} · {s.w}-{s.l}{s.ratings ? ` · #${s.ratings.rk} of ${s.ratings.n}` : ""}</div>
+      <div className="lbl"><DivPill div={s.div} /> {s.conf ? <ConfName short={s.conf_short} name={s.conf_name} conf={s.conf} /> : ""}</div>
+      <div className="lbl" style={{ marginBottom: 8, marginTop: 3 }}>{s.w}-{s.l}{s.ratings ? ` · #${s.ratings.rk} of ${s.ratings.n}` : ""}{s.town ? ` · ${s.town}` : ""}</div>
       <div className="tname" style={{ fontFamily: "'Bebas Neue',sans-serif", fontSize: 38, lineHeight: 1, color: won ? "var(--gold)" : undefined }}>
         <TeamLink slug={s.slug} name={s.name} />
       </div>
@@ -113,7 +114,7 @@ export default function GameView({ id }) {
                 {g.watch != null ? <div style={{ display: "flex", gap: 12, alignItems: "center" }}>
                   <div className="wscore">{Math.round(g.watch)}</div><Bars c={g.components} /></div> : <div className="muted">No Watch Score (crossover game)</div>}
                 {fav ? <div className="lbl" style={{ marginTop: 8 }}>{final ? "Pregame: " : ""}{fav[0].name} {pct0(fav[1])} · {f1(g.poss)} possessions</div> : null}
-                {g.tags?.length ? <div className="tags">{g.tags.map((t, i) => <span key={i} className={`tag ${t.kind}`}>{t.name}</span>)}</div> : null}
+                <Tags tags={g.tags} detail />
               </div>
             </div>
             {g.blocks ? g.blocks.map((b) => <Block key={b.off} b={b} g={g} />) :

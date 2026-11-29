@@ -16,7 +16,7 @@ export default function PlayersView({ div }) {
   return (
     <>
       <div className="sh"><div className="st">{div.toUpperCase()} Players<BetaBadge /></div>
-        <div className="sd">Every {div.toUpperCase()} player with at least 40% of his team's minutes. Box-score advanced stats; ORtg and Floor% follow Dean Oliver.</div></div>
+        <div className="sd">Minimum 40% of team minutes for inclusion.</div></div>
       <Loading state={state}>{(d) => <Board div={div} d={d} />}</Loading>
     </>
   );
@@ -28,7 +28,10 @@ function Board({ div, d }) {
   const [cls, setCls] = useState("");
   const [pos, setPos] = useState("");
   const [q, setQ] = useState("");
-  const confs = useMemo(() => [...new Set(d.players.map((p) => p.conf).filter(Boolean))].sort(), [d]);
+  const confs = useMemo(() => {
+    const m = new Map(d.players.filter((p) => p.conf).map((p) => [p.conf, p.conf_short || confLabel(p.conf)]));
+    return [...m.entries()].sort((a, b) => a[1].localeCompare(b[1]));
+  }, [d]);
   const rows = useMemo(() => {
     const [k, dir] = sort;
     return d.players
@@ -46,7 +49,7 @@ function Board({ div, d }) {
       <div className="tbl-ctrl">
         <DivTabs div={div} base="players" />
         <input className="tsearch" placeholder="Search players or teams" value={q} onChange={(e) => setQ(e.target.value)} />
-        <select className="tsel" value={conf} onChange={(e) => setConf(e.target.value)}><option value="">All conferences</option>{confs.map((c) => <option key={c} value={c}>{confLabel(c)}</option>)}</select>
+        <select className="tsel" value={conf} onChange={(e) => setConf(e.target.value)}><option value="">All conferences</option>{confs.map(([c, label]) => <option key={c} value={c}>{label}</option>)}</select>
         <select className="tsel" value={cls} onChange={(e) => setCls(e.target.value)}><option value="">All classes</option>{CLASSES.map((c) => <option key={c}>{c}</option>)}</select>
         <select className="tsel" value={pos} onChange={(e) => setPos(e.target.value)}><option value="">All positions</option>{["G", "F", "C"].map((c) => <option key={c}>{c}</option>)}</select>
         <span className="spacer" />
@@ -63,7 +66,7 @@ function Board({ div, d }) {
         <tbody>{rows.map((p, i) => (
           <tr key={p.name + p.slug + i}>
             <td className="name sticky">{p.name}{p.no != null && p.no !== "" ? <span className="rk">#{p.no}</span> : null}</td>
-            <td className="tl"><TeamLink slug={p.slug} name={p.team} /></td>
+            <td className="tl"><TeamLink slug={p.slug} name={p.team} /> <span className="rk" title={p.town || ""}>{p.conf_short || ""}</span></td>
             <td className="tl muted">{p.cls || ""}</td><td className="tl muted">{p.pos || ""}</td><td>{p.g}</td>
             {COLS.map(([k]) => <td key={k}>{f1(p[k])}</td>)}
           </tr>))}

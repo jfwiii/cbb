@@ -3,7 +3,7 @@ import { useMemo, useState } from "react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { addDays, fmtDate, pct0, tipET, todayET, useData } from "@/lib/data";
-import { BetaBadge, DivPill, Loading, TeamLink } from "@/components/ui";
+import { BetaBadge, ConfName, DivPill, Loading, Tags, TeamLink } from "@/components/ui";
 
 function Bar({ label, v }) {
   return (
@@ -20,7 +20,7 @@ function Side({ s, other, final }) {
     <div className="row">
       <DivPill div={s.div} />
       <span className={`tm ${won ? "win" : ""}`}><TeamLink slug={s.slug} name={s.name} /></span>
-      <span className="meta">{s.rk ? `#${s.rk} · ` : ""}{s.w}-{s.l}{s.conf ? ` · ${s.conf.toUpperCase()}` : ""}</span>
+      <span className="meta">{s.rk ? `#${s.rk} · ` : ""}{s.w}-{s.l}{s.conf ? <> · <ConfName short={s.conf_short} name={s.conf_name} conf={s.conf} /></> : ""}{s.town ? <span className="town">{s.town}</span> : null}</span>
       <span className={`pts ${won ? "win" : ""}`}>{final ? s.pts : s.pred != null ? <span className="muted">{Math.round(s.pred)}</span> : ""}</span>
     </div>
   );
@@ -36,9 +36,7 @@ function WatchCard({ g }) {
       <div className="wteams">
         <Side s={g.away} other={g.home} final={final} />
         <Side s={g.home} other={g.away} final={final} />
-        {g.tags?.length ? (
-          <div className="tags">{g.tags.map((t, i) => <span key={i} className={`tag ${t.kind}`} title={t.teams ? t.teams.join(" vs ") : ""}>{t.name}</span>)}</div>
-        ) : null}
+        <Tags tags={g.tags} max={3} />
       </div>
       <div className="wmeta">
         <span>{final ? "FINAL" : g.status === "live" ? "LIVE" : tipET(g.tip)}{g.tv ? ` · ${g.tv}` : ""}{g.neutral ? " · neutral" : ""}</span>

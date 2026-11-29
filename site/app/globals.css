@@ -146,3 +146,11 @@ tbody tr:nth-child(even) td.sticky { background: #161f2e; } tbody tr:nth-child(o
   .panels { grid-template-columns: 1fr; }
   .datenav .day { min-width: 0; font-size: 22px; }
 }
+
+/* Display names: home town and conference, sized to the screen */
+.town { font-family: 'DM Mono', monospace; font-size: 10px; color: var(--t3); font-weight: 400; margin-left: 8px; }
+.wide-only { display: none; }
+@media (min-width: 1280px) { .wide-only { display: inline; } .narrow-only { display: none; } }
+@media (max-width: 760px) { .town { display: none; } }
+.tag-detail { font-family: 'Outfit', sans-serif; font-size: 12px; color: var(--t2); margin: 4px 0 0; }
+.tag-detail b { color: var(--t1); font-weight: 600; }

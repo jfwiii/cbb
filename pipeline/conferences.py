@@ -15,6 +15,7 @@ from pathlib import Path
 import numpy as np
 
 from . import config
+from .names import conf_name, conf_short, team_towns
 from .ratings import MODEL_VERSION, load_fit, predict
 
 SIMS = 10_000
@@ -65,6 +66,7 @@ def build(conn, site: Path, sid: int, factor_result: dict, players: dict) -> lis
     rng = np.random.default_rng(sid)
     teams = {r["team_id"]: dict(r) for r in conn.execute(
         "SELECT team_id, slug, name FROM teams")}
+    towns = team_towns(conn)
     rec = collections.defaultdict(lambda: [0, 0])
     for g in conn.execute("SELECT home_id, away_id, home_score, away_score FROM games "
                           "WHERE season_id=? AND status='final'", (sid,)):
@@ -89,7 +91,7 @@ def build(conn, site: Path, sid: int, factor_result: dict, players: dict) -> lis
                    LEFT JOIN conferences c ON c.conf_id=ts.conf_id AND c.season_id=ts.season_id
                    WHERE ts.season_id=? AND ts.division=? AND ts.conf_id IS NOT NULL""", (sid, div)):
             members[r["conf_id"]].append(r["team_id"])
-            names[r["conf_id"]] = r["name"] or r["conf_id"]
+            names[r["conf_id"]] = conf_name(r["conf_id"])
         conf_of = {t: c for c, ts in members.items() for t in ts}
 
         cw, cl = collections.Counter(), collections.Counter()
@@ -128,7 +130,7 @@ def build(conn, site: Path, sid: int, factor_result: dict, players: dict) -> lis
                 v = cur.get(t)
                 fc = ff.get(t, {}).get("splits", {}).get("conference")
                 standings.append({
-                    "slug": teams[t]["slug"], "name": teams[t]["name"],
+                    "slug": teams[t]["slug"], "name": teams[t]["name"], "town": towns.get(t),
                     "cw": cw[t], "cl": cl[t], "w": rec[t][0], "l": rec[t][1],
                     "rk": v["rank_em"] if v else None, "em": r1(v["adj_em"]) if v else None,
                     "o": r1(v["adj_o"]) if v else None, "d": r1(v["adj_d"]) if v else None,
@@ -142,10 +144,12 @@ def build(conn, site: Path, sid: int, factor_result: dict, players: dict) -> lis
                 })
             standings.sort(key=lambda x: (-(x["cw"] - x["cl"]), -x["cw"], -(x["em"] or -99)))
             _w(site / f"conf/{div}/{c}.json", {
-                "season": sid, "div": div, "conf": c, "name": names[c], "asof": ds,
+                "season": sid, "div": div, "conf": c, "name": names[c], "short": conf_short(c),
+                "asof": ds,
                 "avg_em": r1(avg), "sims": SIMS, "remaining_games": len(remaining.get(c, [])),
                 "standings": standings})
-            conf_rows.append({"conf": c, "name": names[c], "teams": len(ts), "avg_em": r1(avg),
+            conf_rows.append({"conf": c, "name": names[c], "short": conf_short(c), "teams": len(ts),
+                              "avg_em": r1(avg),
                               "best": {"slug": teams[best]["slug"], "name": teams[best]["name"],
                                        "em": r1(cur[best]["adj_em"])},
                               "worst": {"slug": teams[worst]["slug"], "name": teams[worst]["name"],
@@ -169,7 +173,8 @@ def build(conn, site: Path, sid: int, factor_result: dict, players: dict) -> lis
                 g = p["g"] or 1
                 board.append({
                     "name": p["name"], "team": teams[t]["name"], "slug": teams[t]["slug"],
-                    "conf": conf_of.get(t), "cls": p["class"], "pos": p["position"],
+                    "conf": conf_of.get(t), "conf_short": conf_short(conf_of.get(t)),
+                    "town": towns.get(t), "cls": p["class"], "pos": p["position"],
                     "no": p["jersey"], "g": p["g"], "min_pct": r1(p["min_pct"]),
                     "ortg": r1(p["ortg"]), "usg": r1(p["usg"]), "shots": r1(p["shots"]),
                     "floor": r1(p["floor"]), "efg": r1(p["efg"]), "ts": r1(p["ts"]),

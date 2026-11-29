@@ -1,28 +1,29 @@
 "use client";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
+import { useEffect, useState } from "react";
 
-const TABS = [
-  ["/", "Tonight"],
-  ["/d1/ratings/", "D1 Ratings"],
-  ["/d2/ratings/", "D2 Ratings"],
-  ["/d3/ratings/", "D3 Ratings"],
-  ["/d1/factors/", "Four Factors"],
-  ["/d1/conferences/", "Conferences"],
-  ["/d1/players/", "Players"],
-];
+const SECTIONS = [["ratings", "Ratings"], ["factors", "Four Factors"], ["conferences", "Conferences"], ["players", "Players"]];
 
+/** One heading per section; the D1/D2/D3 picker on each page does the segmenting. The last
+ *  division you looked at is remembered, so the nav takes you back to it. */
 export default function Nav() {
   const path = usePathname() || "/";
-  const active = (href) =>
-    href === "/" ? path === "/" :
-    href.includes("factors") ? path.includes("/factors") :
-    href.includes("conferences") ? (path.includes("/conferences") || path.includes("/conf/")) :
-    href.includes("players") ? path.includes("/players") : path.startsWith(href);
+  const [div, setDiv] = useState("d1");
+  useEffect(() => {
+    const m = path.match(/^\/(d[123])\//);
+    try {
+      if (m) { localStorage.setItem("cbb-div", m[1]); setDiv(m[1]); }
+      else { const v = localStorage.getItem("cbb-div"); if (v) setDiv(v); }
+    } catch (e) { /* storage unavailable */ }
+  }, [path]);
+  const section = path.match(/^\/d[123]\/(ratings|factors|conferences|conf|players)/)?.[1];
+  const active = (k) => section === k || (k === "conferences" && section === "conf");
   return (
     <nav className="site">
-      {TABS.map(([href, label]) => (
-        <Link key={href} href={href} className={`tab ${active(href) ? "active" : ""}`}>{label}</Link>
+      <Link href="/" className={`tab ${path === "/" ? "active" : ""}`}>Tonight</Link>
+      {SECTIONS.map(([k, label]) => (
+        <Link key={k} href={`/${div}/${k}/`} className={`tab ${active(k) ? "active" : ""}`}>{label}</Link>
       ))}
     </nav>
   );

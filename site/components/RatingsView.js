@@ -1,7 +1,7 @@
 "use client";
 import { useMemo, useState } from "react";
 import { f1, f3, fmtDate, pctColor, SHADE, signed, useData } from "@/lib/data";
-import { BetaBadge, CsvButton, DivTabs, Loading, Sparkline, TeamLink, Th, ValRank } from "@/components/ui";
+import { BetaBadge, ConfName, CsvButton, DivTabs, Loading, Sparkline, TeamLink, Th, ValRank } from "@/components/ui";
 
 const COLS = [
   // key, label, getter, digits, higherBetter (null = no shading)
@@ -46,7 +46,10 @@ function Table({ div, data, asof, setAsof, hist }) {
   const [sort, setSort] = useState(["rk", 1]);
   const [confs, setConfs] = useState([]);
   const [q, setQ] = useState("");
-  const allConfs = useMemo(() => [...new Set(data.teams.map((t) => t.conf).filter(Boolean))].sort(), [data]);
+  const allConfs = useMemo(() => {
+    const m = new Map(data.teams.filter((t) => t.conf).map((t) => [t.conf, { short: t.conf_short || t.conf.toUpperCase(), name: t.conf_name }]));
+    return [...m.entries()].sort((a, b) => a[1].short.localeCompare(b[1].short));
+  }, [data]);
 
   // Rows for the chosen as-of date (history file) or current.
   const rows = useMemo(() => {
@@ -90,16 +93,15 @@ function Table({ div, data, asof, setAsof, hist }) {
         <input className="tsearch" placeholder="Search teams" value={q} onChange={(e) => setQ(e.target.value)} />
         <select className="tsel" value={asof || ""} onChange={(e) => setAsof(e.target.value || null)} title="Ratings as of a past date">
           <option value="">Current ({fmtDate(data.asof)})</option>
-          {(hist.data?.dates || []).slice().reverse().slice(1).map((d) => <option key={d} value={d}>As of {fmtDate(d)}</option>)}
-          {!hist.data ? <option value="__load" disabled>Pick to load history…</option> : null}
+          {(data.dates || []).slice(0, -1).reverse().map((d) => <option key={d} value={d}>As of {fmtDate(d)}</option>)}
         </select>
-        {!hist.data && !asof ? <button className="fb" onClick={() => setAsof(data.asof)}>History</button> : null}
+        {asof && hist.loading ? <span className="lbl">Loading…</span> : null}
         <span className="spacer" />
         <span className="lbl">Home court {signed(data.home)} · σ {f1(data.sigma)} · {data.n_games} games</span>
         <CsvButton filename={`${div}-ratings.csv`} header={["Rk", "Team", "Conf", "W-L", "AdjEM", "AdjO", "AdjO Rk", "AdjD", "AdjD Rk", "AdjT", "AdjT Rk", "Luck", "SOS", "NCSOS"]} rows={csv} />
       </div>
       <div className="fbtns" style={{ marginBottom: 12 }}>
-        {allConfs.map((c) => <button key={c} className={`fb ${confs.includes(c) ? "on" : ""}`} onClick={() => toggleConf(c)}>{c.toUpperCase()}</button>)}
+        {allConfs.map(([c, n]) => <button key={c} className={`fb ${confs.includes(c) ? "on" : ""}`} title={n.name || ""} onClick={() => toggleConf(c)}>{n.short}</button>)}
         {confs.length ? <button className="fb" onClick={() => setConfs([])}>Clear</button> : null}
       </div>
       <div className="tw">
@@ -120,8 +122,8 @@ function Table({ div, data, asof, setAsof, hist }) {
             {shown.map((t) => (
               <tr key={t.id}>
                 <td className="rkcell" title={t.rk_lo ? `80% range: ${t.rk_lo}–${t.rk_hi}` : undefined}>{t.rk}</td>
-                <td className="name sticky"><TeamLink slug={t.slug} name={t.name} /></td>
-                <td className="tl conf">{t.conf ? <a className="tlink" href={`/${div}/conf/${t.conf}/`}>{t.conf.toUpperCase()}</a> : "—"}</td>
+                <td className="name sticky"><TeamLink slug={t.slug} name={t.name} />{t.town ? <span className="town">{t.town}</span> : null}</td>
+                <td className="tl conf">{t.conf ? <a className="tlink" href={`/${div}/conf/${t.conf}/`}><ConfName short={t.conf_short} name={t.conf_name} conf={t.conf} /></a> : "—"}</td>
                 <td>{t.w}-{t.l}</td>
                 <td style={{ background: shade(t.rk, true) }}>{signed(t.em)}</td>
                 <td style={{ background: shade(t.o_rk, true) }}><ValRank v={t.o} rk={t.o_rk} /></td>
