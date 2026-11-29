@@ -150,7 +150,7 @@ Oliver's 40/25/20/15 weights are only approximate. Instead, each division-season
 1. Time-ordered only: for each date, fit on games before it and predict that day's games. Never random cross-validation, which would let the future leak in.
 2. Tune every setting (ridge penalty, recency half-life, blowout weight, prior fade, home court, σ) on 2024–25, and report accuracy on 2025–26, which tuning never sees. The test season must be separate from the tuning season, or the reported accuracy flatters the model. Testing on the most recent season shows how it handles today's game. Once the numbers are reported, re-tune on both seasons together for the production model, and track live accuracy through 2026–27.
 3. Metrics: margin MAE and RMSE; log loss and Brier score for win probabilities; a calibration plot (predicted vs. actual win rate in 10% bins).
-4. Baselines to beat: home court alone, and last season's final ratings carried forward. For D1, also check rank correlation with KenPom's final 2025–26 ratings.
+4. Baselines to beat: home court alone, and last season's final ratings carried forward. For D1, also check rank correlation with the tournament page's 2026 composite (50% KenPom, 25% Torvik, 25% Massey) for the 68-team field, using our ratings as of Selection Sunday (`data/reference/tournament-2026-composite.csv`).
 
 **Small samples:** the uncertainty band and rank range carry the small-sample warning; values are not greyed out. Player leaderboards require at least 40% of team minutes.
 
@@ -406,7 +406,7 @@ The goal is a working site as soon as possible. The first usable version ships b
 3. **Phase 2 — Working site (beta):** ratings with sensible default settings, four factors and their weights, predictions, Watch Score; the Ratings, Four Factors, Team and Tonight pages; CSV buttons; status page. A "beta" badge marks ratings as untuned.
    - Gate: live at cbb.jfwiii.net and updating every night.
 4. **Phase 3 — Tuning:** backfill 2024–25; backtest harness; additive vs. log fit; tune on 2024–25, test on 2025–26, then re-tune on both; uncertainty bands; returning-minutes prior.
-   - Gate: MAE, log loss, Brier and calibration plot reported per division; beats both baselines; D1 rank correlation with KenPom's final 2025–26 ratings of at least 0.95. The beta badge comes off.
+   - Gate: MAE, log loss, Brier and calibration plot reported per division; beats both baselines; D1 rank correlation of at least 0.95 with the 2026 tournament composite for the 68-team field, as of Selection Sunday. The beta badge comes off.
 5. **Phase 4 — Rest of the site and tournament mode:** Players, Conferences with simulations, Game pages, methodology page, a Watch Score tuning pass after a week of real use of Tonight, conference tournament sims, D1 and D2 NCAA templates ported from tournament.jfwiii.net, automatic switch-over, and the D1 composite decision. Tournament mode has to be done before conference tournaments start.
    - Gate: a full dry run against the 2026 D1 and D2 brackets reproduces the live site's stage tables.
 6. **Phase 5 — Play-by-play:** event parser per source format, `game_quality` PBP checks, garbage-time trimming in the ratings, shot-type and transition splits, FD/40, on/off ORtg / DRtg / net rating, the BPM-style rating (tested against ORtg + Usg% on next-season impact), post-game Excitement and the Watch Score archive.

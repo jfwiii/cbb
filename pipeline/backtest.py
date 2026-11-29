@@ -248,6 +248,57 @@ def calibrate_sigma(preds: list[dict]) -> float:
 
 
 # --------------------------------------------------------------------------- #
+# Reference check: D1 ratings vs the tournament page's composite (Selection Sunday)
+# --------------------------------------------------------------------------- #
+REF_FILE = Path(__file__).resolve().parent.parent / "data/reference/tournament-2026-composite.csv"
+REF_SEASON, REF_DATE = 2026, dt.date(2026, 3, 15)   # composite as of Selection Sunday 2026
+REF_ALIASES = {"N. Carolina": "north-carolina", "S. Florida": "south-fla", "N. Iowa": "uni",
+               "N. Dakota St.": "north-dakota-st", "PVAMU": "prairie-view"}
+
+
+def spearman(x, y) -> float:
+    rx, ry = np.argsort(np.argsort(x)), np.argsort(np.argsort(y))
+    return float(np.corrcoef(rx, ry)[0, 1])
+
+
+def reference_check(conn, season: dict, params: Params, prev_final: dict | None) -> dict | None:
+    """Rank and value correlation between our D1 AdjEM as of Selection Sunday and the
+    50/25/25 KenPom/Torvik/Massey composite for the 68-team field."""
+    import csv
+    from .crosswalk import norm_names
+    if not REF_FILE.exists() or "d1" not in season:
+        return None
+    d = season["d1"]
+    pf = (prev_final or {}).get("d1")
+    prior = prior_from(pf, d["teams"], d["conf"], params.prior_keep)
+    fitres = fit(d["games"], d["teams"], REF_DATE, prior, params, before=True,
+                 h_prev=pf["h"] if pf else None)
+    teams = {r["team_id"]: r for r in conn.execute(
+        "SELECT team_id, slug, name, full_name FROM teams")}
+    by_slug = {t["slug"]: tid for tid, t in teams.items()}
+    pairs, missing = [], []
+    with open(REF_FILE, newline="") as fh:
+        for r in csv.DictReader(fh):
+            tid = by_slug.get(REF_ALIASES.get(r["team"], ""))
+            if tid is None:
+                nn = norm_names(r["team"])
+                hits = [t for t in fitres["teams"]
+                        if nn & norm_names(teams[t]["name"], teams[t]["slug"].replace("-", " "),
+                                           teams[t]["full_name"] or "")]
+                tid = hits[0] if len(hits) == 1 else None
+            if tid is None or tid not in fitres["teams"]:
+                missing.append(r["team"])
+                continue
+            pairs.append((float(r["composite"]), fitres["teams"][tid]["adj_em"]))
+    if len(pairs) < 20:
+        return None
+    a = np.array(pairs)
+    return {"n": len(pairs), "missing": missing, "spearman": round(spearman(a[:, 0], a[:, 1]), 3),
+            "pearson": round(float(np.corrcoef(a[:, 0], a[:, 1])[0, 1]), 3),
+            "date": REF_DATE.isoformat()}
+
+
+# --------------------------------------------------------------------------- #
 # Report
 # --------------------------------------------------------------------------- #
 def table(rows: dict, title: str) -> list[str]:
@@ -319,7 +370,15 @@ def main(argv=None) -> int:
             h = f["h"] * (f["mu"] if f.get("scale") == "log" else 1.0)   # pts/100 per side
             home_edge[div] = {"per_side_per100": round(h, 2),
                               "margin_pts_per_game": round(2 * h * f["mu_t"] / 100, 2)}
+    ref = None
+    if args.test == REF_SEASON:
+        prev = None
+        if args.test - 1 in seasons:
+            _, prev = run_season(seasons[args.test - 1], best, None, refit_every=10_000)
+        ref = {"tuned": reference_check(conn, seasons[args.test], best, prev),
+               "default": reference_check(conn, seasons[args.test], default, prev)}
     res = {
+        "reference_composite": ref,
         "home_edge_end_of_tuning_season": home_edge,
         "generated_at": dt.datetime.now(dt.timezone.utc).isoformat(timespec="seconds"),
         "tune_season": args.tune, "test_season": args.test,
@@ -357,6 +416,18 @@ def main(argv=None) -> int:
                 "Baseline: last season's final ratings": res["test"]["last_season"].get(div, {}),
                 "Baseline: home court only": res["test"]["home_court"].get(div, {})}
         L += table(rows, f"Test season {sname(args.test)}, {div.upper() if div != 'all' else 'all divisions'}")
+    if ref and ref.get("tuned"):
+        L += ["## D1 vs. the tournament composite (Selection Sunday 2026)", "",
+              "Composite = 50% KenPom, 25% Torvik, 25% Massey, for the 68-team field "
+              "(`data/reference/tournament-2026-composite.csv`). Our AdjEM as of the same date.", "",
+              "| | Teams | Spearman (rank) | Pearson (value) |", "| --- | --- | --- | --- |"]
+        for k in ("tuned", "default"):
+            r = ref.get(k)
+            if r:
+                L.append(f"| {k.capitalize()} settings | {r['n']} | {r['spearman']:.3f} | {r['pearson']:.3f} |")
+        if ref["tuned"]["missing"]:
+            L.append(f"\nUnmatched names: {', '.join(ref['tuned']['missing'])}")
+        L.append("")
     L += ["## Calibration (test season, all divisions, tuned model)", "",
           "| Predicted bin | Games | Predicted | Actual |", "| --- | --- | --- | --- |"]
     for c in res["test"]["tuned"]["all"]["calibration"]:
