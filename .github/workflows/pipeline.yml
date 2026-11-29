@@ -150,9 +150,11 @@ jobs:
         run: |
           for dir in work/pbp/*/; do
             sid=$(basename "$dir"); tag="pbp-$sid"
+            # Create the release if needed; an existing tag/release is fine.
             gh release view "$tag" >/dev/null 2>&1 || gh release create "$tag" --latest=false \
               --title "Raw play-by-play $((sid-1))-${sid:2:2}" \
-              --notes "One gzipped JSON-lines file per date: {game_id, source, source_game_id, pbp}."
+              --notes "One gzipped JSON-lines file per date: {game_id, source, source_game_id, pbp}." \
+              || echo "release $tag already exists"
             gh release upload "$tag" "$dir"*.jsonl.gz --clobber
           done
 
@@ -199,7 +201,7 @@ jobs:
         # pipeline run is waiting: GitHub cancels a waiting run when a newer one queues, and
         # the scheduled nightly must never be the one cancelled. If a run is waiting, it
         # resumes the backfill when it finishes.
-        if: steps.ingest.outcome == 'success' && hashFiles('work/backfill_next.json') != ''
+        if: always() && steps.ingest.outcome == 'success' && hashFiles('work/backfill_next.json') != ''
         run: |
           start=$(python3 -c "import json;print(json.load(open('work/backfill_next.json'))['start'])")
           end=$(python3 -c "import json;print(json.load(open('work/backfill_next.json'))['end'])")
