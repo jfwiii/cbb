@@ -1,4 +1,5 @@
 "use client";
+import { useState } from "react";
 import { f1, fmtDate, pct0, pctColor, SHADE, signed, tipET, useData } from "@/lib/data";
 import { BetaBadge, ConfName, DivPill, Loading, Tags, TeamLink } from "@/components/ui";
 
@@ -13,13 +14,13 @@ function Bars({ c }) {
 function TeamHead({ s, final, other }) {
   const won = final && s.pts > other.pts;
   return (
-    <div style={{ flex: 1, minWidth: 220 }}>
+    <div style={{ flex: "1 1 300px", minWidth: 260 }}>
       <div className="lbl"><DivPill div={s.div} /> {s.conf ? <ConfName short={s.conf_short} name={s.conf_name} conf={s.conf} /> : ""}</div>
-      <div className="lbl" style={{ marginBottom: 8, marginTop: 3 }}>{s.w}-{s.l}{s.ratings ? ` · #${s.ratings.rk} of ${s.ratings.n}` : ""}{s.town ? ` · ${s.town}` : ""}</div>
+      <div className="lbl" style={{ marginBottom: 8, marginTop: 3, letterSpacing: 0.4 }}>{s.w}-{s.l}{s.ratings ? ` · #${s.ratings.rk} of ${s.ratings.n}` : ""}{s.town ? ` · ${s.town}` : ""}</div>
       <div className="tname" style={{ fontFamily: "'Bebas Neue',sans-serif", fontSize: 38, lineHeight: 1, color: won ? "var(--gold)" : undefined }}>
         <TeamLink slug={s.slug} name={s.name} />
       </div>
-      {s.ratings ? <div className="lbl">AdjEM {signed(s.ratings.em)} · AdjO {f1(s.ratings.o)} · AdjD {f1(s.ratings.d)} · AdjT {f1(s.ratings.t)}</div> : null}
+      {s.ratings ? <div className="lbl" style={{ letterSpacing: 0.4 }}>AdjEM {signed(s.ratings.em)} · AdjO {f1(s.ratings.o)} · AdjD {f1(s.ratings.d)} · AdjT {f1(s.ratings.t)}</div> : null}
       <div style={{ fontFamily: "'DM Mono',monospace", fontSize: 30, marginTop: 6 }}>
         {final ? s.pts : s.pred != null ? <span className="muted">{Math.round(s.pred)}</span> : ""}
       </div>
@@ -27,9 +28,9 @@ function TeamHead({ s, final, other }) {
   );
 }
 
-function Block({ b, g }) {
+function Block({ b, g, showActual }) {
   const off = g[b.off], def = g[b.def];
-  const final = g.status === "final";
+  const final = g.status === "final" && showActual;
   const actual = final ? off.actual : null;
   return (
     <div className="panel" style={{ marginBottom: 14 }}>
@@ -70,6 +71,87 @@ function Block({ b, g }) {
   );
 }
 
+const pctStr = (m, a) => (a ? `${m}-${a}` : "0-0");
+
+function TeamTotals({ g }) {
+  const rows = [g.away, g.home].filter((s) => s.actual);
+  if (!rows.length) return null;
+  return (
+    <div className="panel" style={{ marginBottom: 14 }}>
+      <h3>Team totals</h3>
+      <div className="tw" style={{ border: "none" }}><table>
+        <thead><tr><th className="tl">Team</th><th>PTS</th><th>FG</th><th>3P</th><th>FT</th><th>OREB</th><th>DREB</th><th>AST</th><th>STL</th><th>BLK</th><th>TOV</th><th>PF</th><th title="Possessions">Poss</th><th title="Points per 100 possessions">ORtg</th></tr></thead>
+        <tbody>{rows.map((s) => { const b = s.actual.box; return (
+          <tr key={s.slug}><td className="name">{s.name}</td><td className="eff">{b.pts}</td>
+            <td>{pctStr(b.fgm, b.fga)}</td><td>{pctStr(b.tpm, b.tpa)}</td><td>{pctStr(b.ftm, b.fta)}</td>
+            <td>{b.oreb}</td><td>{b.dreb}</td><td>{b.ast}</td><td>{b.stl}</td><td>{b.blk}</td><td>{b.tov}</td><td>{b.pf}</td>
+            <td>{f1(s.actual.poss)}</td><td>{f1(s.actual.eff)}</td></tr>); })}
+        </tbody>
+      </table></div>
+    </div>
+  );
+}
+
+function FactorsActual({ g }) {
+  if (!g.blocks || !g.home.actual) return null;
+  const K = [["efg", "eFG%"], ["tov", "TOV%"], ["orb", "ORB%"], ["ftr", "FTr"], ["tpar", "3PAr"]];
+  return (
+    <div className="panel" style={{ marginBottom: 14 }}>
+      <h3>Four factors: actual vs. projected</h3>
+      <div className="tw" style={{ border: "none" }}><table>
+        <thead><tr><th className="tl">Offense</th>{K.map(([, l]) => <th key={l}>{l}</th>)}</tr></thead>
+        <tbody>{g.blocks.map((b) => {
+          const s = g[b.off];
+          const proj = Object.fromEntries(b.rows.map((r) => [r.k, r.proj]));
+          return (
+            <tr key={b.off}><td className="name">{s.name}</td>
+              {K.map(([k]) => {
+                const a = s.actual[k], p = proj[k];
+                const diff = a != null && p != null ? a - p : null;
+                return <td key={k}><span className="eff">{f1(a)}</span> <span className="rk" title="Projected">{p != null ? `proj ${f1(p)}` : ""}</span>{diff != null && Math.abs(diff) >= 3 ? <span className="rk" style={{ color: (k === "tov" ? -diff : diff) > 0 ? "var(--orange)" : "var(--blue)" }}>{diff > 0 ? "▲" : "▼"}</span> : null}</td>;
+              })}
+            </tr>);
+        })}</tbody>
+      </table></div>
+      <div className="legend">▲/▼: at least 3 points above or below the projection (orange = better than expected for the offense, blue = worse).</div>
+    </div>
+  );
+}
+
+function BoxScore({ s }) {
+  if (!s.box?.length) return null;
+  const tot = s.actual?.box;
+  return (
+    <div className="panel" style={{ marginBottom: 14 }}>
+      <h3>{s.name}</h3>
+      <div className="tw" style={{ border: "none" }}><table>
+        <thead><tr><th className="tl">Player</th><th>MIN</th><th>PTS</th><th>FG</th><th>3P</th><th>FT</th><th>OREB</th><th>DREB</th><th>AST</th><th>STL</th><th>BLK</th><th>TOV</th><th>PF</th>
+          <th title="Effective field goal %">eFG%</th><th title="True shooting %">TS%</th><th title="Share of team possessions used while on the floor">Usg%</th><th title="Offensive rating (Oliver): points produced per 100 possessions used">ORtg</th></tr></thead>
+        <tbody>
+          {s.box.map((p, i) => (
+            <tr key={p.name + i} style={i > 0 && p.starter !== s.box[i - 1].starter ? { borderTop: "1px solid var(--bdr)" } : undefined}>
+              <td className="name">{p.name}{p.no != null && p.no !== "" ? <span className="rk">#{p.no}</span> : null}</td>
+              <td>{f1(p.min)}</td><td className="eff">{p.pts}</td>
+              <td>{pctStr(p.fgm, p.fga)}</td><td>{pctStr(p.tpm, p.tpa)}</td><td>{pctStr(p.ftm, p.fta)}</td>
+              <td>{p.oreb}</td><td>{p.dreb}</td><td>{p.ast}</td><td>{p.stl}</td><td>{p.blk}</td><td>{p.tov}</td><td>{p.pf}</td>
+              <td>{f1(p.efg)}</td><td>{f1(p.ts)}</td><td>{f1(p.usg)}</td><td>{f1(p.ortg)}</td>
+            </tr>
+          ))}
+          {tot ? (
+            <tr style={{ borderTop: "2px solid var(--bdr)" }}>
+              <td className="name">Team</td><td></td><td className="eff">{tot.pts}</td>
+              <td>{pctStr(tot.fgm, tot.fga)}</td><td>{pctStr(tot.tpm, tot.tpa)}</td><td>{pctStr(tot.ftm, tot.fta)}</td>
+              <td>{tot.oreb}</td><td>{tot.dreb}</td><td>{tot.ast}</td><td>{tot.stl}</td><td>{tot.blk}</td><td>{tot.tov}</td><td>{tot.pf}</td>
+              <td colSpan={4}></td>
+            </tr>
+          ) : null}
+        </tbody>
+      </table></div>
+      <div className="legend">Starters first. Advanced stats are for this game only.</div>
+    </div>
+  );
+}
+
 function Players({ s }) {
   if (!s.players?.length) return null;
   return (
@@ -92,6 +174,36 @@ function Players({ s }) {
   );
 }
 
+function Body({ g, final }) {
+  const [view, setView] = useState(final ? "Result" : "Pregame");
+  const pregame = (
+    <>
+      {g.blocks ? g.blocks.map((b) => <Block key={b.off} b={b} g={g} showActual={false} />) :
+        <div className="disc">Teams in different divisions: the ratings are fitted per division, so there's no factor-by-factor projection for this game.</div>}
+      <div className="panels">
+        <Players s={g.away} />
+        <Players s={g.home} />
+      </div>
+    </>
+  );
+  if (!final) return pregame;
+  return (
+    <>
+      <div className="fbtns" style={{ marginBottom: 14 }}>
+        {["Result", "Pregame"].map((v) => <button key={v} className={`fb ${view === v ? "on" : ""}`} onClick={() => setView(v)}>{v === "Pregame" ? "Pregame ratings" : "Result & box score"}</button>)}
+      </div>
+      {view === "Result" ? (
+        <>
+          <TeamTotals g={g} />
+          <FactorsActual g={g} />
+          <BoxScore s={g.away} />
+          <BoxScore s={g.home} />
+        </>
+      ) : pregame}
+    </>
+  );
+}
+
 export default function GameView({ id }) {
   const state = useData(`game/${id}.json`);
   return (
@@ -106,23 +218,18 @@ export default function GameView({ id }) {
               {g.tv ? ` · ${g.tv}` : ""}{g.venue ? ` · ${g.venue}` : ""}{g.neutral ? " · neutral site" : ""}{g.conf_game ? " · conference game" : ""}
               <BetaBadge />
             </div>
-            <div style={{ display: "flex", gap: 24, flexWrap: "wrap", alignItems: "flex-end", marginBottom: 12 }}>
+            <div style={{ display: "flex", gap: 24, flexWrap: "wrap", alignItems: "flex-start", marginBottom: 12 }}>
               <TeamHead s={g.away} final={final} other={g.home} />
-              <div style={{ fontFamily: "'Bebas Neue',sans-serif", fontSize: 30, color: "var(--t3)", paddingBottom: 8 }}>{g.neutral ? "vs" : "@"}</div>
+              <div style={{ fontFamily: "'Bebas Neue',sans-serif", fontSize: 30, color: "var(--t3)", alignSelf: "center" }}>{g.neutral ? "vs" : "@"}</div>
               <TeamHead s={g.home} final={final} other={g.away} />
-              <div className="panel" style={{ minWidth: 260 }}>
+              <div className="panel" style={{ flex: "0 1 360px", minWidth: 260 }}>
                 {g.watch != null ? <div style={{ display: "flex", gap: 12, alignItems: "center" }}>
                   <div className="wscore">{Math.round(g.watch)}</div><Bars c={g.components} /></div> : <div className="muted">No Watch Score (crossover game)</div>}
                 {fav ? <div className="lbl" style={{ marginTop: 8 }}>{final ? "Pregame: " : ""}{fav[0].name} {pct0(fav[1])} · {f1(g.poss)} possessions</div> : null}
                 <Tags tags={g.tags} detail />
               </div>
             </div>
-            {g.blocks ? g.blocks.map((b) => <Block key={b.off} b={b} g={g} />) :
-              <div className="disc">Teams in different divisions: the ratings are fitted per division, so there's no factor-by-factor projection for this game.</div>}
-            <div className="panels">
-              <Players s={g.away} />
-              <Players s={g.home} />
-            </div>
+            <Body g={g} final={final} />
           </>
         );
       }}

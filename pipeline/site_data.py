@@ -503,4 +503,51 @@ def game_detail(conn, sid, g, teams, rec, div_ctx, players) -> dict | None:
                     "box": b, "poss": r1(poss)}
         out["home"]["actual"] = act(hid, aid)
         out["away"]["actual"] = act(aid, hid)
+        out["home"]["box"] = game_box(conn, g["id"], hid, aid)
+        out["away"]["box"] = game_box(conn, g["id"], aid, hid)
     return out
+
+
+BOX_STATS = ("fgm", "fga", "tpm", "tpa", "ftm", "fta", "oreb", "dreb", "ast", "stl", "blk", "tov",
+             "pf", "pts")
+
+
+def game_box(conn, game_id: int, tid: int, oid: int) -> list[dict]:
+    """One team's player box score for a game, with game-level advanced stats computed from
+    that game's team and opponent totals (same formulas as the season numbers)."""
+    from .players import CLASS_ABBR, class_abbr, oliver
+    tb = conn.execute("SELECT * FROM team_game_box WHERE game_id=? AND team_id=?",
+                      (game_id, tid)).fetchone()
+    ob = conn.execute("SELECT * FROM team_game_box WHERE game_id=? AND team_id=?",
+                      (game_id, oid)).fetchone()
+    if not tb or not ob:
+        return []
+    team = {k: tb[k] or 0 for k in BOX_STATS}
+    opp = {k: ob[k] or 0 for k in BOX_STATS}
+    team["min"] = 5 * (tb["minutes"] or 40)
+    team["poss"], opp["poss"] = tb["poss"] or 0, ob["poss"] or 0
+    rows = []
+    for r in conn.execute(
+            """SELECT pg.*, p.name, ps.jersey, ps.class, ps.position FROM player_game_box pg
+               JOIN players p ON p.player_id = pg.player_id
+               JOIN games g ON g.game_id = pg.game_id
+               LEFT JOIN player_seasons ps ON ps.player_id = pg.player_id
+                 AND ps.team_id = pg.team_id AND ps.season_id = g.season_id
+               WHERE pg.game_id=? AND pg.team_id=?
+               ORDER BY pg.starter DESC, COALESCE(pg.minutes, 0) DESC""", (game_id, tid)):
+        p = {k: r[k] or 0 for k in BOX_STATS}
+        p["min"] = r["minutes"] or 0
+        ortg, _ = oliver(p, team, opp) if p["min"] and (p["fga"] or p["fta"] or p["tov"]) else (None, None)
+        share = p["min"] / (team["min"] / 5) if team["min"] else 0
+        usg_den = team["fga"] + 0.475 * team["fta"] + team["tov"]
+        rows.append({
+            "name": r["name"], "no": r["jersey"], "cls": class_abbr(r["class"]),
+            "pos": r["position"], "starter": bool(r["starter"]),
+            "min": r1(r["minutes"]), **{k: r[k] for k in BOX_STATS},
+            "efg": r1(100 * (p["fgm"] + 0.5 * p["tpm"]) / p["fga"]) if p["fga"] else None,
+            "ts": r1(100 * p["pts"] / (2 * (p["fga"] + 0.44 * p["fta"]))) if (p["fga"] or p["fta"]) else None,
+            "usg": r1(100 * (p["fga"] + 0.475 * p["fta"] + p["tov"]) / (share * usg_den))
+            if share and usg_den else None,
+            "ortg": r1(ortg),
+        })
+    return rows
