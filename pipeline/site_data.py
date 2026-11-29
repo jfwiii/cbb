@@ -253,6 +253,21 @@ def build(conn: sqlite3.Connection, site: Path, sid: int, factor_result: dict) -
                 n_detail += 1
     files.append("tonight/<date>.json (today-3 .. today+7)")
     files.append(f"game/<id>.json ({n_detail} matchups)")
+
+    # ---- result archive: every other finished game this season (compact) ------------
+    window_ids = set()
+    for k in range(-3, 8):
+        d = (today + dt.timedelta(days=k)).isoformat()
+        window_ids |= {r[0] for r in conn.execute("SELECT game_id FROM games WHERE date=?", (d,))}
+    n_arch = 0
+    for g in conn.execute("SELECT * FROM games WHERE season_id=? AND status='final'", (sid,)).fetchall():
+        if g["game_id"] in window_ids:
+            continue
+        gd = game_archive(conn, g, teams, rec)
+        if gd:
+            _w(site / f"game/{g['game_id']}.json", gd)
+            n_arch += 1
+    files.append(f"game/<id>.json ({n_arch} archived results)")
     return files
 
 
@@ -551,3 +566,55 @@ def game_box(conn, game_id: int, tid: int, oid: int) -> list[dict]:
             "ortg": r1(ortg),
         })
     return rows
+
+
+def game_archive(conn, g, teams, rec) -> dict | None:
+    """Compact result page for a finished game outside the Tonight window: result, team
+    totals and box scores, plus the frozen pregame prediction and each team's rating as of
+    that prediction's date (opponent-adjusted factors aren't stored by date, so no factor
+    blocks here)."""
+    hid, aid = g["home_id"], g["away_id"]
+    if hid not in teams or aid not in teams:
+        return None
+    pred = conn.execute("SELECT * FROM predictions WHERE game_id=? AND model_version=?",
+                        (g["game_id"], MODEL_VERSION)).fetchone()
+
+    def rating(tid):
+        if not pred or not pred["ratings_date"]:
+            return None
+        r = conn.execute("SELECT rank_em, adj_em, adj_o, adj_d, adj_t FROM ratings_daily WHERE "
+                         "team_id=? AND date=? AND model_version=?",
+                         (tid, pred["ratings_date"], MODEL_VERSION)).fetchone()
+        return None if not r else {"rk": r["rank_em"], "em": r1(r["adj_em"]), "o": r1(r["adj_o"]),
+                                   "d": r1(r["adj_d"]), "t": r1(r["adj_t"])}
+
+    box = {r["team_id"]: {k: r[k] for k in r.keys() if k not in ("game_id", "opp_id")}
+           for r in conn.execute("SELECT * FROM team_game_box WHERE game_id=?", (g["game_id"],))}
+
+    def actual(tid, oid):
+        b, o = box.get(tid), box.get(oid)
+        if not b or not o:
+            return None
+        def pc(x, y):
+            return r1(100 * x / y) if y else None
+        poss = ((b["poss"] or 0) + (o["poss"] or 0)) / 2
+        return {"eff": pc(b["pts"], poss), "efg": pc(b["fgm"] + 0.5 * b["tpm"], b["fga"]),
+                "tov": pc(b["tov"], b["poss"]), "orb": pc(b["oreb"], b["oreb"] + o["dreb"]),
+                "ftr": pc(b["ftm"], b["fga"]), "tpar": pc(b["tpa"], b["fga"]), "box": b,
+                "poss": r1(poss)}
+
+    def side(tid, oid, pts, pred_pts):
+        tm = teams[tid]
+        return {"slug": tm["slug"], "name": tm["name"], "div": tm["division"],
+                "conf": tm["conf_id"], "conf_short": tm["conf_short"], "conf_name": tm["conf_full"],
+                "town": tm["town"], "w": rec[tid][0], "l": rec[tid][1], "pts": pts,
+                "pred": r1(pred_pts), "pregame_rating": rating(tid),
+                "actual": actual(tid, oid), "box": game_box(conn, g["game_id"], tid, oid)}
+
+    return {"id": g["game_id"], "archived": True, "date": g["date"], "tip": g["tipoff_utc"],
+            "status": "final", "tv": g["broadcast"], "venue": g["venue"], "neutral": g["neutral"],
+            "conf_game": g["is_conference"], "crossover": g["crossover"],
+            "home_win_prob": r3(pred["home_win_prob"]) if pred else None,
+            "poss": r1(pred["poss"]) if pred else None, "ratings_date": pred["ratings_date"] if pred else None,
+            "home": side(hid, aid, g["home_score"], pred["home_pts"] if pred else None),
+            "away": side(aid, hid, g["away_score"], pred["away_pts"] if pred else None)}

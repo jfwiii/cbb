@@ -124,32 +124,6 @@ def publish(conn: sqlite3.Connection, out: Path, factor_result: dict | None = No
         _w(site / f"seasons/{sid}/teams.json", sorted(tlist, key=lambda x: x["name"]))
         files.append(f"seasons/{sid}/teams.json")
 
-        # ---- per-date game JSON ---------------------------------------------
-        boxes = collections.defaultdict(dict)
-        for b in conn.execute("SELECT b.* FROM team_game_box b JOIN games g USING (game_id) "
-                              "WHERE g.season_id=?", (sid,)):
-            boxes[b["game_id"]][b["team_id"]] = {k: b[k] for k in b.keys()
-                                                 if k not in ("game_id", "team_id", "opp_id")}
-        by_date = collections.defaultdict(list)
-        for g in conn.execute("SELECT g.*, q.ok_for_ratings, q.issues FROM games g LEFT JOIN "
-                              "game_quality q USING (game_id) WHERE g.season_id=? AND "
-                              "g.status NOT IN ('missing') ORDER BY tipoff_utc", (sid,)):
-            h, a = teams.get(g["home_id"], {}), teams.get(g["away_id"], {})
-            by_date[g["date"]].append({
-                "id": g["game_id"], "tip": g["tipoff_utc"], "status": g["status"],
-                "home": {"id": g["home_id"], "slug": h.get("slug"), "name": h.get("name"),
-                         "div": h.get("division"), "pts": g["home_score"],
-                         "box": boxes[g["game_id"]].get(g["home_id"])},
-                "away": {"id": g["away_id"], "slug": a.get("slug"), "name": a.get("name"),
-                         "div": a.get("division"), "pts": g["away_score"],
-                         "box": boxes[g["game_id"]].get(g["away_id"])},
-                "neutral": g["neutral"], "ot": g["num_ot"], "type": g["game_type"],
-                "conf_game": g["is_conference"], "crossover": g["crossover"],
-                "tv": g["broadcast"], "venue": g["venue"], "ok": g["ok_for_ratings"],
-            })
-        for day, games in by_date.items():
-            _w(site / f"games/{day}.json", {"date": day, "games": games})
-        files.append(f"games/<date>.json ({len(by_date)} dates)")
 
         # ---- bulk CSV per division -------------------------------------------
         for div in config.DIVISIONS:

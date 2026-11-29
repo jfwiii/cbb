@@ -88,7 +88,7 @@ function GameList({ games }) {
           <td>{g.status === "final" ? `${g.pts > g.opp_pts ? "W" : "L"} ${g.pts}-${g.opp_pts}` : tipET(g.tip)}</td>
           <td>{g.status === "final" ? "" : g.win_prob != null ? pct0(g.win_prob) : ""}</td>
           <td>{g.status !== "final" && g.watch != null ? <span title="Watch Score" style={{ color: "var(--gold)" }}>★ {Math.round(g.watch)}</span> : ""}</td>
-          <td><Link href={`/game/?id=${g.id}`} className="tlink muted" title="Matchup page (games from 3 days back to 7 days ahead)">›</Link></td>
+          <td><Link href={`/game/?id=${g.id}`} className="tlink muted" title={g.status === "final" ? "Result and box score" : "Matchup page"}>›</Link></td>
         </tr>
       ))}
     </tbody></table>

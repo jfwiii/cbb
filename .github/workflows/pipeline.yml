@@ -174,14 +174,21 @@ jobs:
 
       - name: Publish JSON + CSV to gh-pages
         if: always() && steps.ingest.outcome == 'success' && hashFiles('work/site/index.json') != ''
+        # Still one commit (force-pushed, so history doesn't grow), but fetch the current
+        # snapshot first: git then uploads only files whose content changed.
         run: |
           cd work/site
           git init -q -b gh-pages
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git remote add origin "https://x-access-token:${GH_TOKEN}@github.com/${{ github.repository }}.git"
+          git fetch -q --depth 1 origin gh-pages || echo "no existing gh-pages snapshot"
           git add -A
           git commit -qm "Data $(date -u +%FT%TZ)"
-          git push -qf "https://x-access-token:${GH_TOKEN}@github.com/${{ github.repository }}.git" gh-pages
+          if git rev-parse -q --verify origin/gh-pages >/dev/null; then
+            echo "Changed files: $(git diff --name-only origin/gh-pages HEAD | wc -l)"
+          fi
+          git push -qf origin HEAD:gh-pages
           echo "Published $(find . -type f -not -path './.git/*' | wc -l) files"
 
       - name: Save run outputs

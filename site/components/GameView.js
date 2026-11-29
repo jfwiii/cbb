@@ -13,6 +13,7 @@ function Bars({ c }) {
 
 function TeamHead({ s, final, other }) {
   const won = final && s.pts > other.pts;
+  const rt = s.ratings || s.pregame_rating;
   return (
     <div style={{ flex: "1 1 300px", minWidth: 260 }}>
       <div className="lbl"><DivPill div={s.div} /> {s.conf ? <ConfName short={s.conf_short} name={s.conf_name} conf={s.conf} /> : ""}</div>
@@ -20,7 +21,7 @@ function TeamHead({ s, final, other }) {
       <div className="tname" style={{ fontFamily: "'Bebas Neue',sans-serif", fontSize: 38, lineHeight: 1, color: won ? "var(--gold)" : undefined }}>
         <TeamLink slug={s.slug} name={s.name} />
       </div>
-      {s.ratings ? <div className="lbl" style={{ letterSpacing: 0.4 }}>AdjEM {signed(s.ratings.em)} · AdjO {f1(s.ratings.o)} · AdjD {f1(s.ratings.d)} · AdjT {f1(s.ratings.t)}</div> : null}
+      {rt ? <div className="lbl" style={{ letterSpacing: 0.4 }}>{s.ratings ? "" : `Pregame #${rt.rk} · `}AdjEM {signed(rt.em)} · AdjO {f1(rt.o)} · AdjD {f1(rt.d)} · AdjT {f1(rt.t)}</div> : null}
       <div style={{ fontFamily: "'DM Mono',monospace", fontSize: 30, marginTop: 6 }}>
         {final ? s.pts : s.pred != null ? <span className="muted">{Math.round(s.pred)}</span> : ""}
       </div>
@@ -93,8 +94,19 @@ function TeamTotals({ g }) {
 }
 
 function FactorsActual({ g }) {
-  if (!g.blocks || !g.home.actual) return null;
+  if (!g.home.actual) return null;
   const K = [["efg", "eFG%"], ["tov", "TOV%"], ["orb", "ORB%"], ["ftr", "FTr"], ["tpar", "3PAr"]];
+  if (!g.blocks) return (
+    <div className="panel" style={{ marginBottom: 14 }}>
+      <h3>Four factors</h3>
+      <div className="tw" style={{ border: "none" }}><table>
+        <thead><tr><th className="tl">Offense</th>{K.map(([, l]) => <th key={l}>{l}</th>)}</tr></thead>
+        <tbody>{[g.away, g.home].filter((s) => s.actual).map((s) => (
+          <tr key={s.slug}><td className="name">{s.name}</td>{K.map(([k]) => <td key={k} className="eff">{f1(s.actual[k])}</td>)}</tr>))}
+        </tbody>
+      </table></div>
+    </div>
+  );
   return (
     <div className="panel" style={{ marginBottom: 14 }}>
       <h3>Four factors: actual vs. projected</h3>
@@ -174,9 +186,27 @@ function Players({ s }) {
   );
 }
 
+function ArchivedPregame({ g }) {
+  const rows = [g.away, g.home];
+  if (g.home_win_prob == null) return <div className="disc">No pregame prediction was stored for this game{g.crossover ? " (teams in different divisions)" : ""}.</div>;
+  return (
+    <div className="panel" style={{ marginBottom: 14 }}>
+      <h3>Pregame prediction</h3>
+      <div className="tw" style={{ border: "none" }}><table>
+        <thead><tr><th className="tl">Team</th><th>Rank</th><th>AdjEM</th><th>AdjO</th><th>AdjD</th><th>AdjT</th><th>Win prob</th><th className="eff">Projected</th><th className="eff">Actual</th></tr></thead>
+        <tbody>{rows.map((s) => { const r = s.pregame_rating || {}; const p = s === g.home ? g.home_win_prob : 1 - g.home_win_prob; return (
+          <tr key={s.slug}><td className="name">{s.name}</td><td>{r.rk ? `#${r.rk}` : "—"}</td><td>{signed(r.em)}</td><td>{f1(r.o)}</td><td>{f1(r.d)}</td><td>{f1(r.t)}</td>
+            <td>{pct0(p)}</td><td className="eff">{s.pred != null ? Math.round(s.pred) : "—"}</td><td className="eff">{s.pts}</td></tr>); })}
+        </tbody>
+      </table></div>
+      <div className="legend">Ratings as of {g.ratings_date ? fmtDate(g.ratings_date, { month: "short", day: "numeric" }) : "the morning of the game"}, the last fit before tipoff; projected {f1(g.poss)} possessions. Factor-by-factor matchups are shown only for games near today.</div>
+    </div>
+  );
+}
+
 function Body({ g, final }) {
   const [view, setView] = useState(final ? "Result" : "Pregame");
-  const pregame = (
+  const pregame = g.archived ? <ArchivedPregame g={g} /> : (
     <>
       {g.blocks ? g.blocks.map((b) => <Block key={b.off} b={b} g={g} showActual={false} />) :
         <div className="disc">Teams in different divisions: the ratings are fitted per division, so there's no factor-by-factor projection for this game.</div>}
@@ -207,7 +237,7 @@ function Body({ g, final }) {
 export default function GameView({ id }) {
   const state = useData(`game/${id}.json`);
   return (
-    <Loading state={state.error ? { ...state, error: { message: "Matchup pages cover games from 3 days back to 7 days ahead" } } : state}>
+    <Loading state={state.error ? { ...state, error: { message: "No page for this game yet: matchup pages cover games up to 7 days ahead, and results once they're final" } } : state}>
       {(g) => {
         const final = g.status === "final";
         const fav = g.home_win_prob == null ? null : g.home_win_prob >= 0.5 ? [g.home, g.home_win_prob] : [g.away, 1 - g.home_win_prob];
@@ -222,12 +252,12 @@ export default function GameView({ id }) {
               <TeamHead s={g.away} final={final} other={g.home} />
               <div style={{ fontFamily: "'Bebas Neue',sans-serif", fontSize: 30, color: "var(--t3)", alignSelf: "center" }}>{g.neutral ? "vs" : "@"}</div>
               <TeamHead s={g.home} final={final} other={g.away} />
-              <div className="panel" style={{ flex: "0 1 360px", minWidth: 260 }}>
+              {g.archived && !fav ? null : <div className="panel" style={{ flex: "0 1 360px", minWidth: 260 }}>
                 {g.watch != null ? <div style={{ display: "flex", gap: 12, alignItems: "center" }}>
-                  <div className="wscore">{Math.round(g.watch)}</div><Bars c={g.components} /></div> : <div className="muted">No Watch Score (crossover game)</div>}
-                {fav ? <div className="lbl" style={{ marginTop: 8 }}>{final ? "Pregame: " : ""}{fav[0].name} {pct0(fav[1])} · {f1(g.poss)} possessions</div> : null}
+                  <div className="wscore">{Math.round(g.watch)}</div><Bars c={g.components} /></div> : g.archived ? null : <div className="muted">No Watch Score (crossover game)</div>}
+                {fav ? <div className="lbl" style={g.archived ? undefined : { marginTop: 8 }}>{final ? "Pregame: " : ""}{fav[0].name} {pct0(fav[1])} · {f1(g.poss)} possessions</div> : null}
                 <Tags tags={g.tags} detail />
-              </div>
+              </div>}
             </div>
             <Body g={g} final={final} />
           </>
