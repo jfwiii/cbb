@@ -11,7 +11,7 @@ from pathlib import Path
 
 from . import config, crosswalk, db
 from .fetch import Fetcher
-from .ingest import (RunState, coverage, enrich_espn, finalize, ingest_date, now_utc,
+from .ingest import (RunState, coverage, enrich_espn, finalize, ingest_date, now_utc, repair_jerseys,
                      write_pbp_bundles)
 from .ncaa import NcaaClient, conf_seo, team_key
 from .publish import publish
@@ -151,6 +151,7 @@ def cmd_nightly(args) -> int:
 
     for d in daterange(w0, ahead):
         enrich_espn(conn, f, d, st)
+    repair_jerseys(conn, client, log=log)
     return finish(conn, f, st, args, "nightly", run_id, t0, w0, w1)
 
 

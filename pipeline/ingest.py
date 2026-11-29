@@ -290,6 +290,50 @@ def ingest_game(conn, client: NcaaClient, d: dt.date, gid: str, g: dict, divs: l
 
 
 # --------------------------------------------------------------------------- #
+def repair_jerseys(conn: sqlite3.Connection, client: NcaaClient, max_games: int = 1500,
+                   log=print) -> int:
+    """Fill in missing jersey numbers (mostly #0, which ncaa.com sends as the integer 0 and an
+    older parser dropped) by re-reading one box score per player: each player's most recent
+    game, deduplicated, since one box covers both rosters. Each player is tried once
+    (kv 'jersey_checked'), so a number ncaa.com truly lacks isn't fetched every night."""
+    row = conn.execute("SELECT value FROM kv WHERE key='jersey_checked'").fetchone()
+    checked = set(json.loads(row[0])) if row else set()
+    todo = conn.execute(
+        """SELECT ps.player_id, ps.team_id, ps.season_id, ps.name_key,
+                  (SELECT g.source_game_id FROM player_game_box b JOIN games g USING (game_id)
+                   WHERE b.player_id=ps.player_id AND b.team_id=ps.team_id AND g.source='ncaa'
+                   AND g.season_id=ps.season_id ORDER BY g.date DESC LIMIT 1) AS gid
+           FROM player_seasons ps WHERE ps.jersey IS NULL
+           ORDER BY ps.season_id DESC""").fetchall()
+    todo = [r for r in todo if r["gid"] and f'{r["player_id"]}:{r["season_id"]}' not in checked]
+    games = list(dict.fromkeys(r["gid"] for r in todo))[:max_games]
+    fixed = 0
+    for gid in games:
+        bs, box = client.boxscore(gid)
+        if bs != 200:
+            continue
+        g = conn.execute("SELECT home_id, away_id, season_id FROM games WHERE source='ncaa' AND "
+                         "source_game_id=?", (gid,)).fetchone()
+        for side, p in parse_boxscore(box).items():
+            tid = g["home_id"] if side == "home" else g["away_id"]
+            for pl in p["players"]:
+                if pl["jersey"] == "":
+                    continue
+                cur = conn.execute(
+                    "UPDATE player_seasons SET jersey=? WHERE team_id=? AND season_id=? AND "
+                    "name_key=? AND jersey IS NULL",
+                    (pl["jersey"], tid, g["season_id"], name_key(pl["first"], pl["last"])))
+                fixed += cur.rowcount
+    done = set(games)
+    checked |= {f'{r["player_id"]}:{r["season_id"]}' for r in todo if r["gid"] in done}
+    conn.execute("INSERT OR REPLACE INTO kv (key, value) VALUES ('jersey_checked', ?)",
+                 (json.dumps(sorted(checked)),))
+    conn.commit()
+    log(f"jersey repair: {len(games)} box scores re-read, {fixed} numbers filled, "
+        f"{max(0, len(dict.fromkeys(r['gid'] for r in todo)) - len(games))} games left")
+    return fixed
+
+
 def finalize(conn: sqlite3.Connection, seasons: set[int]) -> None:
     """Derived flags that need every team's season row: crossover, is_conference,
     duplicates, ok_for_ratings.
