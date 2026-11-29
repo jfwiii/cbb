@@ -30,6 +30,7 @@ export default function RootLayout({ children }) {
           <span>Data: ncaa.com (via henrygd/ncaa-api), ESPN · updated nightly</span>
           <a href="/methodology/">Methodology</a>
           <a href="/downloads/">Downloads</a>
+          <a href="/status/">Status</a>
         </footer>
       </body>
     </html>
