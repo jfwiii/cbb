@@ -1,7 +1,7 @@
 # Nightly data pipeline (DESIGN.md, "Operations").
 #
-#   * Scheduled: 09:17 and 15:17 UTC (4:17 / 10:17 a.m. ET in standard time) from November
-#     through early April; weekly (Mondays) the rest of the year.
+#   * Nightly: dispatched by Netlify at 09:19 and 15:19 UTC (4:19 / 10:19 a.m. ET in standard
+#     time) from November through early April; Monday mornings only the rest of the year.
 #   * Manual: mode=nightly runs the same job now; mode=load ingests a date range
 #     (initial load / backfill) and re-dispatches itself if it runs out of time.
 #
@@ -10,10 +10,10 @@
 # JSON + CSV is force-pushed to the gh-pages branch and served by GitHub Pages.
 name: pipeline
 
+# Scheduling lives in a Netlify scheduled function (site/netlify/functions/dispatch-pipeline.mjs),
+# which dispatches this workflow at 09:19 and 15:19 UTC. GitHub's own cron fired hours late or not
+# at all, and its late runs could bump a queued backfill out of the concurrency queue.
 on:
-  schedule:
-    - cron: "19 9 * * *"
-    - cron: "19 15 * * *"
   workflow_dispatch:
     inputs:
       mode:

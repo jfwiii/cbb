@@ -1,8 +1,7 @@
 // Netlify scheduled function: starts the nightly data pipeline on GitHub Actions.
 //
-// GitHub's own cron never fired for this workflow, so Netlify keeps the schedule instead
-// (DESIGN.md, "Operations"). The GitHub cron lines stay in the workflow as a backup; a
-// duplicate nightly run is harmless (every write is an idempotent upsert).
+// GitHub's own cron fired hours late or not at all, so Netlify keeps the schedule instead
+// (DESIGN.md, "Operations"); the workflow has no cron of its own.
 //
 // Needs GITHUB_DISPATCH_TOKEN: a fine-grained token limited to jfwiii/cbb with
 // "Actions: Read and write". Set it in Netlify (Site configuration > Environment variables).
@@ -11,6 +10,13 @@ const REPO = "jfwiii/cbb";
 const WORKFLOW = "pipeline.yml";
 
 export default async () => {
+  // Off-season (May-October): Monday mornings only, for roster and schedule updates.
+  const now = new Date();
+  const month = now.getUTCMonth() + 1;
+  if (month >= 5 && month <= 10 && !(now.getUTCDay() === 1 && now.getUTCHours() < 12)) {
+    console.log("off-season: weekly runs only (Monday morning); skipped");
+    return new Response("skipped (off-season)", { status: 200 });
+  }
   const token = process.env.GITHUB_DISPATCH_TOKEN;
   if (!token) {
     console.error("GITHUB_DISPATCH_TOKEN is not set; pipeline not started");
