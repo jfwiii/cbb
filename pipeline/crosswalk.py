@@ -14,7 +14,7 @@ import re
 import sqlite3
 from pathlib import Path
 
-TEAMS_COLS = ["team_id", "slug", "name", "full_name", "char6", "kind", "ncaa_key"]
+TEAMS_COLS = ["team_id", "slug", "name", "full_name", "char6", "kind", "ncaa_key", "nickname"]
 
 
 def load_teams_csv(conn: sqlite3.Connection, path: Path) -> int:
@@ -25,12 +25,13 @@ def load_teams_csv(conn: sqlite3.Connection, path: Path) -> int:
         for r in csv.DictReader(fh):
             tid = int(r["team_id"])
             conn.execute(
-                """INSERT INTO teams (team_id, name, slug, full_name, char6, kind)
-                   VALUES (?,?,?,?,?,?)
+                """INSERT INTO teams (team_id, name, slug, full_name, char6, kind, nickname)
+                   VALUES (?,?,?,?,?,?,?)
                    ON CONFLICT(team_id) DO UPDATE SET name=excluded.name, slug=excluded.slug,
-                     full_name=excluded.full_name, char6=excluded.char6, kind=excluded.kind""",
+                     full_name=excluded.full_name, char6=excluded.char6, kind=excluded.kind,
+                     nickname=excluded.nickname""",
                 (tid, r["name"], r["slug"], r.get("full_name") or None,
-                 r.get("char6") or None, r.get("kind") or "ncaa"))
+                 r.get("char6") or None, r.get("kind") or "ncaa", r.get("nickname") or None))
             conn.execute(
                 """INSERT INTO team_aliases (source, source_key, team_id, origin)
                    VALUES ('ncaa', ?, ?, 'teams.csv')
@@ -97,7 +98,7 @@ def resolve_ncaa(conn, names: dict, conference: str, allow_new: bool = False):
 
 def export_teams_csv(conn: sqlite3.Connection, path: Path) -> None:
     rows = conn.execute(
-        """SELECT t.team_id, t.slug, t.name, t.full_name, t.char6, t.kind,
+        """SELECT t.team_id, t.slug, t.name, t.full_name, t.char6, t.kind, t.nickname,
                   (SELECT MIN(source_key) FROM team_aliases a WHERE a.team_id=t.team_id
                    AND a.source='ncaa') AS ncaa_key
            FROM teams t ORDER BY t.team_id""").fetchall()
@@ -106,7 +107,8 @@ def export_teams_csv(conn: sqlite3.Connection, path: Path) -> None:
         w.writerow(TEAMS_COLS)
         for r in rows:
             w.writerow([r["team_id"], r["slug"], r["name"], r["full_name"] or "",
-                        r["char6"] or "", r["kind"], r["ncaa_key"] or r["slug"]])
+                        r["char6"] or "", r["kind"], r["ncaa_key"] or r["slug"],
+                        r["nickname"] or ""])
 
 
 # --------------------------------------------------------------------------- #
@@ -124,6 +126,23 @@ ABBR = {
     "intl": "international", "cal": "california", "md": "maryland", "col": "college",
     "val": "valley",
 }
+
+
+def names_agree(a: set[str], b: set[str]) -> bool:
+    """Two norm_names() sets plausibly name the same school: a shared form, or a shared
+    distinctive word (3+ letters)."""
+    if a & b:
+        return True
+    words = lambda s: {w for n in s for w in n.split() if len(w) > 2}  # noqa: E731
+    return bool(words(a) & words(b))
+
+
+def team_names_norm(conn, tid: int) -> set[str]:
+    r = conn.execute("SELECT name, full_name, slug, char6 FROM teams WHERE team_id=?",
+                     (tid,)).fetchone()
+    if not r:
+        return set()
+    return norm_names(r[0], r[1] or "", r[2].replace("-", " "), r[3] or "")
 
 
 def norm_names(*names: str) -> set[str]:

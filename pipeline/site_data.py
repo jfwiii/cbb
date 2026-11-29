@@ -65,7 +65,8 @@ def build(conn: sqlite3.Connection, site: Path, sid: int, factor_result: dict) -
     files = []
     today = config.today_et()
     teams = {r["team_id"]: dict(r) for r in conn.execute(
-        """SELECT t.team_id, t.slug, t.name, t.color, t.kind, ts.division, ts.conf_id,
+        """SELECT t.team_id, t.slug, t.name, t.full_name, t.nickname, t.color, t.kind,
+                  ts.division, ts.conf_id,
                   c.name conf_name FROM teams t
            LEFT JOIN team_seasons ts ON ts.team_id=t.team_id AND ts.season_id=?
            LEFT JOIN conferences c ON c.conf_id=ts.conf_id AND c.season_id=ts.season_id""",
@@ -340,6 +341,7 @@ def team_json(conn, site, sid, div, t, teams, rec, conf_rec, cur, frow, ft, fr, 
     _w(site / f"teams/{tm['slug']}.json", {
         "season": sid, "asof": v["date"], "model_version": MODEL_VERSION, "beta": True,
         "team": {"id": t, "slug": tm["slug"], "name": tm["name"], "div": div,
+                 "full_name": tm["full_name"] or tm["name"], "nickname": tm["nickname"],
                  "conf": tm["conf_id"], "conf_name": tm["conf_full"], "conf_short": tm["conf_short"],
                  "town": tm["town"], "color": tm["color"],
                  "logo": LOGO.format(slug=tm["slug"])},
@@ -446,6 +448,7 @@ def game_detail(conn, sid, g, teams, rec, div_ctx, players) -> dict | None:
     def side(tid, s):
         tm = teams[tid]
         out = {"slug": tm["slug"], "name": tm["name"], "div": tm["division"],
+               "full_name": tm["full_name"] or tm["name"], "nickname": tm["nickname"],
                "conf": tm["conf_id"], "conf_short": tm["conf_short"], "conf_name": tm["conf_full"],
                "town": tm["town"], "w": rec[tid][0], "l": rec[tid][1],
                "players": key_players(players.get(tid, []))}
@@ -606,6 +609,7 @@ def game_archive(conn, g, teams, rec) -> dict | None:
     def side(tid, oid, pts, pred_pts):
         tm = teams[tid]
         return {"slug": tm["slug"], "name": tm["name"], "div": tm["division"],
+                "full_name": tm["full_name"] or tm["name"], "nickname": tm["nickname"],
                 "conf": tm["conf_id"], "conf_short": tm["conf_short"], "conf_name": tm["conf_full"],
                 "town": tm["town"], "w": rec[tid][0], "l": rec[tid][1], "pts": pts,
                 "pred": r1(pred_pts), "pregame_rating": rating(tid),

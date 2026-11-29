@@ -20,8 +20,8 @@ export default function RootLayout({ children }) {
       <body>
         <header className="site">
           <div>
-            <div className="ey">jfwiii.net · Men's College Basketball</div>
-            <div className="brand">College <em>Basketball</em></div>
+            <div className="ey">jfwiii.net</div>
+            <div className="brand">Men's College <em>Basketball</em></div>
           </div>
         </header>
         <Nav />

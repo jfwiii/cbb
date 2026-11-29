@@ -25,7 +25,8 @@ CREATE TABLE IF NOT EXISTS teams (
   team_id INTEGER PRIMARY KEY,
   name TEXT NOT NULL,                     -- canonical display name
   slug TEXT NOT NULL UNIQUE,
-  full_name TEXT, char6 TEXT,
+  full_name TEXT, char6 TEXT,             -- full_name: unabbreviated display name
+  nickname TEXT,
   kind TEXT NOT NULL DEFAULT 'ncaa',      -- 'ncaa' or 'non-ncaa' (NAIA, NCCAA, ...)
   color TEXT, logo TEXT
 );
@@ -213,6 +214,8 @@ def _migrate(conn: sqlite3.Connection) -> None:
             conn.execute(f"DROP TABLE IF EXISTS {t}")
     elif "predictions" in tables and "ratings_date" not in _columns(conn, "predictions"):
         conn.execute("DROP TABLE predictions")
+    if "teams" in tables and "nickname" not in _columns(conn, "teams"):
+        conn.execute("ALTER TABLE teams ADD COLUMN nickname TEXT")
 
 
 def connect(path: str | Path) -> sqlite3.Connection:

@@ -188,7 +188,7 @@ The home page is Tonight, the Watch Score slate, for most of the season and the 
 
 | Route | Page | What's on it |
 | --- | --- | --- |
-| `/` | Tonight | Date navigation with previous and next arrows like watchingbaseball.com. Games ranked by Watch Score with division filter, tags and TV source. Final scores and Excitement after the games. |
+| `/` | Today's Games (called Tonight elsewhere in this document) | Date navigation with previous and next arrows like watchingbaseball.com. Games ranked by Watch Score with division filter, tags and TV source. Final scores and Excitement after the games. |
 | `/[div]/ratings` (d1, d2, d3) | Ratings | KenPom-style table: Rk, Team, Conf, W-L, AdjEM, AdjO, AdjD, AdjT, Luck, SOS, NCSOS, each with its rank, plus a 30-day trend sparkline. Conference multi-select filter, sortable columns, percentile shading, an as-of date picker reading `ratings_daily`. |
 | `/[div]/factors` | Four Factors | Every team's four factors on offense and defense, with percentile chips; season / last 10 / conference-only and adjusted / raw toggles |
 | `/[div]/players` | Players | Division leaderboard (at least 40% of team minutes), filterable by conference, class and position |

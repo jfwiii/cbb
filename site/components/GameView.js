@@ -19,8 +19,9 @@ function TeamHead({ s, final, other }) {
       <div className="lbl"><DivPill div={s.div} /> {s.conf ? <ConfName short={s.conf_short} name={s.conf_name} conf={s.conf} /> : ""}</div>
       <div className="lbl" style={{ marginBottom: 8, marginTop: 3, letterSpacing: 0.4 }}>{s.w}-{s.l}{s.ratings ? ` · #${s.ratings.rk} of ${s.ratings.n}` : ""}{s.town ? ` · ${s.town}` : ""}</div>
       <div className="tname" style={{ fontFamily: "'Bebas Neue',sans-serif", fontSize: 38, lineHeight: 1, color: won ? "var(--gold)" : undefined }}>
-        <TeamLink slug={s.slug} name={s.name} />
+        <TeamLink slug={s.slug} name={s.full_name || s.name} />
       </div>
+      {s.nickname ? <div className="lbl" style={{ letterSpacing: 0.4, marginTop: 2 }}>{s.nickname}</div> : null}
       {rt ? <div className="lbl" style={{ letterSpacing: 0.4 }}>{s.ratings ? "" : `Pregame #${rt.rk} · `}AdjEM {signed(rt.em)} · AdjO {f1(rt.o)} · AdjD {f1(rt.d)} · AdjT {f1(rt.t)}</div> : null}
       <div style={{ fontFamily: "'DM Mono',monospace", fontSize: 30, marginTop: 6 }}>
         {final ? s.pts : s.pred != null ? <span className="muted">{Math.round(s.pred)}</span> : ""}
@@ -255,7 +256,7 @@ export default function GameView({ id }) {
               {g.archived && !fav ? null : <div className="panel" style={{ flex: "0 1 360px", minWidth: 260 }}>
                 {g.watch != null ? <div style={{ display: "flex", gap: 12, alignItems: "center" }}>
                   <div className="wscore">{Math.round(g.watch)}</div><Bars c={g.components} /></div> : g.archived ? null : <div className="muted">No Watch Score (crossover game)</div>}
-                {fav ? <div className="lbl" style={g.archived ? undefined : { marginTop: 8 }}>{final ? "Pregame: " : ""}{fav[0].name} {pct0(fav[1])} · {f1(g.poss)} possessions</div> : null}
+                {fav ? <div className="lbl" style={g.archived ? undefined : { marginTop: 8 }}>{final ? "Pregame: " : ""}{fav[0].full_name || fav[0].name} {pct0(fav[1])} · {f1(g.poss)} possessions</div> : null}
                 <Tags tags={g.tags} detail />
               </div>}
             </div>

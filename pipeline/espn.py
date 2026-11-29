@@ -25,6 +25,7 @@ def scoreboard(f: Fetcher, d: dt.date) -> list[dict] | None:
                 "score": to_int(c.get("score")),
                 "display": t.get("displayName", ""),
                 "names": norm_names(t.get("location", ""), t.get("shortDisplayName", ""),
+                                    t.get("abbreviation", ""),
                                     t.get("displayName", "").removesuffix(" " + t.get("name", ""))),
             })
         if len(teams) != 2:

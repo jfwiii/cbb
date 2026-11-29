@@ -37,7 +37,7 @@ function Header({ d }) {
   return (
     <>
       <div className="thead">
-        <span className="tname">{t.name}</span>
+        <span className="tname">{t.full_name || t.name}{t.nickname ? <span className="nick"> {t.nickname}</span> : null}</span>
         <DivPill div={t.div} />
         {t.conf ? <a className="conf tlink" href={`/${t.div}/conf/${t.conf}/`} title={t.conf_short}>{t.conf_name || t.conf.toUpperCase()}</a> : null}
         {t.town ? <span className="conf muted">{t.town}</span> : null}

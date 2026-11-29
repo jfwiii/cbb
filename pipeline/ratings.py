@@ -46,6 +46,12 @@ class Params:
     #   fit:   estimated freely from this season's games
     #   prev:  shrunk toward the previous full season's estimate for the division
     #   fixed: shrunk toward hca_value
+    #   conf:  estimated from conference games only (balanced home/away schedules), shrunk
+    #          toward last season's value by hca_lam; non-conference home games get their own
+    #          term, so one-sided "buy game" scheduling can't inflate the edge used to predict
+    #   pooled: one value shared by all three divisions (backtest only for now: each date's
+    #          free per-division estimates are combined by precision, then each division is
+    #          refitted with that value pinned)
     hca_mode: str = "fit"
     hca_value: float = 2.0         # pts/100 per side, used by "fixed"
     hca_lam: float = 1e6           # strength of the pull for prev/fixed (1e6 = pinned)
@@ -204,10 +210,11 @@ def _solve(n_params, rows_idx, rows_val, y, w, penalized, lam, prior_vec):
 
 def fit(games: list[dict], teams: list[int], through: dt.date, prior: dict,
         params: "Params | None" = None, before: bool = False,
-        h_prev: float | None = None) -> dict | None:
+        h_prev: float | None = None, h_fixed: float | None = None) -> dict | None:
     """Fit ratings using games on or before `through` (strictly before when `before`).
 
-    Prior values are deviations in the model's own scale (PPP points, or log units)."""
+    Prior values are deviations in the model's own scale (PPP points, or log units).
+    `h_fixed` pins home court to a value in the model's scale (used by the pooled mode)."""
     P = params or globals()["P"]
     log_scale = P.scale == "log"
     cut = through.isoformat()
@@ -216,7 +223,9 @@ def fit(games: list[dict], teams: list[int], through: dt.date, prior: dict,
         return None
     idx = {t: i for i, t in enumerate(teams)}
     n = len(teams)
-    # parameters: 0 mu, 1 h, 2..n+1 O, n+2..2n+1 D
+    # parameters: 0 mu, 1 h, 2..n+1 O, n+2..2n+1 D (+ 2n+2 non-conference h in "conf" mode)
+    conf_mode = P.hca_mode == "conf" and h_fixed is None
+    h_nc = 2 + 2 * n
     rows_idx, rows_val, y, base_w, gref = [], [], [], [], []
     for gi, g in enumerate(gs):
         if g["home_id"] not in idx or g["away_id"] not in idx:
@@ -227,10 +236,11 @@ def fit(games: list[dict], teams: list[int], through: dt.date, prior: dict,
         h, a = idx[g["home_id"]], idx[g["away_id"]]
         hp = 100 * g["home_score"] / g["poss"]
         ap = 100 * g["away_score"] / g["poss"]
-        rows_idx.append([0, 1, 2 + h, 2 + n + a])
+        hc = h_nc if conf_mode and not g.get("is_conference") else 1
+        rows_idx.append([0, hc, 2 + h, 2 + n + a])
         rows_val.append([1, venue, 1, 1])
         y.append(math.log(max(hp, 1.0)) if log_scale else hp)
-        rows_idx.append([0, 1, 2 + a, 2 + n + h])
+        rows_idx.append([0, hc, 2 + a, 2 + n + h])
         rows_val.append([1, -venue, 1, 1])
         y.append(math.log(max(ap, 1.0)) if log_scale else ap)
         base_w += [wr, wr]
@@ -239,7 +249,7 @@ def fit(games: list[dict], teams: list[int], through: dt.date, prior: dict,
         return None
     rows_idx, rows_val = np.array(rows_idx), np.array(rows_val, dtype=float)
     y, base_w = np.array(y), np.array(base_w)
-    n_params = 2 + 2 * n
+    n_params = 2 + 2 * n + (1 if conf_mode else 0)
     penalized = np.arange(2, n_params)
     prior_vec = np.zeros(n_params)
     for t, i in idx.items():
@@ -248,14 +258,24 @@ def fit(games: list[dict], teams: list[int], through: dt.date, prior: dict,
 
     # Home court: free, or pulled toward last season's value / a fixed value.
     lam_vec = np.full(len(penalized), P.lam)
-    h_target = None
-    if P.hca_mode == "fixed":
+    h_target, h_lam = None, P.hca_lam
+    if h_fixed is not None:
+        h_target, h_lam = h_fixed, 1e6
+    elif P.hca_mode == "fixed":
         h_target = P.hca_value / 105.0 if log_scale else P.hca_value   # pts/100 -> log units
     elif P.hca_mode == "prev" and h_prev is not None:
         h_target = h_prev                            # already in this model's scale
+    elif conf_mode:
+        # Few or no conference games early on: lean on last season (or the fixed value,
+        # weakly) until conference play supplies the data.
+        if h_prev is not None:
+            h_target = h_prev
+        else:
+            h_target = P.hca_value / 105.0 if log_scale else P.hca_value
+            h_lam = 10.0
     if h_target is not None:
         penalized = np.concatenate([[1], penalized])
-        lam_vec = np.concatenate([[P.hca_lam], lam_vec])
+        lam_vec = np.concatenate([[h_lam], lam_vec])
         prior_vec[1] = h_target
 
     coef, cov, pred = _solve(n_params, rows_idx, rows_val, y, base_w, penalized, lam_vec, prior_vec)
@@ -297,6 +317,7 @@ def fit(games: list[dict], teams: list[int], through: dt.date, prior: dict,
     sigma = max(P.sigma_floor, float(np.std(errs)) * P.sigma_inflate)
 
     mu, hca = float(coef[0]), float(coef[1])
+    h_se = math.sqrt(max(cov[1, 1], 0.0))
     games_played = collections.Counter()
     for g in gs:
         games_played[g["home_id"]] += 1
@@ -314,7 +335,8 @@ def fit(games: list[dict], teams: list[int], through: dt.date, prior: dict,
                       "se_em": se, "dev": (float(coef[o]), float(coef[d]))}
         out[t].update({"adj_t": float(tcoef[0] + tcoef[1 + i]), "games": games_played[t],
                        "t_dev": float(tcoef[1 + i])})
-    return {"teams": out, "mu": math.exp(mu) if log_scale else mu, "h": hca,
+    return {"teams": out, "mu": math.exp(mu) if log_scale else mu, "h": hca, "h_se": h_se,
+            "h_nonconf": float(coef[h_nc]) if conf_mode else None,
             "mu_t": float(tcoef[0]), "sigma": sigma, "n_games": len(gs), "scale": P.scale}
 
 
@@ -367,6 +389,8 @@ def run(conn: sqlite3.Connection, seasons: list[int] | None = None, recompute_da
     today = config.today_et()
     seasons = seasons or [r[0] for r in conn.execute(
         "SELECT DISTINCT season_id FROM games ORDER BY 1")]
+    if P.hca_mode == "pooled":
+        raise NotImplementedError("hca_mode='pooled' is backtest-only so far")
     current = {}
     for sid in seasons:
         store_returning_minutes(conn, sid)

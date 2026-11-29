@@ -355,6 +355,21 @@ def finalize(conn: sqlite3.Connection, seasons: set[int]) -> None:
     conn.commit()
 
 
+def _espn_team(conn, t: dict) -> int | None:
+    """Our team for an ESPN competitor. An auto-learned alias whose names clearly disagree
+    (a bad score pairing) is dropped so it can be relearned correctly."""
+    row = conn.execute("SELECT team_id, origin FROM team_aliases WHERE source='espn' AND "
+                       "source_key=?", (t["espn_id"],)).fetchone()
+    if not row:
+        return None
+    if row[1] == "auto-score-pair" and t["names"] and not crosswalk.names_agree(
+            t["names"], crosswalk.team_names_norm(conn, row[0])):
+        conn.execute("DELETE FROM team_aliases WHERE source='espn' AND source_key=?",
+                     (t["espn_id"],))
+        return None
+    return row[0]
+
+
 def enrich_espn(conn: sqlite3.Connection, f: Fetcher, d: dt.date, st: RunState) -> None:
     """Pair ESPN D1 events with our games: by learned ESPN team aliases, else (finals) by a
     unique exact score on the same/adjacent date. Learns aliases; sets neutral + broadcast."""
@@ -365,8 +380,8 @@ def enrich_espn(conn: sqlite3.Connection, f: Fetcher, d: dt.date, st: RunState) 
     days = [(d + dt.timedelta(days=k)).isoformat() for k in (0, -1, 1)]
     for ev in events:
         t0, t1 = ev["teams"]
-        m0 = crosswalk.lookup(conn, "espn", t0["espn_id"])
-        m1 = crosswalk.lookup(conn, "espn", t1["espn_id"])
+        m0 = _espn_team(conn, t0)
+        m1 = _espn_team(conn, t1)
         game = None
         if m0 and m1:
             for day in days:
@@ -386,8 +401,13 @@ def enrich_espn(conn: sqlite3.Connection, f: Fetcher, d: dt.date, st: RunState) 
             cands = [c for c in cands if known <= {c["home_id"], c["away_id"]}]
             if len(cands) == 1 and t0["score"] != t1["score"]:
                 game = cands[0]
-                for t in (t0, t1):
+                for t, m, other in ((t0, m0, m1), (t1, m1, m0)):
                     tid = game["home_id"] if t["score"] == game["home_score"] else game["away_id"]
+                    # A same-score game on an adjacent date can be someone else's: learn the
+                    # alias only when the other team is already known or the names agree.
+                    if m is None and other is None and not crosswalk.names_agree(
+                            t["names"], crosswalk.team_names_norm(conn, tid)):
+                        continue
                     conn.execute("INSERT OR IGNORE INTO team_aliases (source, source_key, team_id, "
                                  "origin) VALUES ('espn', ?, ?, 'auto-score-pair')",
                                  (t["espn_id"], tid))

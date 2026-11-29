@@ -80,25 +80,56 @@ def run_season(season: dict, params: Params, prev_final: dict | None = None,
                refit_every: int = 1) -> tuple[list[dict], dict]:
     """Predict every in-division game from earlier games only.
 
-    Returns (predictions, {div: final fit}) — the final fits seed the next season's prior."""
+    Returns (predictions, {div: final fit}) — the final fits seed the next season's prior.
+    Dates are walked in order across all divisions so the pooled home-court mode can combine
+    each date's division estimates before predicting."""
+    pooled = params.hca_mode == "pooled"
+    free = dataclasses.replace(params, hca_mode="fit") if pooled else params
     preds, finals = [], {}
+    st = {}
     for div, d in season.items():
-        games, teams = d["games"], d["teams"]
         pf = (prev_final or {}).get(div)
-        prior = prior_from(pf, teams, d["conf"], params.prior_keep, params, d.get("ret"))
-        h_prev = pf["h"] if pf else None
         by_date = collections.defaultdict(list)
-        for g in games:
+        for g in d["games"]:
             by_date[g["date"]].append(g)
-        dates = sorted(by_date)
-        current = None
-        for k, ds in enumerate(dates):
-            day = dt.date.fromisoformat(ds)
-            if current is None or k % refit_every == 0:
-                current = fit(games, teams, day, prior, params, before=True, h_prev=h_prev) or current
+        st[div] = {"prior": prior_from(pf, d["teams"], d["conf"], params.prior_keep, params,
+                                       d.get("ret")),
+                   "h_prev": pf["h"] if pf else None, "by_date": by_date,
+                   "dates": sorted(by_date), "k": 0, "current": None}
+
+    def fit_all(day: dt.date, divs: list[str]) -> dict:
+        out = {}
+        for div in divs:
+            d, s_ = season[div], st[div]
+            out[div] = fit(d["games"], d["teams"], day, s_["prior"], free, before=True,
+                           h_prev=s_["h_prev"])
+        if pooled:
+            ok = [f for f in out.values() if f and f.get("h_se")]
+            if ok:
+                wts = [1 / f["h_se"] ** 2 for f in ok]
+                hp = sum(w * f["h"] for w, f in zip(wts, ok)) / sum(wts)
+                for div in divs:
+                    d, s_ = season[div], st[div]
+                    out[div] = fit(d["games"], d["teams"], day, s_["prior"], params, before=True,
+                                   h_fixed=hp)
+        return out
+
+    all_dates = sorted({ds for s_ in st.values() for ds in s_["dates"]})
+    for ds in all_dates:
+        day = dt.date.fromisoformat(ds)
+        todo = [div for div, s_ in st.items() if ds in s_["by_date"] and
+                (s_["current"] is None or s_["k"] % refit_every == 0)]
+        if todo:
+            for div, f in fit_all(day, todo).items():
+                st[div]["current"] = f or st[div]["current"]
+        for div, s_ in st.items():
+            if ds not in s_["by_date"]:
+                continue
+            s_["k"] += 1
+            current = s_["current"]
             if current is None:
                 continue
-            for g in by_date[ds]:
+            for g in s_["by_date"][ds]:
                 p = predict(current, g["home_id"], g["away_id"], bool(g["neutral"]))
                 if not p:
                     continue
@@ -107,8 +138,9 @@ def run_season(season: dict, params: Params, prev_final: dict | None = None,
                               "pred": p["home_pts"] - p["away_pts"], "p": p["home_win_prob"],
                               "sigma": current["sigma"], "neutral": g["neutral"],
                               "poss": g["poss"]})
-        last = dt.date.fromisoformat(dates[-1]) + dt.timedelta(days=1)
-        finals[div] = fit(games, teams, last, prior, params, before=True, h_prev=h_prev)
+    if all_dates:
+        last = dt.date.fromisoformat(all_dates[-1]) + dt.timedelta(days=1)
+        finals = fit_all(last, list(st))
     return preds, finals
 
 
@@ -189,7 +221,7 @@ GRID = {
     "blowout_scale": [6.0, 12.0, 24.0],
     "prior_keep": [0.3, 0.45, 0.6, 0.75, 0.9],
     "scale": ["additive", "log"],
-    "hca_mode": ["fit", "prev", "fixed"],
+    "hca_mode": ["fit", "prev", "fixed", "conf", "pooled"],
     "hca_value": [1.0, 1.5, 2.0, 2.5, 3.0],
     "hca_lam": [300.0, 3000.0, 1e6],
     "ret_weight": [0.0, 0.5, 0.8, 1.0],

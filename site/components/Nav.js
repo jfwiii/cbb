@@ -21,7 +21,7 @@ export default function Nav() {
   const active = (k) => section === k || (k === "conferences" && section === "conf");
   return (
     <nav className="site">
-      <Link href="/" className={`tab ${path === "/" ? "active" : ""}`}>Tonight</Link>
+      <Link href="/" className={`tab ${path === "/" ? "active" : ""}`}>Today's Games</Link>
       {SECTIONS.map(([k, label]) => (
         <Link key={k} href={`/${div}/${k}/`} className={`tab ${active(k) ? "active" : ""}`}>{label}</Link>
       ))}
