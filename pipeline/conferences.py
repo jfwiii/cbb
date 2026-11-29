@@ -15,7 +15,7 @@ from pathlib import Path
 import numpy as np
 
 from . import config
-from .names import conf_name, conf_short, team_towns
+from .names import conf_name, conf_region, conf_short, team_towns
 from .ratings import MODEL_VERSION, load_fit, predict
 
 SIMS = 10_000
@@ -174,6 +174,7 @@ def build(conn, site: Path, sid: int, factor_result: dict, players: dict) -> lis
                 board.append({
                     "name": p["name"], "team": teams[t]["name"], "slug": teams[t]["slug"],
                     "conf": conf_of.get(t), "conf_short": conf_short(conf_of.get(t)),
+                    "region": conf_region(conf_of.get(t)),
                     "town": towns.get(t), "cls": p["class"], "pos": p["position"],
                     "no": p["jersey"], "g": p["g"], "min_pct": r1(p["min_pct"]),
                     "ortg": r1(p["ortg"]), "usg": r1(p["usg"]), "shots": r1(p["shots"]),

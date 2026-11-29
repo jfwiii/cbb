@@ -10,7 +10,7 @@ export default function ConferencesView({ div }) {
   return (
     <>
       <div className="sh"><div className="st">{div.toUpperCase()} Conferences<BetaBadge /></div>
-        <div className="sd">Conferences ranked by their members' average AdjEM. Favorite = highest regular-season title odds from 10,000 simulations of the remaining conference schedule.</div></div>
+        <div className="sd">Conferences ranked by their members' average margin (AdjEM). Favorite = highest regular-season title odds from 10,000 simulations of the remaining conference schedule.</div></div>
       <Loading state={state}>{(d) => (
         <>
           <div className="tbl-ctrl"><DivTabs div={div} base="conferences" /><span className="spacer" />
@@ -18,7 +18,7 @@ export default function ConferencesView({ div }) {
               rows={() => d.conferences.map((c) => [c.rk, c.name || confLabel(c.conf), c.teams, c.avg_em, c.best.name, c.worst.name, c.favorite.name, c.favorite.title])} />
           </div>
           <div className="tw"><table>
-            <thead><tr><Th k="Rk" /><Th k="Conference" left /><Th k="Teams" /><Th k="AdjEM" label="Avg AdjEM" /><Th k="Best" left /><Th k="Worst" left /><Th k="Favorite" left title="Highest regular-season title odds" /><Th k="Title %" /></tr></thead>
+            <thead><tr><Th k="Rk" /><Th k="Conference" left /><Th k="Teams" /><Th k="AdjEM" label="Avg Margin" /><Th k="Best" left /><Th k="Worst" left /><Th k="Favorite" left title="Highest regular-season title odds" /><Th k="Title %" /></tr></thead>
             <tbody>{d.conferences.map((c) => (
               <tr key={c.conf}>
                 <td className="rkcell">{c.rk}</td>

@@ -25,30 +25,33 @@ export default function PlayersView({ div }) {
 function Board({ div, d }) {
   const [sort, setSort] = useState(["ppg", -1]);
   const [conf, setConf] = useState("");
+  const [region, setRegion] = useState("");
   const [cls, setCls] = useState("");
   const [pos, setPos] = useState("");
   const [q, setQ] = useState("");
   const confs = useMemo(() => {
-    const m = new Map(d.players.filter((p) => p.conf).map((p) => [p.conf, p.conf_short || confLabel(p.conf)]));
+    const m = new Map(d.players.filter((p) => p.conf && (!region || p.region === region)).map((p) => [p.conf, p.conf_short || confLabel(p.conf)]));
     return [...m.entries()].sort((a, b) => a[1].localeCompare(b[1]));
-  }, [d]);
+  }, [d, region]);
+  const regions = useMemo(() => [...new Set(d.players.map((p) => p.region).filter(Boolean))].sort(), [d]);
   const rows = useMemo(() => {
     const [k, dir] = sort;
     return d.players
-      .filter((p) => (!conf || p.conf === conf) && (!cls || p.cls === cls) && (!pos || (p.pos || "").includes(pos)) &&
+      .filter((p) => (!conf || p.conf === conf) && (!region || p.region === region) && (!cls || p.cls === cls) && (!pos || (p.pos || "").includes(pos)) &&
         (!q || `${p.name} ${p.team}`.toLowerCase().includes(q.toLowerCase())))
       .sort((a, b) => {
         const va = k === "name" ? a.name : a[k], vb = k === "name" ? b.name : b[k];
         if (va == null) return 1; if (vb == null) return -1;
         return (typeof va === "string" ? va.localeCompare(vb) : va - vb) * dir;
       }).slice(0, 500);
-  }, [d, sort, conf, cls, pos, q]);
+  }, [d, sort, conf, region, cls, pos, q]);
   const click = (k) => setSort(([sk, sd]) => (sk === k ? [k, -sd] : [k, k === "name" ? 1 : -1]));
   return (
     <>
       <div className="tbl-ctrl">
         <DivTabs div={div} base="players" />
         <input className="tsearch" placeholder="Search players or teams" value={q} onChange={(e) => setQ(e.target.value)} />
+        {regions.length ? <select className="tsel" value={region} onChange={(e) => { setRegion(e.target.value); setConf(""); }} title="NCAA tournament region"><option value="">All regions</option>{regions.map((r) => <option key={r}>{r}</option>)}</select> : null}
         <select className="tsel" value={conf} onChange={(e) => setConf(e.target.value)}><option value="">All conferences</option>{confs.map(([c, label]) => <option key={c} value={c}>{label}</option>)}</select>
         <select className="tsel" value={cls} onChange={(e) => setCls(e.target.value)}><option value="">All classes</option>{CLASSES.map((c) => <option key={c}>{c}</option>)}</select>
         <select className="tsel" value={pos} onChange={(e) => setPos(e.target.value)}><option value="">All positions</option>{["G", "F", "C"].map((c) => <option key={c}>{c}</option>)}</select>

@@ -46,10 +46,10 @@ function Header({ d }) {
       <div className="strip">
         <div className="stat"><div className="k">Record</div><div className="v">{d.record.w}-{d.record.l}<span className="rk">{d.record.cw}-{d.record.cl} conf</span></div></div>
         <div className="stat" title={`80% rank range ${r.rk_lo}–${r.rk_hi} of ${r.n_teams}`}><div className="k">Rank</div><div className="v">{r.rk}<span className="rk">of {r.n_teams}</span></div></div>
-        <div className="stat"><div className="k">AdjEM</div><div className="v">{signed(r.em)}<span className="rk">±{f1(r.se)}</span></div></div>
-        <S k="AdjO" v={r.o} rk={r.o_rk} />
-        <S k="AdjD" v={r.d} rk={r.d_rk} />
-        <S k="AdjT" v={r.t} rk={r.t_rk} />
+        <div className="stat" title="Adjusted efficiency margin (AdjEM): points per 100 possessions better than an average team, neutral court"><div className="k">Margin</div><div className="v">{signed(r.em)}<span className="rk">±{f1(r.se)}</span></div></div>
+        <S k="Off" v={r.o} rk={r.o_rk} title="Adjusted offensive efficiency (AdjO): points scored per 100 possessions vs. an average defense" />
+        <S k="Def" v={r.d} rk={r.d_rk} title="Adjusted defensive efficiency (AdjD): points allowed per 100 possessions vs. an average offense" />
+        <S k="Tempo" v={r.t} rk={r.t_rk} title="Adjusted tempo (AdjT): possessions per 40 minutes vs. an average opponent" />
         <div className="stat"><div className="k">SOS</div><div className="v">{signed(r.sos)}</div></div>
         <div className="stat"><div className="k">Luck</div><div className="v">{signed(r.luck, 2)}</div></div>
       </div>
@@ -66,7 +66,7 @@ function Overview({ d }) {
       <div className="panel">
         <h3>Rating trend</h3>
         <Sparkline values={d.trend.map((x) => x[1])} w={420} h={80} />
-        <div className="lbl" style={{ marginTop: 6 }}>AdjEM by date · now {signed(d.ratings.em)} (#{d.ratings.rk})</div>
+        <div className="lbl" style={{ marginTop: 6 }}>Margin by date · now {signed(d.ratings.em)} (#{d.ratings.rk})</div>
       </div>
       <div className="panel">
         <h3>Last 5</h3>
@@ -156,7 +156,7 @@ function FactorsTab({ d }) {
           }))}
         </div>
         <div className="lbl" style={{ marginTop: 8 }}>
-          Sum {signed(Object.values(contrib).reduce((a, b) => a + (b || 0), 0))} vs AdjEM {signed(d.ratings.em)} · orange adds to the margin, blue costs it · weights from this division's regression
+          Sum {signed(Object.values(contrib).reduce((a, b) => a + (b || 0), 0))} vs Margin {signed(d.ratings.em)} · orange adds to the margin, blue costs it · weights from this division's regression
         </div>
       </div>
       <div className="strip" style={{ marginTop: 14 }}>

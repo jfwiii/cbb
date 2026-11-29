@@ -19,7 +19,7 @@ from pathlib import Path
 from . import config
 from .factors import FACTORS
 from .players import season_players
-from .names import conf_name, conf_short, team_towns
+from .names import conf_name, conf_region, conf_short, team_towns
 from .ratings import MODEL_VERSION
 
 LOGO = "https://www.ncaa.com/sites/default/files/images/logos/schools/bgl/{slug}.svg"
@@ -76,6 +76,7 @@ def build(conn: sqlite3.Connection, site: Path, sid: int, factor_result: dict) -
         v["town"] = towns.get(t)
         v["conf_short"] = conf_short(v["conf_id"])
         v["conf_full"] = conf_name(v["conf_id"])
+        v["region"] = conf_region(v["conf_id"])
     rec = collections.defaultdict(lambda: [0, 0])
     conf_rec = collections.defaultdict(lambda: [0, 0])
     for g in conn.execute("SELECT home_id, away_id, home_score, away_score, is_conference "
@@ -135,7 +136,7 @@ def build(conn: sqlite3.Connection, site: Path, sid: int, factor_result: dict) -
             rows.append({
                 "id": t, "slug": tm["slug"], "name": tm["name"], "conf": tm["conf_id"],
                 "conf_short": tm["conf_short"], "conf_name": tm["conf_full"], "town": tm["town"],
-                "w": rec[t][0], "l": rec[t][1], "cw": conf_rec[t][0], "cl": conf_rec[t][1],
+                "region": tm["region"], "w": rec[t][0], "l": rec[t][1], "cw": conf_rec[t][0], "cl": conf_rec[t][1],
                 "rk": v["rank_em"], "em": r1(v["adj_em"]), "o": r1(v["adj_o"]),
                 "o_rk": v["rank_o"], "d": r1(v["adj_d"]), "d_rk": v["rank_d"],
                 "t": r1(v["adj_t"]), "t_rk": v["rank_t"],
@@ -187,7 +188,7 @@ def build(conn: sqlite3.Connection, site: Path, sid: int, factor_result: dict) -
         for t in sorted(ft, key=lambda x: teams[x]["name"]):
             out = {"id": t, "slug": teams[t]["slug"], "name": teams[t]["name"],
                    "conf": teams[t]["conf_id"], "conf_short": teams[t]["conf_short"],
-                   "town": teams[t]["town"]}
+                   "town": teams[t]["town"], "region": teams[t]["region"]}
             for split in ("season", "last10", "conference"):
                 s = ft[t]["splits"][split]
                 out[split] = {"g": s["g"], "tempo": r1(s["tempo"]),

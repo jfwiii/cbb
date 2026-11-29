@@ -16,7 +16,8 @@ def conferences() -> dict[str, dict]:
     if not CONF_FILE.exists():
         return {}
     with open(CONF_FILE, newline="") as fh:
-        return {r["conf_id"]: {"short": r["short"], "name": r["name"]} for r in csv.DictReader(fh)}
+        return {r["conf_id"]: {"short": r["short"], "name": r["name"], "region": r.get("region") or None}
+                for r in csv.DictReader(fh)}
 
 
 def conf_short(conf_id: str | None) -> str | None:
@@ -29,6 +30,11 @@ def conf_name(conf_id: str | None) -> str | None:
     if not conf_id:
         return None
     return conferences().get(conf_id, {}).get("name") or conf_id.upper()
+
+
+def conf_region(conf_id: str | None) -> str | None:
+    """NCAA tournament region (D2: regions are made of whole conferences)."""
+    return conferences().get(conf_id or "", {}).get("region")
 
 
 def team_towns(conn: sqlite3.Connection) -> dict[int, str]:
