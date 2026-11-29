@@ -16,3 +16,9 @@
   from = "/team/:slug/*"
   to = "/team/index.html"
   status = 200
+
+# Conferences new since the last deploy: serve the client-side fallback.
+[[redirects]]
+  from = "/:div/conf/:slug/*"
+  to = "/conference/index.html"
+  status = 200

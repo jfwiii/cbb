@@ -121,7 +121,7 @@ function Table({ div, data, asof, setAsof, hist }) {
               <tr key={t.id}>
                 <td className="rkcell" title={t.rk_lo ? `80% range: ${t.rk_lo}–${t.rk_hi}` : undefined}>{t.rk}</td>
                 <td className="name sticky"><TeamLink slug={t.slug} name={t.name} /></td>
-                <td className="tl conf">{t.conf ? t.conf.toUpperCase() : "—"}</td>
+                <td className="tl conf">{t.conf ? <a className="tlink" href={`/${div}/conf/${t.conf}/`}>{t.conf.toUpperCase()}</a> : "—"}</td>
                 <td>{t.w}-{t.l}</td>
                 <td style={{ background: shade(t.rk, true) }}>{signed(t.em)}</td>
                 <td style={{ background: shade(t.o_rk, true) }}><ValRank v={t.o} rk={t.o_rk} /></td>

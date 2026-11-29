@@ -226,6 +226,10 @@ def build(conn: sqlite3.Connection, site: Path, sid: int, factor_result: dict) -
                       fr, players.get(t, []), ppct, today, usage_ref)
         files.append(f"teams/<slug>.json ({len(cur)} {div} teams)")
 
+    # ---- conferences + player leaderboards -------------------------------------------
+    from .conferences import build as build_conferences
+    files += build_conferences(conn, site, sid, factor_result, players)
+
     # ---- tonight + game detail ------------------------------------------------------
     n_detail = 0
     for k in range(-3, 8):

@@ -1,0 +1,74 @@
+"use client";
+import { useMemo, useState } from "react";
+import { f1, useData } from "@/lib/data";
+import { BetaBadge, CsvButton, DivTabs, Loading, TeamLink, Th } from "@/components/ui";
+import { confLabel } from "@/components/ConferencesView";
+
+const COLS = [
+  ["ppg", "PPG"], ["rpg", "RPG"], ["apg", "APG"], ["min_pct", "Min%"], ["ortg", "ORtg", "Player ORtg"], ["usg", "Usg%"],
+  ["efg", "eFG%"], ["ts", "TS%"], ["orb_pct", "ORB%"], ["drb_pct", "DRB%"], ["ast_pct", "AST%", "Player AST%"],
+  ["tov_pct", "TOV%", "Player TOV%"], ["blk_pct", "BLK%"], ["stl_pct", "STL%"], ["tp_pct", "3P%", "3P% · 2P% · FT%"], ["tpar", "3PAr"], ["ft_pct", "FT%", "3P% · 2P% · FT%"],
+];
+const CLASSES = ["Fr", "So", "Jr", "Sr", "Gr"];
+
+export default function PlayersView({ div }) {
+  const state = useData(`players/${div}.json`);
+  return (
+    <>
+      <div className="sh"><div className="st">{div.toUpperCase()} Players<BetaBadge /></div>
+        <div className="sd">Every {div.toUpperCase()} player with at least 40% of his team's minutes. Box-score advanced stats; ORtg and Floor% follow Dean Oliver.</div></div>
+      <Loading state={state}>{(d) => <Board div={div} d={d} />}</Loading>
+    </>
+  );
+}
+
+function Board({ div, d }) {
+  const [sort, setSort] = useState(["ppg", -1]);
+  const [conf, setConf] = useState("");
+  const [cls, setCls] = useState("");
+  const [pos, setPos] = useState("");
+  const [q, setQ] = useState("");
+  const confs = useMemo(() => [...new Set(d.players.map((p) => p.conf).filter(Boolean))].sort(), [d]);
+  const rows = useMemo(() => {
+    const [k, dir] = sort;
+    return d.players
+      .filter((p) => (!conf || p.conf === conf) && (!cls || p.cls === cls) && (!pos || (p.pos || "").includes(pos)) &&
+        (!q || `${p.name} ${p.team}`.toLowerCase().includes(q.toLowerCase())))
+      .sort((a, b) => {
+        const va = k === "name" ? a.name : a[k], vb = k === "name" ? b.name : b[k];
+        if (va == null) return 1; if (vb == null) return -1;
+        return (typeof va === "string" ? va.localeCompare(vb) : va - vb) * dir;
+      }).slice(0, 500);
+  }, [d, sort, conf, cls, pos, q]);
+  const click = (k) => setSort(([sk, sd]) => (sk === k ? [k, -sd] : [k, k === "name" ? 1 : -1]));
+  return (
+    <>
+      <div className="tbl-ctrl">
+        <DivTabs div={div} base="players" />
+        <input className="tsearch" placeholder="Search players or teams" value={q} onChange={(e) => setQ(e.target.value)} />
+        <select className="tsel" value={conf} onChange={(e) => setConf(e.target.value)}><option value="">All conferences</option>{confs.map((c) => <option key={c} value={c}>{confLabel(c)}</option>)}</select>
+        <select className="tsel" value={cls} onChange={(e) => setCls(e.target.value)}><option value="">All classes</option>{CLASSES.map((c) => <option key={c}>{c}</option>)}</select>
+        <select className="tsel" value={pos} onChange={(e) => setPos(e.target.value)}><option value="">All positions</option>{["G", "F", "C"].map((c) => <option key={c}>{c}</option>)}</select>
+        <span className="spacer" />
+        <span className="lbl">{rows.length === 500 ? "Top 500 shown" : `${rows.length} players`}</span>
+        <CsvButton filename={`${div}-players.csv`} header={["Player", "Team", "Conf", "Cls", "Pos", "G", ...COLS.map(([, l]) => l)]}
+          rows={() => rows.map((p) => [p.name, p.team, p.conf, p.cls, p.pos, p.g, ...COLS.map(([k]) => p[k])])} />
+      </div>
+      <div className="tw"><table>
+        <thead><tr>
+          <Th k="Player" left onClick={() => click("name")} sorted={sort[0] === "name"} dir={sort[1]} />
+          <Th k="Team" left /><Th k="Cls" left /><Th k="Pos" left /><Th k="G" />
+          {COLS.map(([k, l, g]) => <Th key={k} k={g || l} label={l} onClick={() => click(k)} sorted={sort[0] === k} dir={sort[1]} />)}
+        </tr></thead>
+        <tbody>{rows.map((p, i) => (
+          <tr key={p.name + p.slug + i}>
+            <td className="name sticky">{p.name}{p.no != null && p.no !== "" ? <span className="rk">#{p.no}</span> : null}</td>
+            <td className="tl"><TeamLink slug={p.slug} name={p.team} /></td>
+            <td className="tl muted">{p.cls || ""}</td><td className="tl muted">{p.pos || ""}</td><td>{p.g}</td>
+            {COLS.map(([k]) => <td key={k}>{f1(p[k])}</td>)}
+          </tr>))}
+        </tbody>
+      </table></div>
+    </>
+  );
+}

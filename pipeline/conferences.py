@@ -1,0 +1,186 @@
+"""Conference ratings, standings and simulations; player leaderboards (DESIGN.md,
+"Conference ratings", site map: Conferences, Conference, Players).
+
+Each conference is ranked by its members' average AdjEM. A Monte Carlo of the remaining
+conference schedule (10,000 runs, pregame win probabilities from the current ratings) gives
+projected conference records and regular-season title odds (ties share the title).
+"""
+from __future__ import annotations
+
+import collections
+import datetime as dt
+import json
+from pathlib import Path
+
+import numpy as np
+
+from . import config
+from .ratings import MODEL_VERSION, load_fit, predict
+
+SIMS = 10_000
+LEADER_MIN_PCT = 40.0
+
+
+def _w(path: Path, obj) -> None:
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(json.dumps(obj, separators=(",", ":")))
+
+
+def r1(x):
+    return None if x is None else round(float(x), 1)
+
+
+def simulate_conference(members: list[int], wins: dict, losses: dict, remaining: list,
+                        fit: dict, rng) -> dict:
+    """Projected conference wins/losses and title share per team."""
+    ti = {t: i for i, t in enumerate(members)}
+    W = np.tile(np.array([wins.get(t, 0) for t in members], dtype=float), (SIMS, 1))
+    games_left = collections.Counter()
+    if remaining:
+        probs = []
+        for g in remaining:
+            p = predict(fit, g["home_id"], g["away_id"], bool(g["neutral"])) if fit else None
+            probs.append(p["home_win_prob"] if p else 0.5)
+            games_left[g["home_id"]] += 1
+            games_left[g["away_id"]] += 1
+        hw = rng.random((SIMS, len(remaining))) < np.array(probs)
+        for j, g in enumerate(remaining):
+            W[:, ti[g["home_id"]]] += hw[:, j]
+            W[:, ti[g["away_id"]]] += ~hw[:, j]
+    best = W.max(axis=1, keepdims=True)
+    share = (W == best) / (W == best).sum(axis=1, keepdims=True)
+    out = {}
+    for t, i in ti.items():
+        proj_w = float(W[:, i].mean())
+        played = wins.get(t, 0) + losses.get(t, 0)
+        out[t] = {"proj_w": round(proj_w, 1),
+                  "proj_l": round(played + games_left[t] - proj_w, 1),
+                  "title": round(float(share[:, i].mean()), 4),
+                  "left": games_left[t]}
+    return out
+
+
+def build(conn, site: Path, sid: int, factor_result: dict, players: dict) -> list[str]:
+    files = []
+    rng = np.random.default_rng(sid)
+    teams = {r["team_id"]: dict(r) for r in conn.execute(
+        "SELECT team_id, slug, name FROM teams")}
+    rec = collections.defaultdict(lambda: [0, 0])
+    for g in conn.execute("SELECT home_id, away_id, home_score, away_score FROM games "
+                          "WHERE season_id=? AND status='final'", (sid,)):
+        if g["home_score"] is None or g["away_score"] is None or g["home_score"] == g["away_score"]:
+            continue
+        w, l = (g["home_id"], g["away_id"]) if g["home_score"] > g["away_score"] else \
+            (g["away_id"], g["home_id"])
+        rec[w][0] += 1
+        rec[l][1] += 1
+
+    for div in config.DIVISIONS:
+        ds = conn.execute("SELECT MAX(date) FROM model_meta WHERE season_id=? AND division=? "
+                          "AND model_version=?", (sid, div, MODEL_VERSION)).fetchone()[0]
+        if not ds:
+            continue
+        fit = load_fit(conn, sid, div, ds)
+        cur = fit["teams"]
+        members = collections.defaultdict(list)
+        names = {}
+        for r in conn.execute(
+                """SELECT ts.team_id, ts.conf_id, c.name FROM team_seasons ts
+                   LEFT JOIN conferences c ON c.conf_id=ts.conf_id AND c.season_id=ts.season_id
+                   WHERE ts.season_id=? AND ts.division=? AND ts.conf_id IS NOT NULL""", (sid, div)):
+            members[r["conf_id"]].append(r["team_id"])
+            names[r["conf_id"]] = r["name"] or r["conf_id"]
+        conf_of = {t: c for c, ts in members.items() for t in ts}
+
+        cw, cl = collections.Counter(), collections.Counter()
+        remaining = collections.defaultdict(list)
+        for g in conn.execute(
+                """SELECT game_id, home_id, away_id, status, home_score, away_score,
+                          COALESCE(neutral,0) neutral FROM games
+                   WHERE season_id=? AND is_conference=1 AND status IN ('final','scheduled')""",
+                (sid,)):
+            c = conf_of.get(g["home_id"])
+            if c is None or conf_of.get(g["away_id"]) != c:
+                continue
+            if g["status"] == "final":
+                if g["home_score"] is None or g["away_score"] is None:
+                    continue
+                w, l = (g["home_id"], g["away_id"]) if g["home_score"] > g["away_score"] else \
+                    (g["away_id"], g["home_id"])
+                cw[w] += 1
+                cl[l] += 1
+            else:
+                remaining[c].append(g)
+
+        ff = (factor_result.get(div) or {}).get("teams", {})
+        conf_rows = []
+        for c, ts in members.items():
+            rated = [t for t in ts if t in cur]
+            if not rated or "independent" in c:
+                continue
+            sim = simulate_conference(ts, cw, cl, remaining.get(c, []), fit, rng)
+            avg = float(np.mean([cur[t]["adj_em"] for t in rated]))
+            best = max(rated, key=lambda t: cur[t]["adj_em"])
+            worst = min(rated, key=lambda t: cur[t]["adj_em"])
+            fav = max(ts, key=lambda t: (sim[t]["title"], cur.get(t, {}).get("adj_em", -99)))
+            standings = []
+            for t in ts:
+                v = cur.get(t)
+                fc = ff.get(t, {}).get("splits", {}).get("conference")
+                standings.append({
+                    "slug": teams[t]["slug"], "name": teams[t]["name"],
+                    "cw": cw[t], "cl": cl[t], "w": rec[t][0], "l": rec[t][1],
+                    "rk": v["rank_em"] if v else None, "em": r1(v["adj_em"]) if v else None,
+                    "o": r1(v["adj_o"]) if v else None, "d": r1(v["adj_d"]) if v else None,
+                    "t": r1(v["adj_t"]) if v else None,
+                    "proj_w": sim[t]["proj_w"], "proj_l": sim[t]["proj_l"],
+                    "title": sim[t]["title"], "left": sim[t]["left"],
+                    "conf_factors": None if not fc or not fc["g"] else {
+                        "g": fc["g"],
+                        "off": {k: r1(fc["off"].get(k)) for k in ("eff", "efg", "tov", "orb", "ftr")},
+                        "def": {k: r1(fc["def"].get(k)) for k in ("eff", "efg", "tov", "orb", "ftr")}},
+                })
+            standings.sort(key=lambda x: (-(x["cw"] - x["cl"]), -x["cw"], -(x["em"] or -99)))
+            _w(site / f"conf/{div}/{c}.json", {
+                "season": sid, "div": div, "conf": c, "name": names[c], "asof": ds,
+                "avg_em": r1(avg), "sims": SIMS, "remaining_games": len(remaining.get(c, [])),
+                "standings": standings})
+            conf_rows.append({"conf": c, "name": names[c], "teams": len(ts), "avg_em": r1(avg),
+                              "best": {"slug": teams[best]["slug"], "name": teams[best]["name"],
+                                       "em": r1(cur[best]["adj_em"])},
+                              "worst": {"slug": teams[worst]["slug"], "name": teams[worst]["name"],
+                                        "em": r1(cur[worst]["adj_em"])},
+                              "favorite": {"slug": teams[fav]["slug"], "name": teams[fav]["name"],
+                                           "title": sim[fav]["title"]},
+                              "remaining_games": len(remaining.get(c, []))})
+        conf_rows.sort(key=lambda x: -x["avg_em"])
+        for i, r in enumerate(conf_rows, 1):
+            r["rk"] = i
+        _w(site / f"conferences/{div}.json", {"season": sid, "div": div, "asof": ds,
+                                              "conferences": conf_rows})
+        files += [f"conferences/{div}.json", f"conf/{div}/<conf>.json ({len(conf_rows)})"]
+
+        # ---- player leaderboard -------------------------------------------------
+        board = []
+        for t in cur:
+            for p in players.get(t, []):
+                if p["min_pct"] < LEADER_MIN_PCT:
+                    continue
+                g = p["g"] or 1
+                board.append({
+                    "name": p["name"], "team": teams[t]["name"], "slug": teams[t]["slug"],
+                    "conf": conf_of.get(t), "cls": p["class"], "pos": p["position"],
+                    "no": p["jersey"], "g": p["g"], "min_pct": r1(p["min_pct"]),
+                    "ortg": r1(p["ortg"]), "usg": r1(p["usg"]), "shots": r1(p["shots"]),
+                    "floor": r1(p["floor"]), "efg": r1(p["efg"]), "ts": r1(p["ts"]),
+                    "orb_pct": r1(p["orb_pct"]), "drb_pct": r1(p["drb_pct"]),
+                    "ast_pct": r1(p["ast_pct"]), "tov_pct": r1(p["tov_pct"]),
+                    "blk_pct": r1(p["blk_pct"]), "stl_pct": r1(p["stl_pct"]),
+                    "fc40": r1(p["fc40"]), "ftr": r1(p["ftr"]), "ft_pct": r1(p["ft_pct"]),
+                    "twop_pct": r1(p["twop_pct"]), "tp_pct": r1(p["tp_pct"]), "tpar": r1(p["tpar"]),
+                    "ppg": r1(p["pts"] / g), "rpg": r1((p["oreb"] + p["dreb"]) / g),
+                    "apg": r1(p["ast"] / g)})
+        _w(site / f"players/{div}.json", {"season": sid, "div": div, "asof": ds,
+                                          "min_pct": LEADER_MIN_PCT, "players": board})
+        files.append(f"players/{div}.json ({len(board)} qualified)")
+    return files
