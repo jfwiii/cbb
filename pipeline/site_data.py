@@ -73,7 +73,7 @@ def build(conn: sqlite3.Connection, site: Path, sid: int, factor_result: dict) -
     conf_rec = collections.defaultdict(lambda: [0, 0])
     for g in conn.execute("SELECT home_id, away_id, home_score, away_score, is_conference "
                           "FROM games WHERE season_id=? AND status='final'", (sid,)):
-        if g["home_score"] is None or g["home_score"] == g["away_score"]:
+        if g["home_score"] is None or g["away_score"] is None or g["home_score"] == g["away_score"]:
             continue
         w, l = (g["home_id"], g["away_id"]) if g["home_score"] > g["away_score"] else \
             (g["away_id"], g["home_id"])

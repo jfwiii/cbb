@@ -292,8 +292,37 @@ def ingest_game(conn, client: NcaaClient, d: dt.date, gid: str, g: dict, divs: l
 # --------------------------------------------------------------------------- #
 def finalize(conn: sqlite3.Connection, seasons: set[int]) -> None:
     """Derived flags that need every team's season row: crossover, is_conference,
-    duplicates, ok_for_ratings."""
+    duplicates, ok_for_ratings.
+
+    Also repairs finals that ncaa.com lists with a missing score (42 D2/D3 conference-
+    tournament games in 2025). In those games the one listed score is not reliable either
+    (e.g. Bowie St. @ Livingstone: scoreboard home 64 / away blank; box 68-64 Livingstone),
+    so both scores come from the box totals when both team boxes exist."""
     for sid in seasons:
+        conn.execute(
+            """UPDATE games SET
+                 home_score = (SELECT b.pts FROM team_game_box b
+                               WHERE b.game_id = games.game_id AND b.team_id = games.home_id),
+                 away_score = (SELECT b.pts FROM team_game_box b
+                               WHERE b.game_id = games.game_id AND b.team_id = games.away_id)
+               WHERE season_id=? AND status='final'
+                 AND (home_score IS NULL OR away_score IS NULL)
+                 AND (SELECT COUNT(*) FROM team_game_box b WHERE b.game_id = games.game_id
+                        AND b.pts IS NOT NULL) = 2""", (sid,))
+        conn.execute(
+            """UPDATE game_quality SET box_totals_match = (
+                 SELECT CASE WHEN game_quality.has_box = 1
+                   AND bh.pts = g.home_score AND ba.pts = g.away_score THEN 1 ELSE 0 END
+                 FROM games g
+                 LEFT JOIN team_game_box bh ON bh.game_id=g.game_id AND bh.team_id=g.home_id
+                 LEFT JOIN team_game_box ba ON ba.game_id=g.game_id AND ba.team_id=g.away_id
+                 WHERE g.game_id = game_quality.game_id)
+               WHERE game_id IN (SELECT game_id FROM games WHERE season_id=?)""", (sid,))
+        conn.execute(
+            """UPDATE game_quality SET issues = NULLIF(TRIM(REPLACE(REPLACE(issues,
+                 'box totals != final score; ', ''), 'box totals != final score', ''), '; '), '')
+               WHERE box_totals_match = 1 AND issues LIKE '%box totals%'
+                 AND game_id IN (SELECT game_id FROM games WHERE season_id=?)""", (sid,))
         conn.execute(
             """UPDATE games SET
                  crossover = (SELECT CASE WHEN h.division IS NULL OR a.division IS NULL THEN NULL

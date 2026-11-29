@@ -67,7 +67,8 @@ def analytics(conn, log_fn=None) -> dict:
 
 
 def finish(conn, f, st: RunState, args, mode: str, run_id: int, t0: float, w0, w1) -> int:
-    finalize(conn, st.touched_seasons)
+    finalize(conn, st.touched_seasons | {r[0] for r in conn.execute(
+        "SELECT DISTINCT season_id FROM games")})
     try:
         fr = analytics(conn)
     except Exception as e:  # ratings must never block ingest/publish of raw data

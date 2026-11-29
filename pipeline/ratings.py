@@ -475,6 +475,8 @@ def compute_luck_sos(conn, seasons):
                        WHERE g.season_id=? AND g.status='final'""", (MODEL_VERSION, sid)):
                 if g["home_id"] not in cur or g["away_id"] not in cur:
                     continue
+                if g["home_score"] is None or g["away_score"] is None:
+                    continue   # ncaa.com occasionally marks a game final with no score
                 hw = 1.0 if g["home_score"] > g["away_score"] else 0.0
                 luck[g["home_id"]] += hw - g["home_win_prob"]
                 luck[g["away_id"]] += (1 - hw) - (1 - g["home_win_prob"])

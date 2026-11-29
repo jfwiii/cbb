@@ -50,7 +50,7 @@ def records(conn, sid):
     rec = collections.defaultdict(lambda: [0, 0])
     for g in conn.execute("SELECT home_id, away_id, home_score, away_score FROM games "
                           "WHERE season_id=? AND status='final'", (sid,)):
-        if g["home_score"] is None or g["home_score"] == g["away_score"]:
+        if g["home_score"] is None or g["away_score"] is None or g["home_score"] == g["away_score"]:
             continue
         hw = g["home_score"] > g["away_score"]
         rec[g["home_id"]][0 if hw else 1] += 1

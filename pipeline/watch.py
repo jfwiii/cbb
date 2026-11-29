@@ -150,6 +150,8 @@ def title_stakes(conn, sid: int, div: str, fit: dict, horizon: set[int], rng) ->
         if c is None or conf_of.get(g["away_id"]) != c:
             continue
         if g["status"] == "final":
+            if g["home_score"] is None or g["away_score"] is None:
+                continue
             wins[g["home_id" if g["home_score"] > g["away_score"] else "away_id"]] += 1
         else:
             remaining[c].append(g)
