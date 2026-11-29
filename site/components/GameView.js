@@ -136,7 +136,7 @@ function BoxScore({ s }) {
   const tot = s.actual?.box;
   return (
     <div className="panel" style={{ marginBottom: 14 }}>
-      <h3>{s.name}</h3>
+      <h3>{s.full_name || s.name}</h3>
       <div className="tw" style={{ border: "none" }}><table>
         <thead><tr><th className="tl">Player</th><th>MIN</th><th>PTS</th><th>FG</th><th>3P</th><th>FT</th><th>OREB</th><th>DREB</th><th>AST</th><th>STL</th><th>BLK</th><th>TOV</th><th>PF</th>
           <th title="Effective field goal %">eFG%</th><th title="True shooting %">TS%</th><th title="Share of team possessions used while on the floor">Usg%</th><th title="Offensive rating (Oliver): points produced per 100 possessions used">ORtg</th></tr></thead>
