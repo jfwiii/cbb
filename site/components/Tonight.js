@@ -5,10 +5,10 @@ import { useRouter, useSearchParams } from "next/navigation";
 import { addDays, fmtDate, pct0, tipET, todayET, useData } from "@/lib/data";
 import { BetaBadge, ConfName, DivPill, Loading, Tags, TeamLink } from "@/components/ui";
 
-function Bar({ label, v }) {
+function Bar({ label, v, title }) {
   return (
     <>
-      <span>{label}</span>
+      <span title={title}>{label}</span>
       <span className="bt"><span className="bf" style={{ width: `${Math.round(100 * (v || 0))}%`, display: "block" }} /></span>
     </>
   );
@@ -44,7 +44,7 @@ function WatchCard({ g }) {
         <Link href={`/game/?id=${g.id}`} className="tlink" style={{ color: "var(--gold)" }}>Matchup ›</Link>
         {c ? (
           <div className="bars">
-            <Bar label="Close+good" v={c.close_good} />
+            <Bar label="Quality" v={c.close_good} title="Quality: how likely a close game is, weighted toward two good teams" />
             <Bar label="Style" v={c.style} />
             <Bar label="Stakes" v={c.stakes} />
           </div>
@@ -67,7 +67,7 @@ export default function Tonight() {
     <>
       <div className="sh">
         <div className="st">{date === todayET() ? "Today's Games" : "Games"}<BetaBadge /></div>
-        <div className="sd">Every D1, D2 and D3 game ranked by Watch Score: a close game between good teams (35%), style extremes (35%) and stakes (30%).</div>
+        <div className="sd">Every D1, D2 and D3 game ranked by Watch Score: quality, a close game between good teams (35%); style extremes (35%); and stakes (30%).</div>
       </div>
       <div className="datenav">
         <button className="fb" onClick={() => go(addDays(date, -1))}>◀ Prev</button>
