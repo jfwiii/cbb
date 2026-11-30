@@ -47,6 +47,13 @@ FOUL_RE = re.compile(r"^(?P<who>.+?) (?P<kind>personal|shooting|offensive|techni
 BLK_RE = re.compile(r"^(?P<who>.+?) blocks (?P<shooter>.+?)'s? (?P<pts>two|three) point "
                     r"?(?P<kind>[a-z][a-z \-]*)?")
 SUB_RE = re.compile(r"^Subbing (?P<dir>in|out) for (?P<rest>.+)$")
+# Second format (2024-25 and 2025-26 at times): "Layup MISSED by Pepperdine's Danilo Dozic".
+BY_RE = re.compile(r"^(?P<act>[A-Za-z0-9 ]+?)(?P<miss> MISSED)?\s+by (?P<rest>.+)$")
+BY_SHOTS = {"jumper": (2, "jumper"), "2 pointer": (2, "jumper"), "3 pointer": (3, "three"),
+            "layup": (2, "rim"), "slam dunk": (2, "rim"), "dunk": (2, "rim"),
+            "tip in": (2, "rim"), "tip-in": (2, "rim"), "hook shot": (2, "jumper"),
+            "alley oop": (2, "rim")}
+DEAD_BALL_RE = re.compile(r"gets a rebound from a dead ball", re.I)
 JUMP_RE = re.compile(r"^(?P<a>.+?) vs (?P<b>.+?) \((?P<team>.+?) gains possess?ion\)")
 GLUED_RE = re.compile(r"(?<=[A-Za-z.'\)])(makes|misses) ")        # "Mosesmisses" -> "Moses misses"
 SUFFIXES = {"jr", "sr", "ii", "iii", "iv", "v"}
@@ -70,6 +77,12 @@ def last_key(name: str) -> str:
     return words[-1] if words else ""
 
 RIM = ("layup", "dunk", "tip", "alley", "putback", "finger roll")
+
+
+def by_player(rest: str) -> str:
+    """'Northern Colo.'s Ariik Mawien' / 'Pepperdine 's Danilo Dozic' -> the player's name."""
+    i = rest.rfind("'s ")
+    return rest[i + 3:].strip() if i >= 0 else rest.strip()
 
 
 def shot_zone(pts: str, kind: str) -> str:
@@ -197,10 +210,78 @@ def parse_game(pbp: dict, rosters: dict[str, Roster]) -> dict:
     dead_ball = False      # the last miss was a free throw with more to come: no live rebound
     n_reb = n_shot = 0     # a repeat only counts as a duplicate with no rebound/shot between
     flip = flipped(pbp, rosters)
+    all_text = " ".join(e.get("eventDescription") or "" for per in pbp.get("periods") or []
+                        for e in per.get("playbyplayStats") or [])
+    # Feeds that label offensive rebounds get believed; the current one labels every
+    # rebound "defensive", so offensive ones are inferred from the last miss.
+    trust_reb_labels = bool(re.search(r"offensive rebound", all_text, re.I))
     for n, cs, el, hs, vs, is_home, text, glued in _events(pbp, flip):
         col = "home" if is_home else "away"
         base = {"period": n, "clock": cs, "elapsed": el, "home_score": hs, "away_score": vs,
                 "raw": text}
+        if DEAD_BALL_RE.search(text):
+            last_miss_side, dead_ball = None, False
+            continue
+        m = BY_RE.match(text)
+        if m and ("'s " in m["rest"]):
+            act = re.sub(r"\s+", " ", m["act"].strip().lower())
+            missed = bool(m["miss"])
+            name = by_player(m["rest"])
+            side, pid = who(name, col)
+            # this format repeats some plays too; a repeat of the same play by the same player in
+            # the same second is a copy (misses only if no rebound came between)
+            k = ("by", n, cs, act, key(name), missed, n_reb if missed else 0)
+            if k in seen and act not in ("assist", "steal"):
+                continue
+            seen[k] = len(ev)
+            team_part = m["rest"][:m["rest"].rfind("'s ")].strip() if "'s " in m["rest"] else ""
+            if act in BY_SHOTS and pid is None and key(name) == key(team_part):
+                continue      # a shot credited to the team itself: box scores leave it out
+            if act in BY_SHOTS:
+                pts, zone = BY_SHOTS[act]
+                if act == "jumper":
+                    # "Jumper" covers 2s and 3s: makes get their value from the score below,
+                    # misses stay unknown
+                    pts, zone = None, "jumper_or_three"
+                ev.append({**base, "type": "shot", "side": side, "player_id": pid,
+                           "made": not missed, "pts": pts, "zone": zone, "kind": act,
+                           "assist": None, "by_format": True})
+                n_shot += 1
+                dead_ball = False
+                if missed:
+                    last_miss_side = side
+            elif act == "free throw":
+                ev.append({**base, "type": "ft", "side": side, "player_id": pid,
+                           "made": not missed, "kind": "regular"})
+                if missed:
+                    last_miss_side = side
+            elif act in ("offensive rebound", "defensive rebound"):
+                ev.append({**base, "type": "reb", "side": side, "player_id": pid,
+                           "offensive": act.startswith("offensive"), "team_reb": pid is None,
+                           "dead_ball": False})
+                n_reb += 1
+                last_miss_side = None
+            elif act == "assist":                 # credit the latest make by that team
+                for prev in reversed(ev[-6:]):
+                    if prev["type"] == "shot" and prev["made"] and prev["side"] == side:
+                        prev["assist"] = pid
+                        break
+            elif act == "steal":
+                for prev in reversed(ev[-4:]):
+                    if prev["type"] == "tov":
+                        prev["steal"] = pid
+                        break
+            elif act == "block":
+                ev.append({**base, "type": "block", "side": side, "player_id": pid})
+            elif act in ("turnover", "offensive turnover"):
+                ev.append({**base, "type": "tov", "side": side, "player_id": pid,
+                           "kind": act, "steal": None})
+            elif act.endswith("foul"):
+                ev.append({**base, "type": "foul", "side": side, "player_id": pid,
+                           "kind": act.replace(" foul", ""), "drawn": None})
+            else:
+                unknown[f"by:{act}"] += 1
+            continue
         m = SHOT_RE.match(text)
         if m:
             side, pid = who(m["who"], col)
@@ -268,7 +349,10 @@ def parse_game(pbp: dict, rosters: dict[str, Roster]) -> dict:
             if k in seen:
                 continue
             seen[k] = len(ev)
-            off = side is not None and side == last_miss_side
+            if trust_reb_labels and m["kind"] in ("offensive", "defensive"):
+                off = m["kind"] == "offensive"
+            else:
+                off = side is not None and side == last_miss_side
             ev.append({**base, "type": "reb", "side": side, "player_id": pid,
                        "offensive": off, "team_reb": pid is None, "dead_ball": dead_ball})
             n_reb += 1
@@ -346,19 +430,27 @@ def parse_game(pbp: dict, rosters: dict[str, Roster]) -> dict:
         for e in ev:
             e["home_score"], e["away_score"] = e["away_score"], e["home_score"]
     # A made basket by someone missing from the box score: the team whose score rose made it.
+    # The same score change gives an ambiguous "Jumper" its value.
     prev = (0, 0)
     for e in ev:
         if e["home_score"] is None:
             continue
         cur = (e["home_score"], e["away_score"])
-        if e["type"] == "shot" and e["made"] and e["player_id"] is None:
+        if e["type"] == "shot" and e["made"]:
             dh, da = cur[0] - prev[0], cur[1] - prev[1]
-            if dh > 0 and da == 0:
-                e["side"] = "home"
-            elif da > 0 and dh == 0:
-                e["side"] = "away"
+            if e["player_id"] is None:
+                if dh > 0 and da == 0:
+                    e["side"] = "home"
+                elif da > 0 and dh == 0:
+                    e["side"] = "away"
+            if e["pts"] is None:
+                rise = dh if e["side"] == "home" else da
+                e["pts"] = rise if rise in (2, 3) else 2
+                e["zone"] = "three" if e["pts"] == 3 else "jumper"
         prev = cur
+    fmt = "by" if any(e.get("by_format") for e in ev) else "makes"
     return {"events": ev, "unknown": unknown, "flipped": flip, "score_swap": score_swap,
+            "format": fmt,
             "totals": totals(ev, pbp, flip != score_swap)}
 
 
@@ -371,6 +463,9 @@ def totals(ev: list[dict], pbp: dict, flip: bool = False) -> dict:
         if e["type"] == "shot":
             t[s]["fga"] += 1
             t[s]["fgm"] += e["made"]
+            if e["pts"] is None:
+                t[s]["unknown_value_a"] += 1
+                continue
             if e["pts"] == 3:
                 t[s]["tpa"] += 1
                 t[s]["tpm"] += e["made"]
@@ -475,6 +570,15 @@ def box_totals(conn, game_id: int) -> dict:
     out = {}
     for r in conn.execute("SELECT * FROM team_game_box WHERE game_id=?", (game_id,)):
         out["home" if r["team_id"] == g[0] else "away"] = dict(r)
+    # player-line sums: box team totals and player lines disagree in a fair share of
+    # D2/D3 games, so a team reconciles if it matches either
+    for r in conn.execute(
+            """SELECT team_id, SUM(fgm) fgm, SUM(fga) fga, SUM(tpm) tpm, SUM(tpa) tpa,
+                      SUM(pts) pts FROM player_game_box WHERE game_id=? GROUP BY team_id""",
+            (game_id,)):
+        side = "home" if r["team_id"] == g[0] else "away"
+        if side in out:
+            out[side]["players_sum"] = dict(r)
     return out
 
 
@@ -482,7 +586,7 @@ CHECK = ("pts", "fgm", "fga", "tpm", "tpa")
 EXACT = ("pts", "fgm", "tpm")      # attempts may be off by one: the feed drops the odd miss
 
 
-def reconcile(t: dict, box: dict) -> dict:
+def reconcile(t: dict, box: dict, fmt: str = "makes") -> dict:
     """Per-stat differences (pbp - box) for both teams, and whether the game reconciles."""
     diffs = {}
     for s in ("home", "away"):
@@ -495,8 +599,19 @@ def reconcile(t: dict, box: dict) -> dict:
         for k in ("oreb", "dreb"):
             if b.get(k) is not None:
                 diffs[f"{s}_{k}_players"] = t[s].get(f"{k}_players", 0) - b[k]
-    ok = all(diffs.get(f"{s}_{k}") == 0 for s in ("home", "away") for k in EXACT) and \
-        all(abs(diffs.get(f"{s}_{k}", 9)) <= 1 for s in ("home", "away") for k in ("fga", "tpa"))
+    within = ("fga",) if fmt == "by" else ("fga", "tpa")   # missed "Jumper"s: 2 or 3 unknown
+
+    def team_ok(s, ref):
+        if not ref:
+            return False
+        if any(t[s].get(k, 0) != ref.get(k) for k in EXACT if k != "pts"):
+            return False
+        if t[s].get("pts") != box[s].get("pts"):      # points: always the final score
+            return False
+        return all(abs(t[s].get(k, 0) - (ref.get(k) or 0)) <= 1 for k in within)
+
+    ok = all(team_ok(s, box[s]) or team_ok(s, box[s].get("players_sum"))
+             for s in ("home", "away"))
     return {"ok": ok, "diffs": diffs}
 
 
@@ -537,7 +652,7 @@ def main(argv=None) -> int:
             continue
         res = parse_game(rec["pbp"], rosters)
         unknown.update(res["unknown"])
-        rc = reconcile(res["totals"], box_totals(conn, gid))
+        rc = reconcile(res["totals"], box_totals(conn, gid), res["format"])
         stats[grp]["games"] += 1
         stats[grp]["reconciled"] += rc["ok"]
         for k, v in (rc.get("diffs") or {}).items():
