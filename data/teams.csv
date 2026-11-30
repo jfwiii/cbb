@@ -5,7 +5,7 @@ team_id,slug,name,full_name,char6,kind,ncaa_key,nickname
 4,adrian,Adrian,Adrian,ADRIAN,ncaa,adrian,Bulldogs
 5,air-force,Air Force,Air Force,AIRFOR,ncaa,air-force,Falcons
 6,akron,Akron,Akron,AKRON,ncaa,akron,Zips
-7,ala-huntsville,UAH,UAH,UAH,ncaa,ala-huntsville,Chargers
+7,ala-huntsville,UAH,Alabama-Huntsville,UAH,ncaa,ala-huntsville,Chargers
 8,alabama,Alabama,Alabama,ALA,ncaa,alabama,Crimson Tide
 9,alabama-am,Alabama A&M,Alabama A&M,AL A&M,ncaa,alabama-am,Bulldogs
 10,alabama-st,Alabama St.,Alabama State,ALA ST,ncaa,alabama-st,Hornets
@@ -119,7 +119,7 @@ team_id,slug,name,full_name,char6,kind,ncaa_key,nickname
 118,cal-st-la,Cal State LA,Cal State LA,LA,ncaa,cal-st-la,Golden Eagles
 119,cal-st-monterey-bay,Cal St. Monterey Bay,Cal State Monterey Bay,CSUMB,ncaa,cal-st-monterey-bay,Otters
 120,cal-st-northridge,CSUN,Cal State Northridge,CSUN,ncaa,cal-st-northridge,Matadors
-121,cal-st-san-bdino,CSUSB,CSUSB,CSUSB,ncaa,cal-st-san-bdino,Coyotes
+121,cal-st-san-bdino,CSUSB,Cal State San Bernardino,CSUSB,ncaa,cal-st-san-bdino,Coyotes
 122,cal-st-san-marcos,Cal St. San Marcos,Cal State San Marcos,CSUSM,ncaa,cal-st-san-marcos,Cougars
 123,cal-st-stanislaus,Stanislaus St.,Stanislaus State,CSUSTN,ncaa,cal-st-stanislaus,Warriors
 124,caldwell,Caldwell,Caldwell,CALDWL,ncaa,caldwell,Cougars
@@ -173,7 +173,7 @@ team_id,slug,name,full_name,char6,kind,ncaa_key,nickname
 172,cincinnati,Cincinnati,Cincinnati,CINCY,ncaa,cincinnati,Bearcats
 173,citadel,The Citadel,The Citadel,CITDEL,ncaa,citadel,Bulldogs
 174,claflin,Claflin,Claflin,CLAFLN,ncaa,claflin,Panthers
-175,claremont-m-s,CMS,CMS,C-M-S,ncaa,claremont-m-s,Stags
+175,claremont-m-s,CMS,Claremont-Mudd-Scripps,C-M-S,ncaa,claremont-m-s,Stags
 176,clarion,Clarion,Clarion,CLARIO,ncaa,clarion,Golden Eagles
 177,clark-atlanta,Clark Atlanta,Clark Atlanta,CK ATL,ncaa,clark-atlanta,Panthers
 178,clark-ma,Clark (MA),Clark (MA),CLRKMA,ncaa,clark-ma,Cougars
@@ -201,7 +201,7 @@ team_id,slug,name,full_name,char6,kind,ncaa_key,nickname
 200,columbus-st,Columbus St.,Columbus State,CLMBST,ncaa,columbus-st,Cougars
 201,concord,Concord,Concord,CONCRD,ncaa,concord,Mountain Lions
 202,concordia-chicago,Concordia Chicago,Concordia Chicago,CONCCH,ncaa,concordia-chicago,Cougars
-203,concordia-irvine,CUI,CUI,CUI,ncaa,concordia-irvine,Golden Eagles
+203,concordia-irvine,CUI,Concordia Irvine,CUI,ncaa,concordia-irvine,Golden Eagles
 204,concordia-mhead,Concordia-M'head,Concordia-M'head,CONCMH,ncaa,concordia-mhead,Cobbers
 205,concordia-st-paul,Concordia-St. Paul,Concordia-St. Paul,CONCSP,ncaa,concordia-st-paul,Golden Bears
 206,concordia-tx,Concordia (TX),Concordia (TX),CONCTX,ncaa,concordia-tx,Tornados
@@ -217,7 +217,7 @@ team_id,slug,name,full_name,char6,kind,ncaa_key,nickname
 216,curry,Curry,Curry,CURRY,ncaa,curry,Colonels
 217,daemen,Daemen,Daemen,DAEMEN,ncaa,daemen,Wildcats
 218,dallas,Dallas,Dallas,DALLAS,ncaa,dallas,Crusaders
-219,dallas-baptist,DBU,DBU,DBU,ncaa,dallas-baptist,Patriots
+219,dallas-baptist,DBU,Dallas Baptist,DBU,ncaa,dallas-baptist,Patriots
 220,dartmouth,Dartmouth,Dartmouth,DART,ncaa,dartmouth,Big Green
 221,davenport,Davenport,Davenport,DAVEN,ncaa,davenport,Panthers
 222,davidson,Davidson,Davidson,DAVID,ncaa,davidson,Wildcats
@@ -520,7 +520,7 @@ team_id,slug,name,full_name,char6,kind,ncaa_key,nickname
 519,massachusetts,Massachusetts,Massachusetts,UMASS,ncaa,massachusetts,Minutemen
 520,mcdaniel,McDaniel,McDaniel,MCDAN,ncaa,mcdaniel,Green Terror
 521,mckendree,McKendree,McKendree,MCKEND,ncaa,mckendree,Bearcats
-522,mcla,MCLA,MCLA,MCLA,ncaa,mcla,Trailblazers
+522,mcla,MCLA,Massachusetts College of Liberal Arts,MCLA,ncaa,mcla,Trailblazers
 523,mcmurry,McMurry,McMurry,MCMURR,ncaa,mcmurry,War Hawks
 524,mcneese,McNeese,McNeese,MCNEES,ncaa,mcneese,Cowboys
 525,me-farmington,Me.-Farmington,Maine-Farmington,MEFARM,ncaa,me-farmington,Beavers
@@ -585,12 +585,12 @@ team_id,slug,name,full_name,char6,kind,ncaa_key,nickname
 584,morrisville-st,SUNY Morrisville,SUNY Morrisville,MRVLST,ncaa,morrisville-st,
 585,mount-olive,Mount Olive,Mount Olive,MT OLI,ncaa,mount-olive,Trojans
 586,mount-union,Mount Union,Mount Union,MT UNI,ncaa,mount-union,Purple Raiders
-587,msoe,MSOE,MSOE,MSOE,ncaa,msoe,Raiders
+587,msoe,MSOE,Milwaukee School of Engineering,MSOE,ncaa,msoe,Raiders
 588,mt-aloysius,Mount Aloysius,Mount Aloysius,MT ALO,ncaa,mt-aloysius,Mounties
 589,mt-st-joseph,Mt. St. Joseph,Mount St. Joseph,MT STJ,ncaa,mt-st-joseph,Lions
 590,mt-st-mary-ny,Mt. St. Mary (NY),Mount Saint Mary (NY),MSM NY,ncaa,mt-st-mary-ny,Knights
 591,mt-st-marys,Mount St. Mary's,Mount St. Mary's,MTSTMY,ncaa,mt-st-marys,Mountaineers
-592,mt-st-vincent,UMSV,UMSV,MT STV,ncaa,mt-st-vincent,Dolphins
+592,mt-st-vincent,UMSV,Mount Saint Vincent,MT STV,ncaa,mt-st-vincent,Dolphins
 593,muhlenberg,Muhlenberg,Muhlenberg,MUHLEN,ncaa,muhlenberg,Mules
 594,murray-st,Murray St.,Murray State,MURRAY,ncaa,murray-st,Racers
 595,muskingum,Muskingum,Muskingum,MUSKIN,ncaa,muskingum,Fighting Muskies

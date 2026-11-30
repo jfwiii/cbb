@@ -33,12 +33,14 @@ MODEL_VERSION = "v0-beta"
 
 @dataclass(frozen=True)
 class Params:
+    # Defaults tuned by the Phase 3 backtest (reports/phase3: tuned on 2024-25 with a
+    # 2023-24 prior, tested on 2025-26). Former defaults in comments.
     lam: float = 3.0               # ridge strength on O/D, in game-equivalents
     lam_tempo: float = 3.0
-    half_life_days: float = 75.0   # mild recency decay
-    blowout_cap: float = 18.0      # margin error (pts) beyond which a game is down-weighted
-    blowout_scale: float = 12.0
-    prior_keep: float = 0.6        # last-season rating kept; rest pulled to conference mean
+    half_life_days: float = 400.0  # recency decay; effectively none within a season (was 75)
+    blowout_cap: float = 60.0      # margin error (pts) beyond which a game is down-weighted;
+    blowout_scale: float = 12.0    #   60 means effectively never (was 18)
+    prior_keep: float = 0.75       # last-season rating kept; rest pulled to conf mean (was 0.6)
     sigma_inflate: float = 1.10    # in-sample margin residuals understate real error
     sigma_floor: float = 9.0
     scale: str = "additive"        # "additive" (PPP) or "log" (multiplicative, KenPom-style)
@@ -52,9 +54,9 @@ class Params:
     #   pooled: one value shared by all three divisions (backtest only for now: each date's
     #          free per-division estimates are combined by precision, then each division is
     #          refitted with that value pinned)
-    hca_mode: str = "fit"
-    hca_value: float = 2.0         # pts/100 per side, used by "fixed"
-    hca_lam: float = 1e6           # strength of the pull for prev/fixed (1e6 = pinned)
+    hca_mode: str = "fixed"        # pulled softly toward hca_value; data still moves it (was fit)
+    hca_value: float = 1.5         # pts/100 per side, used by "fixed" (was 2.0)
+    hca_lam: float = 3000.0        # strength of the pull for prev/fixed (1e6 = pinned)
     # Returning minutes: how much last season's rating carries over scales with the share
     # of last season's minutes that came back. keep = prior_keep * (1 - w + w * returning)
     ret_weight: float = 0.0

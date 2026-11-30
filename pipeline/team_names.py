@@ -64,7 +64,15 @@ OVERRIDES = {
     "Washington Col.": "Washington College", "Southeastern La.": "Southeastern Louisiana",
     "Southwestern (TX)": "Southwestern (TX)", "MUW": "Mississippi University for Women",
     "CCNY": "City College of New York", "UCCS": "Colorado-Colorado Springs",
-    "UTRGV": "UT Rio Grande Valley", "Batten": "Batten", "Mt. St. Mary (NY)": "Mount Saint Mary (NY)",
+    "UTRGV": "UT Rio Grande Valley", "Batten": "Batten",
+    "UAH": "Alabama-Huntsville",
+    "CSUSB": "Cal State San Bernardino",
+    "CMS": "Claremont-Mudd-Scripps",
+    "CUI": "Concordia Irvine",
+    "DBU": "Dallas Baptist",
+    "MCLA": "Massachusetts College of Liberal Arts",
+    "MSOE": "Milwaukee School of Engineering",
+    "UMSV": "Mount Saint Vincent", "Mt. St. Mary (NY)": "Mount Saint Mary (NY)",
 }
 
 
