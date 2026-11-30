@@ -11,7 +11,13 @@ const ADV = [
 ];
 const BOX = [["pts", "PTS"], ["oreb", "OREB"], ["dreb", "DREB"], ["ast", "AST"], ["stl", "STL"], ["blk", "BLK"], ["tov", "TOV"], ["pf", "PF"],
   ["fgm", "FGM"], ["fga", "FGA"], ["tpm", "3PM"], ["tpa", "3PA"], ["ftm", "FTM"], ["fta", "FTA"]];
-const VIEWS = ["Advanced", "Per 40", "Per game", "Totals"];
+const PBP = [
+  ["min_pct", "Min%"], ["rim_share", "Rim share"], ["rim_pct", "Rim%"], ["mid_share", "Mid share"],
+  ["mid_pct", "Mid%"], ["tp_pct", "3P%", "3P% · 2P% · FT%"], ["fd40", "FD/40"],
+  ["on_net", "On"], ["off_net", "Off"], ["onoff", "On−Off"],
+];
+const VIEWS = ["Advanced", "Shooting & on/off", "Per 40", "Per game", "Totals"];
+const MADE_ATT = { rim_pct: ["rim_m", "rim_a"], mid_pct: ["jumper_m", "jumper_a"], tp_pct: ["tpm", "tpa"] };
 
 /** Minutes-weighted least-squares line through (x, y) points: [slope, intercept]. */
 function fitLine(pts) {
@@ -121,13 +127,14 @@ export default function PlayerTable({ players, team, usageRef }) {
   const [sort, setSort] = useState(["min_pct", -1]);
   const [showBench, setBench] = useState(false);
   const val = (p, k) => {
-    if (view === "Advanced") return Array.isArray(p[k]) ? p[k][0] : p[k];
+    if (view === "Advanced" || view === "Shooting & on/off") return Array.isArray(p[k]) ? p[k][0] : p[k];
     const v = p[k];
     if (view === "Totals") return v;
     if (view === "Per game") return p.g ? v / p.g : null;
     return p.min ? (v * 40) / p.min : null;
   };
-  const cols = view === "Advanced" ? ADV : BOX;
+  const adv = view === "Advanced" || view === "Shooting & on/off";
+  const cols = view === "Advanced" ? ADV : view === "Shooting & on/off" ? PBP : BOX;
   const sorted = useMemo(() => {
     const [k, dir] = sort;
     return [...players].sort((a, b) => {
@@ -148,8 +155,12 @@ export default function PlayerTable({ players, team, usageRef }) {
       <td>{p.g}</td>
       {cols.map(([k]) => {
         const v = val(p, k);
-        const pc = view === "Advanced" && Array.isArray(p[k]) ? p[k][1] : null;
-        return <td key={k} style={{ background: pc != null ? pctColor(pc, SHADE) : undefined }} title={pc != null ? `${Math.round(pc)}th pct among qualified ${team.div.toUpperCase()} players` : undefined}>{v == null ? "—" : Number(v).toFixed(digits)}</td>;
+        const pc = adv && Array.isArray(p[k]) ? p[k][1] : null;
+        const ma = MADE_ATT[k] && view === "Shooting & on/off" ? `${p[MADE_ATT[k][0]] ?? 0}-${p[MADE_ATT[k][1]] ?? 0}` : null;
+        const onoffTip = (k === "on_net" || k === "off_net" || k === "onoff") && p.on_poss != null ? `${p.on_poss} possessions on, ${p.off_poss} off` : null;
+        const tip = [pc != null ? `${Math.round(pc)}th pct among qualified ${team.div.toUpperCase()} players` : null, ma, onoffTip].filter(Boolean).join(" · ");
+        const shown = v == null ? "—" : (k === "on_net" || k === "off_net" || k === "onoff") ? (v > 0 ? "+" : "") + Number(v).toFixed(1) : Number(v).toFixed(digits);
+        return <td key={k} style={{ background: pc != null ? pctColor(pc, SHADE) : undefined }} title={tip || undefined}>{shown}{ma ? <span className="ma">{ma}</span> : null}</td>;
       })}
     </tr>
   );
@@ -157,8 +168,8 @@ export default function PlayerTable({ players, team, usageRef }) {
     <>
       {view === "Advanced" ? <Scatter players={players} usageRef={usageRef} div={team.div} /> : null}
       <div className="tbl-ctrl">
-        <div className="fbtns">{VIEWS.map((v) => <button key={v} className={`fb ${view === v ? "on" : ""}`} onClick={() => { setView(v); setSort([v === "Advanced" ? "min_pct" : "pts", -1]); }}>{v}</button>)}</div>
-        <span className="lbl">Shading: percentile among {team.div.toUpperCase()} players with ≥40% of minutes</span>
+        <div className="fbtns">{VIEWS.map((v) => <button key={v} className={`fb ${view === v ? "on" : ""}`} onClick={() => { setView(v); setSort([v === "Advanced" || v === "Shooting & on/off" ? "min_pct" : "pts", -1]); }}>{v}</button>)}</div>
+        <span className="lbl">{view === "Shooting & on/off" ? "From play-by-play: games that reconcile to the box score. On/off: hover for possessions." : `Shading: percentile among ${team.div.toUpperCase()} players with ≥40% of minutes`}</span>
         <span className="spacer" />
         <CsvButton filename={`${team.slug}-players-${view.toLowerCase().replace(/ /g, "")}.csv`} header={["Player", "Cls", "Pos", "G", ...cols.map(([, l]) => l)]} rows={csv} />
       </div>

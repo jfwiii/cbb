@@ -134,7 +134,9 @@ def run_season(season: dict, params: Params, prev_final: dict | None = None,
                 if not p:
                     continue
                 preds.append({"div": div, "date": ds, "game_id": g["game_id"],
-                              "margin": g["home_score"] - g["away_score"],
+                              # scored against the full final margin even when the fit
+                              # used a garbage-time-trimmed version of the game
+                              "margin": g.get("margin_full", g["home_score"] - g["away_score"]),
                               "pred": p["home_pts"] - p["away_pts"], "p": p["home_win_prob"],
                               "sigma": current["sigma"], "neutral": g["neutral"],
                               "poss": g["poss"]})

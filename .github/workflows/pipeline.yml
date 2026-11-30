@@ -17,9 +17,9 @@ on:
   workflow_dispatch:
     inputs:
       mode:
-        description: "nightly = last 3 days + schedule; load = a date range"
+        description: "nightly = last 3 days + schedule; load = a date range; pbp = parse archived play-by-play"
         type: choice
-        options: [nightly, load]
+        options: [nightly, load, pbp]
         default: nightly
       start:
         description: "load: first date (YYYY-MM-DD)"
@@ -135,7 +135,14 @@ jobs:
           set +e
           flags=""
           [ "${{ inputs.allow_new_teams }}" = "true" ] && flags="$flags --allow-new-teams"
-          if [ "$MODE" = "load" ]; then
+          if [ "$MODE" = "pbp" ]; then
+            mkdir -p work/pbp-raw
+            for tag in $(gh api "repos/${{ github.repository }}/releases?per_page=100" \
+                         --jq '.[].tag_name | select(startswith("pbp-"))'); do
+              gh release download "$tag" -p 'pbp-*.jsonl.gz' -D work/pbp-raw --clobber
+            done
+            python -m pipeline pbp-load --bundles work/pbp-raw
+          elif [ "$MODE" = "load" ]; then
             python -m pipeline load --start "$START" --end "$END" --time-budget-min 150 $flags
           else
             [ "${{ inputs.schedule_refresh }}" = "true" ] && flags="$flags --schedule-refresh"

@@ -69,6 +69,15 @@ def analytics(conn, log_fn=None) -> dict:
 def finish(conn, f, st: RunState, args, mode: str, run_id: int, t0: float, w0, w1) -> int:
     finalize(conn, st.touched_seasons | {r[0] for r in conn.execute(
         "SELECT DISTINCT season_id FROM games")})
+    try:   # play-by-play summaries for the games fetched this run (Phase 5)
+        from . import pbp as pbpmod
+        items = [(game_id, raw) for day in st.pbp_bundles.values() for _, _, game_id, raw in day]
+        n = pbpmod.store_raw(conn, items)
+        log(f"play-by-play summaries: {n['parsed']} of {n['games']} games")
+    except Exception as e:
+        import traceback
+        traceback.print_exc()
+        st.errors.append(f"play-by-play summaries failed: {type(e).__name__}: {e}")
     try:
         fr = analytics(conn)
     except Exception as e:  # ratings must never block ingest/publish of raw data
@@ -185,6 +194,20 @@ def cmd_load(args) -> int:
             conn.execute("DELETE FROM kv WHERE key='backfill_next'")
             conn.commit()
     return finish(conn, f, st, args, "load", run_id, t0, a, last)
+
+
+def cmd_pbp_load(args) -> int:
+    """Parse archived play-by-play bundles into the summary tables, then publish."""
+    from . import pbp as pbpmod
+    conn = db.connect(args.db)
+    paths = sorted(Path(args.bundles).glob("pbp-*.jsonl.gz"))
+    log(f"pbp-load: {len(paths)} bundles")
+    pbpmod.load_bundles(conn, paths, log=log)
+    if args.no_publish:
+        return 0
+    fr = analytics(conn)
+    print(publish(conn, Path(args.out), fr))
+    return 0
 
 
 def cmd_publish(args) -> int:
@@ -315,6 +338,12 @@ def main(argv=None) -> int:
                    help="stop after this many minutes and write <out>/next_start.txt")
     p.add_argument("--no-espn", action="store_true")
     p.set_defaults(fn=cmd_load)
+
+    p = sub.add_parser("pbp-load", help="parse archived play-by-play into summaries, then publish")
+    common(p)
+    p.add_argument("--bundles", required=True, help="directory of pbp-<date>.jsonl.gz files")
+    p.add_argument("--no-publish", action="store_true")
+    p.set_defaults(fn=cmd_pbp_load)
 
     p = sub.add_parser("publish", help="rebuild site JSON + CSV only")
     common(p)

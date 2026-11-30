@@ -44,4 +44,16 @@ GLOSSARY = [
     ("BLK%", "Block %", "Blocks / opponent 2PA while on the floor"),
     ("STL%", "Steal %", "Steals / opponent possessions while on the floor"),
     ("FC/40", "Fouls committed per 40", "PF × 40 / minutes"),
+    # Play-by-play (Phase 5): games whose play-by-play reconciles to the box score
+    ("Rim%", "FG% at the rim", "Layups, dunks and tip-ins made / attempted"),
+    ("Mid%", "FG% on 2-point jumpers", "2-point shots away from the rim made / attempted"),
+    ("Rim share", "Share of shots at the rim", "Rim attempts / FGA (shots of known type)"),
+    ("Mid share", "Share of 2-point jumpers", "2-point jumpers / FGA (shots of known type)"),
+    ("3P share", "Share of 3-point shots", "3PA / FGA (shots of known type)"),
+    ("Transition", "Transition share", "FGA within 8 seconds of winning the ball (defensive rebound or steal), as a share of FGA"),
+    ("Trans eFG%", "Transition eFG%", "eFG% on transition shots"),
+    ("FD/40", "Fouls drawn per 40", "Fouls drawn × 40 / minutes, in games whose play-by-play lists who drew each foul"),
+    ("On", "On-floor net rating", "Team points scored minus allowed per 100 possessions with the player on the floor"),
+    ("Off", "Off-floor net rating", "Team points scored minus allowed per 100 possessions with the player on the bench"),
+    ("On−Off", "On/off", "On − Off. Possessions are the team's, split by minutes; hover for the sample. Uses games whose substitutions replay cleanly"),
 ]

@@ -127,6 +127,32 @@ CREATE TABLE IF NOT EXISTS pbp_events (    -- Phase 5
   PRIMARY KEY (game_id, seq)
 );
 
+-- Phase 5 summaries from the play-by-play (pipeline/pbp.py). Raw events stay in the archive.
+CREATE TABLE IF NOT EXISTS pbp_game (
+  game_id INTEGER PRIMARY KEY REFERENCES games(game_id),
+  format TEXT,                            -- 'makes' (current feed) or 'by' (older feed)
+  reconciled INTEGER,                     -- points, FGM, 3PM exact; FGA/3PA within one
+  lineup_share REAL,                      -- share of time with 5 + 5 on the floor (NULL: no subs)
+  fd_known INTEGER,                       -- the feed lists drawn fouls
+  total_sec INTEGER,
+  garbage_sec INTEGER,                    -- elapsed seconds when the game was decided (NULL: never)
+  timeline TEXT                           -- unused for now (kept NULL: too large to store)
+);
+CREATE TABLE IF NOT EXISTS pbp_team_game (
+  game_id INTEGER NOT NULL, team_id INTEGER NOT NULL,
+  rim_a INTEGER, rim_m INTEGER, jumper_a INTEGER, jumper_m INTEGER, three_a INTEGER, three_m INTEGER,
+  unknown_a INTEGER,                      -- missed 'Jumper's in the older feed: 2 or 3 unknown
+  trans_a INTEGER, trans_m INTEGER, trans_pts INTEGER, fd INTEGER,
+  PRIMARY KEY (game_id, team_id)
+);
+CREATE TABLE IF NOT EXISTS pbp_player_game (
+  game_id INTEGER NOT NULL, player_id INTEGER NOT NULL, team_id INTEGER NOT NULL,
+  rim_a INTEGER, rim_m INTEGER, jumper_a INTEGER, jumper_m INTEGER, three_a INTEGER, three_m INTEGER,
+  unknown_a INTEGER, fd INTEGER,
+  sec_on INTEGER, on_pf INTEGER, on_pa INTEGER,   -- team points for/against while on the floor
+  PRIMARY KEY (game_id, player_id)
+);
+
 CREATE TABLE IF NOT EXISTS game_quality (
   game_id INTEGER PRIMARY KEY REFERENCES games(game_id),
   has_box INTEGER,                        -- both team boxes present

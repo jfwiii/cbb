@@ -185,7 +185,11 @@ def build(conn, site: Path, sid: int, factor_result: dict, players: dict) -> lis
                     "fc40": r1(p["fc40"]), "ftr": r1(p["ftr"]), "ft_pct": r1(p["ft_pct"]),
                     "twop_pct": r1(p["twop_pct"]), "tp_pct": r1(p["tp_pct"]), "tpar": r1(p["tpar"]),
                     "ppg": r1(p["pts"] / g), "rpg": r1((p["oreb"] + p["dreb"]) / g),
-                    "apg": r1(p["ast"] / g)})
+                    "apg": r1(p["ast"] / g),
+                    "rim_pct": r1(p.get("rim_pct")), "mid_pct": r1(p.get("mid_pct")),
+                    "rim_share": r1(p.get("rim_share")), "fd40": r1(p.get("fd40")),
+                    "on_net": r1(p.get("on_net")), "onoff": r1(p.get("onoff")),
+                    "on_poss": p.get("on_poss")})
         _w(site / f"players/{div}.json", {"season": sid, "div": div, "asof": ds,
                                           "min_pct": LEADER_MIN_PCT, "players": board})
         files.append(f"players/{div}.json ({len(board)} qualified)")

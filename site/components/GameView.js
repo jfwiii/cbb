@@ -1,7 +1,7 @@
 "use client";
 import { useState } from "react";
 import { f1, fmtDate, pct0, pctColor, SHADE, signed, tipET, useData } from "@/lib/data";
-import { BetaBadge, ConfName, DivPill, Loading, Tags, TeamLink } from "@/components/ui";
+import { BetaBadge, ConfName, DivPill, Loading, Tags, TeamLink, Th } from "@/components/ui";
 
 const GOOD_LOW = { tov: true }; // for the offense, lower is better
 
@@ -90,6 +90,26 @@ function TeamTotals({ g }) {
             <td>{f1(s.actual.poss)}</td><td>{f1(s.actual.eff)}</td></tr>); })}
         </tbody>
       </table></div>
+    </div>
+  );
+}
+
+function Zones({ g }) {
+  const rows = [g.away, g.home].filter((s) => s.zones);
+  if (!rows.length) return null;
+  const Z = ({ m, a }) => <td>{m ?? 0}-{a ?? 0}<span className="rk">{a ? `${Math.round((100 * (m || 0)) / a)}%` : ""}</span></td>;
+  return (
+    <div className="panel" style={{ marginBottom: 14 }}>
+      <h3>Shot zones</h3>
+      <div className="tw" style={{ border: "none" }}><table>
+        <thead><tr><th className="tl">Team</th><Th k="Rim%" label="At the rim" /><Th k="Mid%" label="2-pt jumpers" /><th>3-pointers</th><Th k="Transition" label="Transition" /></tr></thead>
+        <tbody>{rows.map((s) => { const z = s.zones; return (
+          <tr key={s.slug}><td className="name">{s.name}</td>
+            <Z m={z.rim_m} a={z.rim_a} /><Z m={z.jumper_m} a={z.jumper_a} /><Z m={z.three_m} a={z.three_a} />
+            <td>{z.trans_m}-{z.trans_a}<span className="rk">{z.trans_pts} pts</span></td></tr>); })}
+        </tbody>
+      </table></div>
+      <div className="legend">From the play-by-play. Transition: shots within 8 seconds of a defensive rebound or steal.{rows.some((s) => s.zones.unknown_a) ? " Some missed jumpers couldn't be classed as 2s or 3s." : ""}</div>
     </div>
   );
 }
@@ -227,6 +247,7 @@ function Body({ g, final }) {
         <>
           <TeamTotals g={g} />
           <FactorsActual g={g} />
+          <Zones g={g} />
           <BoxScore s={g.away} />
           <BoxScore s={g.home} />
         </>

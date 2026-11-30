@@ -686,3 +686,176 @@ def main(argv=None) -> int:
 
 if __name__ == "__main__":
     sys.exit(main())
+
+
+# --------------------------------------------------------------------------- #
+# Summaries stored in the database (pbp_game, pbp_team_game, pbp_player_game)
+# --------------------------------------------------------------------------- #
+TRANSITION_SEC = 8          # a shot within 8 s of winning the ball (defensive rebound, steal)
+LINEUP_OK = 0.99            # on/off uses games with 5 + 5 on the floor this share of the time
+
+# Garbage time: the game is decided once the lead reaches garbage_lead(seconds left) in the
+# second half. Recorded for reference only: the Phase 5 backtest (reports/phase5) found that
+# trimming garbage time from the ratings made predictions worse under every rule tried.
+def garbage_lead(left_sec: int) -> float | None:
+    return GARBAGE_BASE + GARBAGE_PER_MIN * min(left_sec, 1200) / 60
+
+
+GARBAGE_BASE, GARBAGE_PER_MIN = 15.0, 1.0
+
+
+def timeline(ev: list[dict]) -> tuple[list, int]:
+    tl, last, nper = [], None, 2
+    for e in ev:
+        if e["home_score"] is None:
+            continue
+        nper = max(nper, e["period"])
+        cur = (e["home_score"], e["away_score"])
+        if cur != last:
+            tl.append([e["elapsed"], cur[0], cur[1], e["period"]])
+            last = cur
+    return tl, 2400 + 300 * (nper - 2)
+
+
+def garbage_start(tl: list) -> int | None:
+    for el, h, a, per in tl:
+        if per == 2 and abs(h - a) >= garbage_lead(2400 - el):
+            return el
+    return None
+
+
+def stints(ev: list[dict], rosters: dict[str, Roster]) -> dict:
+    """{player_id: [sec_on, team_pts_for, team_pts_against]} replaying substitutions."""
+    starters = period_starters(ev, rosters)
+    out = collections.defaultdict(lambda: [0, 0, 0])
+    side_of = {pid: s for s, r in rosters.items() for pid in r.players.values()}
+    on, cur_per, last_t, last_score = None, None, None, (0, 0)
+    for e in ev:
+        if e["period"] != cur_per:
+            cur_per = e["period"]
+            on = {s: set(v) for s, v in starters[cur_per].items()}
+            last_t = e["elapsed"]
+        dt = (e["elapsed"] or 0) - (last_t or 0)
+        if dt > 0:
+            for s in on:
+                for pid in on[s]:
+                    out[pid][0] += dt
+            last_t = e["elapsed"]
+        if e["home_score"] is not None:
+            score = (e["home_score"], e["away_score"])
+            dh, da = score[0] - last_score[0], score[1] - last_score[1]
+            if dh or da:
+                for s, (pf, pa) in (("home", (dh, da)), ("away", (da, dh))):
+                    for pid in on.get(s, ()):
+                        out[pid][1] += pf
+                        out[pid][2] += pa
+            last_score = score
+        if e["type"] == "sub" and e["side"] in on and e["player_id"]:
+            (on[e["side"]].add if e["dir"] == "in" else on[e["side"]].discard)(e["player_id"])
+    return {pid: v for pid, v in out.items() if pid in side_of}
+
+
+def zone_counts(ev: list[dict]) -> tuple[dict, dict]:
+    """Per-team and per-player shot-zone, transition and drawn-foul counts."""
+    blank = lambda: collections.Counter()  # noqa: E731
+    team = {"home": blank(), "away": blank()}
+    player = collections.defaultdict(blank)
+    won_ball = {"home": None, "away": None}       # elapsed time the side last won the ball
+    for e in ev:
+        s = e.get("side")
+        if e["type"] == "reb" and s in won_ball and not e.get("offensive") and not e.get("dead_ball"):
+            won_ball[s] = e["elapsed"]
+        elif e["type"] == "tov" and s in won_ball:
+            other = "away" if s == "home" else "home"
+            if e.get("steal"):
+                won_ball[other] = e["elapsed"]
+        elif e["type"] == "foul" and e.get("drawn"):
+            player[e["drawn"]]["fd"] += 1
+            for side in team:
+                if s and side != s:
+                    team[side]["fd"] += 1
+        elif e["type"] == "shot" and s in team:
+            z = e["zone"] if e["pts"] is not None else "unknown"
+            if z == "jumper_or_three":
+                z = "unknown"
+            for c in (team[s], player[e["player_id"]] if e["player_id"] else None):
+                if c is None:
+                    continue
+                c[f"{z}_a"] += 1
+                if e["made"]:
+                    c[f"{z}_m"] += 1
+            wb = won_ball[s]
+            if wb is not None and 0 <= e["elapsed"] - wb <= TRANSITION_SEC:
+                team[s]["trans_a"] += 1
+                if e["made"]:
+                    team[s]["trans_m"] += 1
+                    team[s]["trans_pts"] += e["pts"] or 2
+            won_ball[s] = None                      # the possession's first shot only
+    return team, player
+
+
+def store_game(conn: sqlite3.Connection, game_id: int, pbp: dict) -> dict | None:
+    """Parse one game's raw play-by-play and store its summaries. Returns the parse result."""
+    rosters = rosters_for(conn, game_id)
+    if not rosters or not (rosters["home"].players or rosters["away"].players):
+        return None
+    res = parse_game(pbp, rosters)
+    box = box_totals(conn, game_id)
+    rc = reconcile(res["totals"], box, res["format"]) if len(box) == 2 else {"ok": False}
+    lshare = lineup_check(res["events"], rosters)
+    tl, total = timeline(res["events"])
+    pts_ok = len(box) == 2 and all(res["totals"][s].get("pts") == box[s]["pts"] for s in box)
+    fd_known = any(e["type"] == "foul" and e.get("drawn") for e in res["events"])
+    conn.execute(
+        """INSERT OR REPLACE INTO pbp_game (game_id, format, reconciled, lineup_share, fd_known,
+             total_sec, garbage_sec, timeline) VALUES (?,?,?,?,?,?,?,?)""",
+        (game_id, res["format"], int(rc["ok"]), lshare, int(fd_known), total,
+         garbage_start(tl) if pts_ok else None,
+         None))   # timelines aren't kept (37 MB a season); Excitement will read the archive
+    conn.execute("DELETE FROM pbp_team_game WHERE game_id=?", (game_id,))
+    conn.execute("DELETE FROM pbp_player_game WHERE game_id=?", (game_id,))
+    if not rc["ok"]:
+        return res
+    team, player = zone_counts(res["events"])
+    Z = ("rim_a", "rim_m", "jumper_a", "jumper_m", "three_a", "three_m", "unknown_a")
+    for side, r in rosters.items():
+        c = team[side]
+        conn.execute(
+            f"INSERT INTO pbp_team_game (game_id, team_id, {', '.join(Z)}, trans_a, trans_m, "
+            f"trans_pts, fd) VALUES ({','.join('?' * (len(Z) + 6))})",
+            (game_id, r.team_id, *(c[k] for k in Z), c["trans_a"], c["trans_m"], c["trans_pts"],
+             c["fd"] if fd_known else None))
+    on = stints(res["events"], rosters) if lshare is not None and lshare >= LINEUP_OK else {}
+    for side, r in rosters.items():
+        for pid in set(r.players.values()):
+            c = player.get(pid, collections.Counter())
+            st = on.get(pid)
+            conn.execute(
+                f"INSERT OR REPLACE INTO pbp_player_game (game_id, player_id, team_id, {', '.join(Z)}, "
+                f"fd, sec_on, on_pf, on_pa) VALUES ({','.join('?' * (len(Z) + 7))})",
+                (game_id, pid, r.team_id, *(c[k] for k in Z), c["fd"] if fd_known else None,
+                 *(st if st else (None, None, None))))
+    return res
+
+
+def store_raw(conn, items) -> collections.Counter:
+    """items: (game_id, raw JSON bytes or dict). Stores summaries; returns counts."""
+    n = collections.Counter()
+    for game_id, raw in items:
+        pbp = json.loads(raw) if isinstance(raw, (bytes, str)) else raw
+        res = store_game(conn, game_id, pbp)
+        n["games"] += 1
+        if res is not None:
+            n["parsed"] += 1
+    conn.commit()
+    return n
+
+
+def load_bundles(conn, paths, log=print) -> collections.Counter:
+    """Parse archived bundles (pbp-<date>.jsonl.gz) into the summary tables."""
+    total = collections.Counter()
+    for p in paths:
+        items = [(rec["game_id"], rec["pbp"]) for rec in iter_bundles([p])]
+        total.update(store_raw(conn, items))
+    log(f"play-by-play summaries: {total['parsed']} of {total['games']} games parsed")
+    return total

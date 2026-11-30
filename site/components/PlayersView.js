@@ -8,6 +8,7 @@ const COLS = [
   ["ppg", "PPG"], ["rpg", "RPG"], ["apg", "APG"], ["min_pct", "Min%"], ["ortg", "ORtg", "Player ORtg"], ["usg", "Usg%"],
   ["efg", "eFG%"], ["ts", "TS%"], ["orb_pct", "ORB%"], ["drb_pct", "DRB%"], ["ast_pct", "AST%", "Player AST%"],
   ["tov_pct", "TOV%", "Player TOV%"], ["blk_pct", "BLK%"], ["stl_pct", "STL%"], ["tp_pct", "3P%", "3P% · 2P% · FT%"], ["tpar", "3PAr"], ["ft_pct", "FT%", "3P% · 2P% · FT%"],
+  ["rim_pct", "Rim%"], ["rim_share", "Rim share"], ["mid_pct", "Mid%"], ["fd40", "FD/40"], ["onoff", "On−Off"],
 ];
 const CLASSES = ["Fr", "So", "Jr", "Sr", "Gr"];
 
@@ -71,7 +72,7 @@ function Board({ div, d }) {
             <td className="name sticky">{p.name}{p.no != null && p.no !== "" ? <span className="rk">#{p.no}</span> : null}</td>
             <td className="tl"><TeamLink slug={p.slug} name={p.team} /> <span className="rk" title={p.town || ""}>{p.conf_short || ""}</span></td>
             <td className="tl muted">{p.cls || ""}</td><td className="tl muted">{p.pos || ""}</td><td>{p.g}</td>
-            {COLS.map(([k]) => <td key={k}>{f1(p[k])}</td>)}
+            {COLS.map(([k]) => <td key={k} title={k === "onoff" && p.on_poss != null ? `${p.on_poss} possessions on the floor` : undefined}>{k === "onoff" && p[k] != null ? (p[k] > 0 ? "+" : "") + f1(p[k]) : f1(p[k])}</td>)}
           </tr>))}
         </tbody>
       </table></div>

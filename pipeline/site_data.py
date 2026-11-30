@@ -99,6 +99,11 @@ def build(conn: sqlite3.Connection, site: Path, sid: int, factor_result: dict) -
     files.append("teams/index.json")
 
     players = season_players(conn, sid)
+    try:
+        from .pbp_season import team_shooting
+        shooting_all = team_shooting(conn, sid)
+    except sqlite3.OperationalError:          # summary tables not built yet
+        shooting_all = {}
     meta_all = {}
     div_ctx = {}
     for div in config.DIVISIONS:
@@ -229,15 +234,17 @@ def build(conn: sqlite3.Connection, site: Path, sid: int, factor_result: dict) -
         pkeys = {"ortg": True, "usg": None, "shots": None, "floor": True, "efg": True, "ts": True,
                  "orb_pct": True, "drb_pct": True, "ast_pct": True, "tov_pct": False,
                  "blk_pct": True, "stl_pct": True, "fc40": False, "ftr": True, "ft_pct": True,
-                 "twop_pct": True, "tp_pct": True, "tpar": None, "min_pct": None}
+                 "twop_pct": True, "tp_pct": True, "tpar": None, "min_pct": None,
+                 "rim_pct": True, "mid_pct": True, "rim_share": None, "fd40": True, "onoff": True}
         ppct = {k: rank_pct({p["player_id"]: p[k] for p in div_players}, hb)
                 for k, hb in pkeys.items() if hb is not None}
         usage_ref = usage_line([p for p in div_players if p["ortg"] is not None])
+        shoot = division_shooting(shooting_all, cur)
         div_ctx[div] = {"cur": cur, "frow": frow, "fr": fr, "ft": ft, "meta": meta,
                         "usage_ref": usage_ref}
         for t in cur:
             team_json(conn, site, sid, div, t, teams, rec, conf_rec, cur, frow.get(t), ft.get(t),
-                      fr, players.get(t, []), ppct, today, usage_ref)
+                      fr, players.get(t, []), ppct, today, usage_ref, shoot.get(t))
         files.append(f"teams/<slug>.json ({len(cur)} {div} teams)")
 
     # ---- conferences + player leaderboards -------------------------------------------
@@ -275,8 +282,28 @@ def build(conn: sqlite3.Connection, site: Path, sid: int, factor_result: dict) -
     return files
 
 
+SHOOT_HB = {"rim_pct": True, "mid_pct": True, "three_pct": True, "trans_efg": True,
+            "rim_share": None, "mid_share": None, "three_share": None, "trans_share": None}
+
+
+def division_shooting(all_rows: dict, members) -> dict:
+    """Team shooting rows for one division, each value as [value, rank, percentile]; defense
+    percentiles favour allowing less (lower FG%)."""
+    rows = {t: all_rows[t] for t in members if t in all_rows and all_rows[t]["g"]}
+    out = {t: {"g": r["g"], "off": {}, "def": {}} for t, r in rows.items()}
+    for side in ("off", "def"):
+        for k, hb in SHOOT_HB.items():
+            vals = {t: r[side].get(k) for t, r in rows.items()}
+            rk = rank_pct(vals, hb if side == "off" else (None if hb is None else not hb)) \
+                if hb is not None else {}
+            for t, v in vals.items():
+                x = rk.get(t)
+                out[t][side][k] = [r1(v), x[0] if x else None, x[1] if x else None]
+    return out
+
+
 def team_json(conn, site, sid, div, t, teams, rec, conf_rec, cur, frow, ft, fr, plist, ppct,
-              today, usage_ref=None):
+              today, usage_ref=None, shoot=None):
     tm = teams[t]
     v = cur[t]
     sched = []
@@ -333,11 +360,13 @@ def team_json(conn, site, sid, div, t, teams, rec, conf_rec, cur, frow, ft, fr, 
                "ht": p["height"], "g": p["g"], "gs": p["gs"], "min": r1(p["min"])}
         for k in ("min_pct", "ortg", "usg", "shots", "floor", "efg", "ts", "orb_pct", "drb_pct",
                   "ast_pct", "tov_pct", "blk_pct", "stl_pct", "fc40", "ftr", "ft_pct", "twop_pct",
-                  "tp_pct", "tpar"):
+                  "tp_pct", "tpar", "rim_pct", "mid_pct", "rim_share", "mid_share", "fd40",
+                  "on_net", "off_net", "onoff"):
             pc = ppct.get(k, {}).get(p["player_id"])
             row[k] = [r1(p[k]), pc[1] if pc else None]
         for k in ("pts", "fgm", "fga", "tpm", "tpa", "ftm", "fta", "oreb", "dreb", "ast", "stl",
-                  "blk", "tov", "pf"):
+                  "blk", "tov", "pf", "rim_a", "rim_m", "jumper_a", "jumper_m", "on_poss",
+                  "off_poss", "g_pbp"):
             row[k] = p[k]
         pl.append(row)
 
@@ -365,6 +394,7 @@ def team_json(conn, site, sid, div, t, teams, rec, conf_rec, cur, frow, ft, fr, 
         "schedule": sched,
         "players": pl,
         "usage_ref": usage_ref,
+        "shooting": shoot,
     })
 
 
@@ -526,11 +556,27 @@ def game_detail(conn, sid, g, teams, rec, div_ctx, players) -> dict | None:
         out["away"]["actual"] = act(aid, hid)
         out["home"]["box"] = game_box(conn, g["id"], hid, aid)
         out["away"]["box"] = game_box(conn, g["id"], aid, hid)
+        out["home"]["zones"] = game_zones(conn, g["id"], hid)
+        out["away"]["zones"] = game_zones(conn, g["id"], aid)
     return out
 
 
 BOX_STATS = ("fgm", "fga", "tpm", "tpa", "ftm", "fta", "oreb", "dreb", "ast", "stl", "blk", "tov",
              "pf", "pts")
+
+
+def game_zones(conn, game_id: int, tid: int) -> dict | None:
+    """Shot zones for one team in one game, from play-by-play that reconciles to the box."""
+    try:
+        r = conn.execute(
+            """SELECT t.* FROM pbp_team_game t JOIN pbp_game g USING (game_id)
+               WHERE t.game_id=? AND t.team_id=? AND g.reconciled=1""", (game_id, tid)).fetchone()
+    except sqlite3.OperationalError:
+        return None
+    if not r:
+        return None
+    return {k: r[k] for k in ("rim_a", "rim_m", "jumper_a", "jumper_m", "three_a", "three_m",
+                              "unknown_a", "trans_a", "trans_m", "trans_pts")}
 
 
 def game_box(conn, game_id: int, tid: int, oid: int) -> list[dict]:
@@ -616,7 +662,8 @@ def game_archive(conn, g, teams, rec) -> dict | None:
                 "conf": tm["conf_id"], "conf_short": tm["conf_short"], "conf_name": tm["conf_full"],
                 "town": tm["town"], "w": rec[tid][0], "l": rec[tid][1], "pts": pts,
                 "pred": r1(pred_pts), "pregame_rating": rating(tid),
-                "actual": actual(tid, oid), "box": game_box(conn, g["game_id"], tid, oid)}
+                "actual": actual(tid, oid), "box": game_box(conn, g["game_id"], tid, oid),
+                "zones": game_zones(conn, g["game_id"], tid)}
 
     return {"id": g["game_id"], "archived": True, "date": g["date"], "tip": g["tipoff_utc"],
             "status": "final", "tv": g["broadcast"], "venue": g["venue"], "neutral": g["neutral"],

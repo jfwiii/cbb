@@ -125,6 +125,20 @@ def season_players(conn: sqlite3.Connection, sid: int) -> dict[int, list[dict]]:
             "tp_pct": 100 * _d(p["tpm"], p["tpa"]) if p["tpa"] else None,
         })
         players[p["team_id"]].append(p)
+    # Phase 5 play-by-play stats: shot zones, fouls drawn, on/off
+    from .pbp_season import player_stats
+    PBP_KEYS = ("g_pbp", "rim_a", "rim_m", "jumper_a", "jumper_m", "rim_pct", "mid_pct",
+                "rim_share", "mid_share", "fd40", "on_poss", "off_poss", "on_ortg", "on_drtg",
+                "on_net", "off_ortg", "off_drtg", "off_net", "onoff")
+    try:
+        ps = player_stats(conn, sid)
+    except sqlite3.OperationalError:          # summary tables not built yet
+        ps = {}
+    for lst in players.values():
+        for p in lst:
+            extra = ps.get((p["team_id"], p["player_id"]), {})
+            for k in PBP_KEYS:
+                p[k] = extra.get(k)
     for lst in players.values():
         lst.sort(key=lambda x: -x["min"])
     return players

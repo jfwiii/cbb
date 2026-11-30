@@ -98,6 +98,48 @@ function GameList({ games }) {
 const SPLITS = [["season", "Season"], ["last10", "Last 10"], ["conference", "Conference"]];
 const CONTRIB_LABEL = { efg: "eFG%", tov: "TOV%", orb: "ORB%", ftr: "FTr" };
 
+const SHOT_ROWS = [
+  ["At the rim", "rim_share", "rim_pct", "Rim share", "Rim%"],
+  ["2-pt jumpers", "mid_share", "mid_pct", "Mid share", "Mid%"],
+  ["3-pointers", "three_share", "three_pct", "3P share", "3P% · 2P% · FT%"],
+  ["Transition", "trans_share", "trans_efg", "Transition", "Trans eFG%"],
+];
+
+function ShootingPanels({ s, div }) {
+  if (!s) return null;
+  const Panel = ({ side, title }) => (
+    <div className="panel">
+      <h3>{title}</h3>
+      <table>
+        <thead><tr><Th k="Stat" left /><Th k="Share" title="Share of field goal attempts" /><Th k="FG%" title={side === "def" ? "Opponents' FG% (eFG% for transition)" : "FG% (eFG% for transition)"} /><Th k="Rk" /><Th k="Pctl" /></tr></thead>
+        <tbody>
+          {SHOT_ROWS.map(([label, sk, pk, sg, pg]) => {
+            const [sv] = s[side][sk] || [];
+            const [pv, rk, p] = s[side][pk] || [];
+            return (
+              <tr key={sk}>
+                <td className="tl">{side === "def" ? `Opp ${label.toLowerCase()}` : label}</td>
+                <td className="muted" title={sg}>{f1(sv)}</td>
+                <td>{f1(pv)}</td><td className="muted">{rk ?? "—"}</td><td><PercentileChip p={p} /></td>
+              </tr>
+            );
+          })}
+        </tbody>
+      </table>
+    </div>
+  );
+  return (
+    <>
+      <h3 style={{ marginTop: 18 }}>Shot profile <span className="lbl">from play-by-play · {s.g} games · ranks among {div.toUpperCase()} teams</span></h3>
+      <div className="panels">
+        <Panel side="off" title="Offense" />
+        <Panel side="def" title="Defense" />
+      </div>
+      <div className="legend">At the rim: layups, dunks and tip-ins. Transition: shots within 8 seconds of a defensive rebound or steal. Shares use shots whose type is known. Defensive ranks favour allowing a lower FG%.</div>
+    </>
+  );
+}
+
 function FactorsTab({ d }) {
   const [split, setSplit] = useState("season");
   const [adj, setAdj] = useState(true);
@@ -165,6 +207,7 @@ function FactorsTab({ d }) {
           return <div key={k} className="stat"><div className="k">{l}</div><div className="v">{f1(v)}{rk ? <span className="rk">{rk}</span> : null}</div>{p != null ? <PercentileChip p={p} /> : null}</div>;
         })}
       </div>
+      <ShootingPanels s={d.shooting} div={d.team.div} />
     </>
   );
 }
