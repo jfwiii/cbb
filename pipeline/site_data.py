@@ -150,6 +150,8 @@ def build(conn: sqlite3.Connection, site: Path, sid: int, factor_result: dict) -
         _w(site / f"ratings/{div}.json", {
             "season": sid, "div": div, "asof": ds, "model_version": MODEL_VERSION, "beta": True,
             "mu": r1(meta["mu"]), "home": r1(meta["h"]), "sigma": r1(meta["sigma"]),
+            # home edge in points per game: home +h and visitor -h per 100 possessions
+            "home_pts": r1(2 * meta["h"] * meta["mu_t"] / 100) if meta["mu_t"] else None,
             "n_games": meta["n_games"], "trend_dates": trend_dates, "dates": fit_dates,
             "teams": rows})
         _w(site / f"ratings/{div}-history.json", {

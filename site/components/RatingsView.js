@@ -103,7 +103,7 @@ function Table({ div, data, asof, setAsof, hist }) {
         </select>
         {asof && hist.loading ? <span className="lbl">Loading…</span> : null}
         <span className="spacer" />
-        <span className="lbl">Home court {signed(data.home)} · σ {f1(data.sigma)} · {data.n_games} games</span>
+        <span className="lbl" title="Home team's edge in points per game, from this season's fit (σ: spread of game margins around the prediction)">Home court {data.home_pts != null ? `${signed(data.home_pts)} pts` : signed(data.home)} · σ {f1(data.sigma)} · {data.n_games} games</span>
         <CsvButton filename={`${div}-ratings.csv`} header={["Rk", "Team", "Conf", "W-L", "AdjEM", "AdjO", "AdjO Rk", "AdjD", "AdjD Rk", "AdjT", "AdjT Rk", "Luck", "SOS", "NCSOS"]} rows={csv} />
       </div>
       {regions.length ? (
