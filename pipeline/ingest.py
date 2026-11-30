@@ -17,6 +17,9 @@ from .ncaa import (NcaaClient, conf_name, conf_seo, game_status, name_key, parse
                    pbp_summary, possessions, team_key, tipoff_utc, to_int)
 
 
+PBP_FAIL_LIMIT = 25
+
+
 def now_utc() -> str:
     return dt.datetime.now(dt.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
 
@@ -32,6 +35,8 @@ class RunState:
     with_box: collections.Counter = field(default_factory=collections.Counter)  # per div
     pbp_bundles: dict = field(default_factory=lambda: collections.defaultdict(list))
     touched_seasons: set = field(default_factory=set)
+    pbp_fail_streak: int = 0
+    pbp_off: bool = False   # set after a long run of failures (ncaa.com's old-season archive)
     games_seen: int = 0
     u_finals: int = 0     # unique final games (crossovers counted once)
     u_box: int = 0
@@ -238,7 +243,17 @@ def ingest_game(conn, client: NcaaClient, d: dt.date, gid: str, g: dict, divs: l
             st.with_box[div] += 1
 
     # --- raw play-by-play (archived, parsed in Phase 5) ----------------------------
-    ps, pbp, raw = client.pbp(gid)
+    # ncaa.com answers 502 for whole seasons of archived play-by-play (2023-24); after a long
+    # streak of failures, stop asking for the rest of this run instead of retrying every game.
+    if st.pbp_off:
+        ps, pbp, raw = None, None, None
+    else:
+        ps, pbp, raw = client.pbp(gid)
+        st.pbp_fail_streak = 0 if ps == 200 else st.pbp_fail_streak + 1
+        if st.pbp_fail_streak >= PBP_FAIL_LIMIT:
+            st.pbp_off = True
+            st.errors.append(f"{d}: play-by-play failed {PBP_FAIL_LIMIT} games in a row; "
+                             f"skipping it for the rest of this run")
     summ = pbp_summary(pbp) if ps == 200 else {"events": 0, "periods": 0, "has_subs": False}
     if ps == 200 and raw and summ["events"]:
         if num_ot is None and summ["periods"]:
@@ -252,7 +267,7 @@ def ingest_game(conn, client: NcaaClient, d: dt.date, gid: str, g: dict, divs: l
                events=excluded.events""",
             (game_id, "ncaa", f"release:pbp-{sid}/pbp-{d.isoformat()}.jsonl.gz", now_utc(),
              len(raw), hashlib.sha256(raw).hexdigest(), summ["events"]))
-    elif ps != 200:
+    elif ps is not None and ps != 200:
         st.errors.append(f"{d} game {gid}: play-by-play HTTP {ps}")
 
     # --- validation -----------------------------------------------------------------
