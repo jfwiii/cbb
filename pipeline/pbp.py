@@ -44,11 +44,30 @@ REB_RE = re.compile(r"^(?P<who>.+?) (?P<kind>offensive|defensive|deadball|dead b
 TOV_RE = re.compile(r"^(?P<who>.+?) turnover(?: \((?P<kind>[^)]*)\))?(?: \((?P<stl>.+?) steals\))?")
 FOUL_RE = re.compile(r"^(?P<who>.+?) (?P<kind>personal|shooting|offensive|technical|flagrant[ \d]*|"
                      r"loose ball|[a-z ]+?) foul(?: \((?P<drawn>.+?) draws the foul\))?")
-BLK_RE = re.compile(r"^(?P<who>.+?) blocks (?P<shooter>.+?)'s? (?P<pts>two|three) point")
+BLK_RE = re.compile(r"^(?P<who>.+?) blocks (?P<shooter>.+?)'s? (?P<pts>two|three) point "
+                    r"?(?P<kind>[a-z][a-z \-]*)?")
 SUB_RE = re.compile(r"^Subbing (?P<dir>in|out) for (?P<rest>.+)$")
 JUMP_RE = re.compile(r"^(?P<a>.+?) vs (?P<b>.+?) \((?P<team>.+?) gains possess?ion\)")
 GLUED_RE = re.compile(r"(?<=[A-Za-z.'\)])(makes|misses) ")        # "Mosesmisses" -> "Moses misses"
-SUFFIX_RE = re.compile(r"(jr|sr|ii|iii|iv|v)$")
+SUFFIXES = {"jr", "sr", "ii", "iii", "iv", "v"}
+
+
+def loose_key(name: str) -> str:
+    """Key without generational suffixes, which feeds include or drop at random."""
+    name = name.strip()
+    if "," in name and name.count(",") == 1:
+        last, first = name.split(",")
+        name = f"{first} {last}"
+    words = [re.sub(r"[^a-z0-9]", "", w.lower()) for w in name.replace(".", " ").split()]
+    return "".join(w for w in words if w and w not in SUFFIXES)
+
+
+def last_key(name: str) -> str:
+    words = [re.sub(r"[^a-z0-9]", "", w.lower()) for w in name.replace(",", " , ").split()]
+    if "," in words:                         # LAST,FIRST
+        words = words[:words.index(",")]
+    words = [w for w in words if w and w not in SUFFIXES and w != ","]
+    return words[-1] if words else ""
 
 RIM = ("layup", "dunk", "tip", "alley", "putback", "finger roll")
 
@@ -85,24 +104,23 @@ class Roster:
     loose: dict = field(default_factory=dict)          # key without suffix -> player_id
 
     def add(self, pid: int, name: str, starter: bool):
-        k = key(name)
-        self.players[k] = pid
-        self.loose[SUFFIX_RE.sub("", k)] = pid
-        last = key(name.split()[-1]) if name.split() else k
-        self.by_last.setdefault(last, []).append(pid)
+        self.players[key(name)] = pid
+        self.loose[loose_key(name)] = pid
+        self.by_last.setdefault(last_key(name), []).append(pid)
         if starter:
             self.starters.add(pid)
 
-    def find(self, name: str) -> int | None:
+    def find(self, name: str, last_name_ok: bool = False) -> int | None:
         k = key(name)
         if k in self.players:
             return self.players[k]
-        k2 = SUFFIX_RE.sub("", k)
-        if k2 in self.loose:
-            return self.loose[k2]
-        for rk, pid in self.players.items():        # "Dennis Johnson III" vs "Dennis Johnson"
-            if rk.startswith(k2) or k2.startswith(SUFFIX_RE.sub("", rk)):
-                return pid
+        lk = loose_key(name)                      # "Dennis Johnson III" vs "Dennis Johnson"
+        if lk in self.loose:
+            return self.loose[lk]
+        if last_name_ok:                          # nicknames: "Cam Palesse" vs "Cameron Palesse"
+            ids = self.by_last.get(last_key(name), [])
+            if len(ids) == 1:
+                return ids[0]
         return None
 
 
@@ -165,6 +183,11 @@ def parse_game(pbp: dict, rosters: dict[str, Roster]) -> dict:
             pid = rosters[side].find(name)
             if pid is not None:
                 return side, pid
+        # last name alone, only if it's unique across both rosters
+        hits = [(s, rosters[s].find(name, last_name_ok=True)) for s in ("home", "away")]
+        hits = [(s, p) for s, p in hits if p is not None]
+        if len(hits) == 1:
+            return hits[0]
         return fallback, None
 
     ev = []
@@ -223,6 +246,20 @@ def parse_game(pbp: dict, rosters: dict[str, Roster]) -> dict:
         if m:
             side, pid = who(m["who"], None)
             ev.append({**base, "type": "block", "side": side, "player_id": pid})
+            # Some feeds log a blocked shot only as the block: add the miss if it's absent.
+            ssd, spid = who(m["shooter"], None)
+            kind = (m["kind"] or "").strip()
+            twin = ("twin", n, cs, key(m["shooter"]), "misses", m["pts"])
+            if twin not in seen and ssd is not None:
+                seen[twin] = len(ev)
+                seen[("shot", n, cs, key(m["shooter"]), "misses", m["pts"], n_reb)] = len(ev)
+                ev.append({**base, "type": "shot", "side": ssd, "player_id": spid, "made": False,
+                           "pts": 3 if m["pts"] == "three" else 2,
+                           "zone": shot_zone(m["pts"], kind), "kind": kind, "assist": None,
+                           "from_block": True})
+                n_shot += 1
+                last_miss_side = ssd
+                dead_ball = False
             continue
         m = REB_RE.match(text)
         if m and "foul" not in text:
@@ -308,6 +345,19 @@ def parse_game(pbp: dict, rosters: dict[str, Roster]) -> dict:
     if score_swap:
         for e in ev:
             e["home_score"], e["away_score"] = e["away_score"], e["home_score"]
+    # A made basket by someone missing from the box score: the team whose score rose made it.
+    prev = (0, 0)
+    for e in ev:
+        if e["home_score"] is None:
+            continue
+        cur = (e["home_score"], e["away_score"])
+        if e["type"] == "shot" and e["made"] and e["player_id"] is None:
+            dh, da = cur[0] - prev[0], cur[1] - prev[1]
+            if dh > 0 and da == 0:
+                e["side"] = "home"
+            elif da > 0 and dh == 0:
+                e["side"] = "away"
+        prev = cur
     return {"events": ev, "unknown": unknown, "flipped": flip, "score_swap": score_swap,
             "totals": totals(ev, pbp, flip != score_swap)}
 
