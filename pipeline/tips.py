@@ -14,9 +14,9 @@ import argparse
 import csv
 import sys
 import time
+import urllib.error
+import urllib.request
 from pathlib import Path
-
-import requests
 
 UA = {"User-Agent": "Mozilla/5.0 (compatible; cbb-schedule-check/1.0)"}
 SITES = Path(__file__).resolve().parent.parent / "data/team_sites.csv"
@@ -42,10 +42,13 @@ def team_sites() -> dict[str, str]:
 
 
 def fetch(url: str) -> tuple[int, str]:
+    req = urllib.request.Request(url, headers=UA)
     try:
-        r = requests.get(url, headers=UA, timeout=25, allow_redirects=True)
-        return r.status_code, r.text
-    except requests.RequestException as e:
+        with urllib.request.urlopen(req, timeout=25) as r:
+            return r.status, r.read().decode("utf-8", errors="replace")
+    except urllib.error.HTTPError as e:
+        return e.code, ""
+    except (urllib.error.URLError, TimeoutError, OSError) as e:
         return 0, str(e)
 
 
