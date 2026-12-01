@@ -86,6 +86,16 @@ const ZONE_COLORS = { rim: "var(--orange)", mid: "var(--t3)", three: "var(--blue
 
 /** One stacked bar per player: share of shots at the rim, on 2-pt jumpers and from three,
  *  with FG% printed in segments wide enough to hold it. */
+/** Round shares to whole percents that add to exactly 100 (largest remainder). */
+function round100(vals) {
+  const tot = vals.reduce((a, v) => a + v, 0);
+  if (!tot) return vals.map(() => 0);
+  const raw = vals.map((v) => (100 * v) / tot), out = raw.map(Math.floor);
+  let left = 100 - out.reduce((a, v) => a + v, 0);
+  raw.map((v, i) => [v - Math.floor(v), i]).sort((a, b) => b[0] - a[0]).forEach(([, i]) => { if (left > 0) { out[i] += 1; left -= 1; } });
+  return out;
+}
+
 export function ShotDiet({ players }) {
   const rows = players.map((p) => {
     const z = { rim: [p.rim_m || 0, p.rim_a || 0], mid: [p.jumper_m || 0, p.jumper_a || 0],
@@ -96,23 +106,27 @@ export function ShotDiet({ players }) {
   if (!rows.length) return null;
   return (
     <div className="panel" style={{ marginBottom: 14 }}>
-      <h3>Shot diet <span className="lbl">share of each player's shots by zone · FG% inside · players with 10+ shots</span></h3>
+      <h3>Shot diet <span className="lbl">share of each player's shots by zone, then FG% there · players with 10+ shots</span></h3>
       <div className="diet">
         {rows.map((r) => (
           <div key={r.name} className="diet-row">
             <span className="diet-name">{r.name}</span>
             <span className="diet-bar">
-              {["rim", "mid", "three"].map((k) => {
-                const [m, a] = r.z[k];
-                const w = (100 * a) / r.n;
-                if (!a) return null;
-                return (
-                  <span key={k} className="diet-seg" style={{ width: `${w}%`, background: ZONE_COLORS[k] }}
-                    title={`${k === "rim" ? "At the rim" : k === "mid" ? "2-pt jumpers" : "3-pointers"}: ${m}-${a} (${Math.round((100 * m) / a)}%), ${Math.round(w)}% of shots`}>
-                    {w >= 14 ? `${Math.round((100 * m) / a)}%` : ""}
-                  </span>
-                );
-              })}
+              {(() => {
+                const keys = ["rim", "mid", "three"];
+                const share = round100(keys.map((k) => r.z[k][1]));
+                return keys.map((k, i) => {
+                  const [m, a] = r.z[k];
+                  if (!a) return null;
+                  const w = (100 * a) / r.n, fg = Math.round((100 * m) / a);
+                  return (
+                    <span key={k} className="diet-seg" style={{ width: `${w}%`, background: ZONE_COLORS[k] }}
+                      title={`${k === "rim" ? "At the rim" : k === "mid" ? "2-pt jumpers" : "3-pointers"}: ${share[i]}% of shots, ${m}-${a} (${fg}% FG)`}>
+                      {w >= 24 ? <><b>{share[i]}%</b>&nbsp;· {fg}% FG</> : w >= 9 ? <b>{share[i]}%</b> : ""}
+                    </span>
+                  );
+                });
+              })()}
             </span>
             <span className="diet-n">{r.n} FGA</span>
           </div>
