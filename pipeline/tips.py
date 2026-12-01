@@ -52,6 +52,28 @@ def fetch(url: str) -> tuple[int, str]:
         return 0, str(e)
 
 
+def describe(slug: str, body: str) -> None:
+    """Print what a schedule page offers (development aid: artifacts aren't reachable)."""
+    import json
+    import re
+    blocks = re.findall(r'<script[^>]*application/ld\+json[^>]*>(.*?)</script>', body, re.S)
+    print(f"  {slug}: {len(blocks)} ld+json blocks")
+    shown = 0
+    for b in blocks:
+        try:
+            d = json.loads(b)
+        except ValueError:
+            print("   (unparseable ld+json)", b[:200].replace("\n", " "))
+            continue
+        items = d if isinstance(d, list) else d.get("@graph", [d]) if isinstance(d, dict) else []
+        for it in items:
+            if isinstance(it, dict) and "Event" in str(it.get("@type")) and shown < 3:
+                print("   EVENT", json.dumps(it)[:700])
+                shown += 1
+    for m in list(re.finditer(r"schedule-game-time|game-time|data-game-time", body))[:2]:
+        print("   HTML", re.sub(r"\s+", " ", body[max(0, m.start() - 300):m.start() + 400]))
+
+
 def cmd_sample(args) -> int:
     sites = team_sites()
     out = Path(args.out)
@@ -66,6 +88,7 @@ def cmd_sample(args) -> int:
             print(f"{slug}: {code} {len(body):>8} {url}")
             if code == 200 and len(body) > 5000:
                 (out / f"{slug}--{plat}.html").write_text(body)
+                describe(slug, body)
                 break
             time.sleep(0.5)
     return 0
