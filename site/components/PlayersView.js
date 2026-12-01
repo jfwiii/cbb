@@ -13,17 +13,18 @@ const C = {
   fc40: ["fc40", "FC/40"], tp_pct: ["tp_pct", "3P%", "3P% · 2P% · FT%"], tpar: ["tpar", "3PAr"],
   ft_pct: ["ft_pct", "FT%", "3P% · 2P% · FT%"], ftr: ["ftr", "FTr"], rim_pct: ["rim_pct", "Rim%"],
   rim_share: ["rim_share", "Rim share"], mid_pct: ["mid_pct", "Mid%"], fd40: ["fd40", "FD/40"],
-  on_net: ["on_net", "Net on"], off_net: ["off_net", "Net off"], onoff: ["onoff", "On−Off"],
+  on_ortg: ["on_ortg", "On ORtg"], on_drtg: ["on_drtg", "On DRtg"], on_net: ["on_net", "On net"],
 };
 const GROUPS = {
   "Overview": ["ppg", "rpg", "apg", "min_pct", "ortg", "usg", "efg", "ts"],
   "Shooting": ["efg", "ts", "rim_pct", "rim_share", "mid_pct", "tp_pct", "tpar", "ft_pct", "ftr"],
   "Playmaking & boards": ["usg", "ast_pct", "tov_pct", "orb_pct", "drb_pct"],
   "Defense": ["drb_pct", "blk_pct", "stl_pct", "fc40"],
-  "On/off & fouls": ["min_pct", "fd40", "on_net", "off_net", "onoff"],
+  "On court & fouls": ["min_pct", "fd40", "on_ortg", "on_drtg", "on_net"],
 };
 const ALL = Object.keys(C).map((k) => C[k]);
-const SIGNED = { on_net: true, off_net: true, onoff: true };
+const SIGNED = { on_net: true };
+const ONCOURT = { on_ortg: true, on_drtg: true, on_net: true };
 const CLASSES = ["Fr", "So", "Jr", "Sr", "Gr"];
 
 export default function PlayersView({ div }) {
@@ -92,9 +93,9 @@ function Board({ div, d }) {
             <td className="tl"><TeamLink slug={p.slug} name={p.team} /> <span className="rk" title={p.town || ""}>{p.conf_short || ""}</span></td>
             <td className="tl muted">{p.cls || ""}</td><td className="tl muted">{p.pos || ""}</td><td>{p.g}</td>
             {COLS.map(([k]) => {
-              const oo = SIGNED[k];
-              const small = oo && p[k] != null && Math.min(p.on_poss ?? 0, p.off_poss ?? 0) < 150;
-              return <td key={k} className={small ? "muted" : undefined} title={oo && p.on_poss != null ? `${p.on_poss} possessions on the floor, ${p.off_poss} off` : undefined}>{oo && p[k] != null ? (p[k] > 0 ? "+" : "") + f1(p[k]) : f1(p[k])}</td>;
+              const oc = ONCOURT[k];
+              const small = oc && p[k] != null && (p.on_poss ?? 0) < 150;
+              return <td key={k} className={small ? "muted" : undefined} title={oc && p.on_poss != null ? `${p.on_poss} possessions with him on the floor` : undefined}>{SIGNED[k] && p[k] != null ? (p[k] > 0 ? "+" : "") + f1(p[k]) : f1(p[k])}</td>;
             })}
           </tr>))}
         </tbody>

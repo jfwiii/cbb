@@ -236,7 +236,8 @@ def build(conn: sqlite3.Connection, site: Path, sid: int, factor_result: dict) -
                  "orb_pct": True, "drb_pct": True, "ast_pct": True, "tov_pct": False,
                  "blk_pct": True, "stl_pct": True, "fc40": False, "ftr": True, "ft_pct": True,
                  "twop_pct": True, "tp_pct": True, "tpar": None, "min_pct": None,
-                 "rim_pct": True, "mid_pct": True, "rim_share": None, "fd40": True, "onoff": True}
+                 "rim_pct": True, "mid_pct": True, "rim_share": None, "fd40": True,
+                 "on_ortg": True, "on_drtg": False, "on_net": True}
         ppct = {k: rank_pct({p["player_id"]: p[k] for p in div_players}, hb)
                 for k, hb in pkeys.items() if hb is not None}
         usage_ref = usage_line([p for p in div_players if p["ortg"] is not None])
@@ -369,7 +370,7 @@ def team_json(conn, site, sid, div, t, teams, rec, conf_rec, cur, frow, ft, fr, 
         for k in ("min_pct", "ortg", "usg", "shots", "floor", "efg", "ts", "orb_pct", "drb_pct",
                   "ast_pct", "tov_pct", "blk_pct", "stl_pct", "fc40", "ftr", "ft_pct", "twop_pct",
                   "tp_pct", "tpar", "rim_pct", "mid_pct", "rim_share", "mid_share", "fd40",
-                  "on_net", "off_net", "onoff"):
+                  "on_ortg", "on_drtg", "on_net"):
             pc = ppct.get(k, {}).get(p["player_id"])
             row[k] = [r1(p[k]), pc[1] if pc else None]
         for k in ("pts", "fgm", "fga", "tpm", "tpa", "ftm", "fta", "oreb", "dreb", "ast", "stl",

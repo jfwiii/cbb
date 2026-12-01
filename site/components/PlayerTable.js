@@ -15,10 +15,10 @@ const BOX = [["pts", "PTS"], ["oreb", "OREB"], ["dreb", "DREB"], ["ast", "AST"],
 const PBP = [
   ["min_pct", "Min%"], ["rim_share", "Rim share"], ["rim_pct", "Rim%"], ["mid_share", "Mid share"],
   ["mid_pct", "Mid%"], ["tp_pct", "3P%", "3P% · 2P% · FT%"], ["fd40", "FD/40"],
-  ["on_net", "Net on"], ["off_net", "Net off"], ["onoff", "On−Off"],
+  ["on_ortg", "On ORtg"], ["on_drtg", "On DRtg"], ["on_net", "On net"],
 ];
 const ordinal = (n) => n + (n % 100 >= 11 && n % 100 <= 13 ? "th" : ["th", "st", "nd", "rd"][n % 10] || "th");
-const VIEWS = ["Advanced", "Shooting & on/off", "Per 40", "Per game", "Totals"];
+const VIEWS = ["Advanced", "Shooting & on court", "Per 40", "Per game", "Totals"];
 const MADE_ATT = { rim_pct: ["rim_m", "rim_a"], mid_pct: ["jumper_m", "jumper_a"], tp_pct: ["tpm", "tpa"] };
 
 /** Minutes-weighted least-squares line through (x, y) points: [slope, intercept]. */
@@ -129,14 +129,14 @@ export default function PlayerTable({ players, team, usageRef }) {
   const [sort, setSort] = useState(["min_pct", -1]);
   const [showBench, setBench] = useState(false);
   const val = (p, k) => {
-    if (view === "Advanced" || view === "Shooting & on/off") return Array.isArray(p[k]) ? p[k][0] : p[k];
+    if (view === "Advanced" || view === "Shooting & on court") return Array.isArray(p[k]) ? p[k][0] : p[k];
     const v = p[k];
     if (view === "Totals") return v;
     if (view === "Per game") return p.g ? v / p.g : null;
     return p.min ? (v * 40) / p.min : null;
   };
-  const adv = view === "Advanced" || view === "Shooting & on/off";
-  const cols = view === "Advanced" ? ADV : view === "Shooting & on/off" ? PBP : BOX;
+  const adv = view === "Advanced" || view === "Shooting & on court";
+  const cols = view === "Advanced" ? ADV : view === "Shooting & on court" ? PBP : BOX;
   const sorted = useMemo(() => {
     const [k, dir] = sort;
     return [...players].sort((a, b) => {
@@ -158,13 +158,13 @@ export default function PlayerTable({ players, team, usageRef }) {
       {cols.map(([k]) => {
         const v = val(p, k);
         const pc = adv && Array.isArray(p[k]) ? p[k][1] : null;
-        const ma = MADE_ATT[k] && view === "Shooting & on/off" ? `${p[MADE_ATT[k][0]] ?? 0}-${p[MADE_ATT[k][1]] ?? 0}` : null;
-        const isOO = k === "on_net" || k === "off_net" || k === "onoff";
+        const ma = MADE_ATT[k] && view === "Shooting & on court" ? `${p[MADE_ATT[k][0]] ?? 0}-${p[MADE_ATT[k][1]] ?? 0}` : null;
+        const isOO = k === "on_ortg" || k === "on_drtg" || k === "on_net";
         const sp = p.onoff_split;
-        const onoffTip = isOO && p.on_poss != null ? `Team with him: ${sp ? `${sp[0]} scored / ${sp[1]} allowed per 100` : "—"} (${p.on_poss} poss) · without: ${sp ? `${sp[2]} / ${sp[3]}` : "—"} (${p.off_poss} poss)` : null;
-        const small = isOO && v != null && Math.min(p.on_poss ?? 0, p.off_poss ?? 0) < 150;
+        const onoffTip = isOO && p.on_poss != null ? `${p.on_poss} possessions with him on the floor${sp ? ` · team without him: ${sp[2]} scored / ${sp[3]} allowed per 100 (${p.off_poss} poss)` : ""}` : null;
+        const small = isOO && v != null && (p.on_poss ?? 0) < 150;
         const tip = [pc != null ? `${ordinal(Math.round(pc))} percentile among qualified ${team.div.toUpperCase()} players` : null, ma, onoffTip].filter(Boolean).join(" · ");
-        const shown = v == null ? "—" : (k === "on_net" || k === "off_net" || k === "onoff") ? (v > 0 ? "+" : "") + Number(v).toFixed(1) : Number(v).toFixed(digits);
+        const shown = v == null ? "—" : k === "on_net" ? (v > 0 ? "+" : "") + Number(v).toFixed(1) : Number(v).toFixed(digits);
         return <td key={k} className={small ? "muted" : undefined} style={{ background: pc != null && !small ? pctColor(pc, SHADE) : undefined }} title={tip || undefined}>{shown}{ma ? <span className="ma">{ma}</span> : null}</td>;
       })}
     </tr>
@@ -172,7 +172,7 @@ export default function PlayerTable({ players, team, usageRef }) {
   return (
     <>
       <div className="tbl-ctrl">
-        <div className="fbtns">{VIEWS.map((v) => <button key={v} className={`fb ${view === v ? "on" : ""}`} onClick={() => { setView(v); setSort([v === "Advanced" || v === "Shooting & on/off" ? "min_pct" : "pts", -1]); }}>{v}</button>)}</div>
+        <div className="fbtns">{VIEWS.map((v) => <button key={v} className={`fb ${view === v ? "on" : ""}`} onClick={() => { setView(v); setSort([v === "Advanced" || v === "Shooting & on court" ? "min_pct" : "pts", -1]); }}>{v}</button>)}</div>
         {adv ? <span className="lbl">Shading: percentile among {team.div.toUpperCase()} players with ≥40% of minutes</span> : null}
         <span className="spacer" />
         <CsvButton filename={`${team.slug}-players-${view.toLowerCase().replace(/ /g, "")}.csv`} header={["Player", "Cls", "Pos", "G", ...cols.map(([, l]) => l)]} rows={csv} />
@@ -194,7 +194,7 @@ export default function PlayerTable({ players, team, usageRef }) {
         </tbody>
       </table></div>
       {view === "Advanced" ? <div style={{ marginTop: 16 }}><Scatter players={players} usageRef={usageRef} div={team.div} /></div> : null}
-      {view === "Shooting & on/off" ? <div style={{ marginTop: 16 }}><ShotDiet players={rotation} /></div> : null}
+      {view === "Shooting & on court" ? <div style={{ marginTop: 16 }}><ShotDiet players={rotation} /></div> : null}
     </>
   );
 }
