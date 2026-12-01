@@ -45,7 +45,7 @@ function Regions({ d, div }) {
     <div className="panel" style={{ marginBottom: 16 }}>
       <h3>Region strength <span className="lbl">NCAA tournament regions, {d.region_bids} bids each · ranked by the average margin of each region's top {d.region_bids} teams</span></h3>
       <div className="tw" style={{ border: "none" }}><table>
-        <thead><tr><Th k="Rk" /><Th k="Region" left /><Th k="Teams" /><Th k="Top" label={`Top-${d.region_bids} avg`} title={`Average margin of the region's ${d.region_bids} best teams`} /><Th k="AdjEM" label="Avg Margin" /><Th k="Top 50" title={`Teams ranked in the ${div.toUpperCase()} top 50`} /><Th k="Best" left /><Th k="Conferences" left title="Conference average margin" /></tr></thead>
+        <thead><tr><Th k="Rk" /><Th k="Region" left /><Th k="Teams" /><Th k="Top" label={`Top-${d.region_bids} avg`} title={`Average margin of the region's ${d.region_bids} best teams`} /><Th k="AdjEM" label="Avg Margin" /><Th k="Top 50" title={`Teams ranked in the ${div.toUpperCase()} top 50`} /><Th k="Best" left /><Th k="8th" label={`${d.region_bids}th best`} left title={`The region's ${d.region_bids}th-best team by rating: the line for its last bid`} /><Th k="Conferences" left title="Conference average margin" /></tr></thead>
         <tbody>{d.regions.map((r) => (
           <tr key={r.region}>
             <td className="rkcell">{r.rk}</td>
@@ -55,6 +55,7 @@ function Regions({ d, div }) {
             <td>{signed(r.avg_em)}</td>
             <td>{r.top50}</td>
             <td className="tl"><TeamLink slug={r.best.slug} name={r.best.name} /> <span className="rk">#{r.best.rk}</span></td>
+            <td className="tl">{r.last_in ? <><TeamLink slug={r.last_in.slug} name={r.last_in.name} /> <span className="rk">#{r.last_in.rk} · {signed(r.last_in.em)}</span></> : "—"}</td>
             <td className="tl">{r.conferences.map((c, i) => <span key={c.conf}>{i ? " · " : ""}<Link href={`/${div}/conf/${c.conf}/`} className="tlink">{c.short || confLabel(c.conf)}</Link> <span className="rk">{signed(c.avg_em)}</span></span>)}</td>
           </tr>))}
         </tbody>

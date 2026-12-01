@@ -184,6 +184,8 @@ def build(conn, site: Path, sid: int, factor_result: dict, players: dict) -> lis
                 continue
             ems = sorted((cur[t]["adj_em"] for t in ts), reverse=True)
             best = max(ts, key=lambda t: cur[t]["adj_em"])
+            ranked = sorted(ts, key=lambda t: -cur[t]["adj_em"])
+            last_in = ranked[REGION_BIDS - 1] if len(ranked) >= REGION_BIDS else None
             confs = sorted({conf_of[t] for t in ts}, key=lambda c: -(by_conf_avg.get(c) or -99))
             region_rows.append({
                 "region": reg, "teams": len(ts), "avg_em": r1(float(np.mean(ems))),
@@ -191,6 +193,10 @@ def build(conn, site: Path, sid: int, factor_result: dict, players: dict) -> lis
                 "top50": sum(1 for t in ts if cur[t]["rank_em"] <= 50),
                 "best": {"slug": teams[best]["slug"], "name": teams[best]["name"],
                          "em": r1(cur[best]["adj_em"]), "rk": cur[best]["rank_em"]},
+                # the region's 8th-best team: the rating line for its last bid
+                "last_in": None if last_in is None else {
+                    "slug": teams[last_in]["slug"], "name": teams[last_in]["name"],
+                    "em": r1(cur[last_in]["adj_em"]), "rk": cur[last_in]["rank_em"]},
                 "conferences": [{"conf": c, "short": conf_short(c), "avg_em": by_conf_avg.get(c)}
                                 for c in confs]})
         region_rows.sort(key=lambda x: -x["top8_em"])
