@@ -20,6 +20,7 @@ from .ratings import MODEL_VERSION, load_fit, predict
 
 SIMS = 10_000
 CO_FAVORITE_GAP = 0.015
+REGION_BIDS = 8          # D2: 64-team field, 8 per region
 LEADER_MIN_PCT = 40.0
 
 
@@ -170,8 +171,35 @@ def build(conn, site: Path, sid: int, factor_result: dict, players: dict) -> lis
         conf_rows.sort(key=lambda x: -x["avg_em"])
         for i, r in enumerate(conf_rows, 1):
             r["rk"] = i
+        # ---- region strength (D2: NCAA tournament regions are whole conferences) ----
+        regions = collections.defaultdict(list)
+        for c, ts in members.items():
+            reg = conf_region(c)
+            if reg:
+                regions[reg] += [t for t in ts if t in cur]
+        by_conf_avg = {r["conf"]: r["avg_em"] for r in conf_rows}
+        region_rows = []
+        for reg, ts in regions.items():
+            if not ts:
+                continue
+            ems = sorted((cur[t]["adj_em"] for t in ts), reverse=True)
+            best = max(ts, key=lambda t: cur[t]["adj_em"])
+            confs = sorted({conf_of[t] for t in ts}, key=lambda c: -(by_conf_avg.get(c) or -99))
+            region_rows.append({
+                "region": reg, "teams": len(ts), "avg_em": r1(float(np.mean(ems))),
+                "top8_em": r1(float(np.mean(ems[:REGION_BIDS]))),
+                "top50": sum(1 for t in ts if cur[t]["rank_em"] <= 50),
+                "best": {"slug": teams[best]["slug"], "name": teams[best]["name"],
+                         "em": r1(cur[best]["adj_em"]), "rk": cur[best]["rank_em"]},
+                "conferences": [{"conf": c, "short": conf_short(c), "avg_em": by_conf_avg.get(c)}
+                                for c in confs]})
+        region_rows.sort(key=lambda x: -x["top8_em"])
+        for i, r in enumerate(region_rows, 1):
+            r["rk"] = i
         _w(site / f"conferences/{div}.json", {"season": sid, "div": div, "asof": ds,
-                                              "conferences": conf_rows})
+                                              "conferences": conf_rows,
+                                              "regions": region_rows or None,
+                                              "region_bids": REGION_BIDS})
         files += [f"conferences/{div}.json", f"conf/{div}/<conf>.json ({len(conf_rows)})"]
 
         # ---- player leaderboard -------------------------------------------------
