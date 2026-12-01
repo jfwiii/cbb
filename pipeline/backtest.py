@@ -130,7 +130,8 @@ def run_season(season: dict, params: Params, prev_final: dict | None = None,
             if current is None:
                 continue
             for g in s_["by_date"][ds]:
-                p = predict(current, g["home_id"], g["away_id"], bool(g["neutral"]))
+                p = predict(current, g["home_id"], g["away_id"], bool(g["neutral"]),
+                            bool(g.get("is_conference")), params)
                 if not p:
                     continue
                 preds.append({"div": div, "date": ds, "game_id": g["game_id"],
@@ -227,6 +228,8 @@ GRID = {
     "hca_value": [1.0, 1.5, 2.0, 2.5, 3.0],
     "hca_lam": [300.0, 3000.0, 1e6],
     "ret_weight": [0.0, 0.5, 0.8, 1.0],
+    "conf_scale": [0.88, 0.91, 0.94, 0.97, 1.0],
+    "dog_bonus": [0.0, 0.5, 1.0, 1.5],
 }
 
 

@@ -60,6 +60,14 @@ class Params:
     # Returning minutes: how much last season's rating carries over scales with the share
     # of last season's minutes that came back. keep = prior_keep * (1 - w + w * returning)
     ret_weight: float = 0.0
+    # Prediction-time adjustments (ratings are unchanged):
+    #   conf_scale: conference games finish closer than the neutral-court rating gap implies
+    #     (familiar opponents); the gap is multiplied by this in conference games.
+    #   dog_bonus / dog_span: home teams that are the weaker side beat predictions; they get up
+    #     to dog_bonus extra points, reached when the neutral-court gap is dog_span points.
+    conf_scale: float = 0.94       # backtest: 2025-26 MAE 9.288 -> 9.273 (reports/phase3/home-court.md)
+    dog_bonus: float = 0.0         # tested; no gain once ratings refit daily
+    dog_span: float = 10.0
 
 
 P = Params()
@@ -362,10 +370,12 @@ def components(games: list[dict], teams: list[int]) -> int:
 # --------------------------------------------------------------------------- #
 # Predictions
 # --------------------------------------------------------------------------- #
-def predict(fitres: dict, home: int, away: int, neutral: bool) -> dict | None:
+def predict(fitres: dict, home: int, away: int, neutral: bool, conference: bool = False,
+            params: "Params | None" = None) -> dict | None:
     th, ta = fitres["teams"].get(home), fitres["teams"].get(away)
     if not th or not ta:
         return None
+    P = params or globals()["P"]
     mu_t = fitres["mu_t"]
     poss = th["adj_t"] * ta["adj_t"] / mu_t if mu_t else (th["adj_t"] + ta["adj_t"]) / 2
     venue = 0 if neutral else 1
@@ -377,6 +387,22 @@ def predict(fitres: dict, home: int, away: int, neutral: bool) -> dict | None:
         home_ppp = mu + (th["adj_o"] - mu) + (ta["adj_d"] - mu) + h * venue
         away_ppp = mu + (ta["adj_o"] - mu) + (th["adj_d"] - mu) - h * venue
     hp, ap = home_ppp * poss / 100, away_ppp * poss / 100
+    if P.conf_scale != 1.0 or P.dog_bonus:
+        # split the margin into the home edge and the neutral-court gap, adjust, rebuild
+        if fitres.get("scale") == "log":
+            nh = th["adj_o"] * ta["adj_d"] / mu * poss / 100
+            na = ta["adj_o"] * th["adj_d"] / mu * poss / 100
+        else:
+            nh = (mu + (th["adj_o"] - mu) + (ta["adj_d"] - mu)) * poss / 100
+            na = (mu + (ta["adj_o"] - mu) + (th["adj_d"] - mu)) * poss / 100
+        gap = nh - na
+        edge = (hp - ap) - gap
+        if conference:
+            gap *= P.conf_scale
+        if not neutral and P.dog_bonus:
+            edge += P.dog_bonus * min(max(-gap / P.dog_span, 0.0), 1.0)
+        total = hp + ap
+        hp, ap = (total + gap + edge) / 2, (total - gap - edge) / 2
     return {"home_pts": hp, "away_pts": ap, "poss": poss,
             "home_win_prob": phi((hp - ap) / fitres["sigma"])}
 
@@ -496,7 +522,8 @@ def write_predictions(conn, sid, div, today: dt.date):
     if not fit_dates:
         return
     cache = {}
-    q = """SELECT g.game_id, g.date, g.home_id, g.away_id, COALESCE(g.neutral,0) neutral, g.status
+    q = """SELECT g.game_id, g.date, g.home_id, g.away_id, COALESCE(g.neutral,0) neutral, g.status,
+                  COALESCE(g.is_conference,0) is_conference
            FROM games g
            JOIN team_seasons th ON th.team_id=g.home_id AND th.season_id=g.season_id
            JOIN team_seasons ta ON ta.team_id=g.away_id AND ta.season_id=g.season_id
@@ -511,7 +538,8 @@ def write_predictions(conn, sid, div, today: dt.date):
         ds = fit_dates[i]
         if ds not in cache:
             cache[ds] = load_fit(conn, sid, div, ds)
-        p = predict(cache[ds], g["home_id"], g["away_id"], bool(g["neutral"]))
+        p = predict(cache[ds], g["home_id"], g["away_id"], bool(g["neutral"]),
+                    bool(g["is_conference"]))
         if not p:
             continue
         frozen = g["date"] < today.isoformat() or g["status"] == "final"

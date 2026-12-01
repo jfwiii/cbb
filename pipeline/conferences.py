@@ -42,7 +42,7 @@ def simulate_conference(members: list[int], wins: dict, losses: dict, remaining:
     if remaining:
         probs = []
         for g in remaining:
-            p = predict(fit, g["home_id"], g["away_id"], bool(g["neutral"])) if fit else None
+            p = predict(fit, g["home_id"], g["away_id"], bool(g["neutral"]), True) if fit else None
             probs.append(p["home_win_prob"] if p else 0.5)
             games_left[g["home_id"]] += 1
             games_left[g["away_id"]] += 1

@@ -193,7 +193,7 @@ def title_stakes(conn, sid: int, div: str, fit: dict, horizon: set[int], rng) ->
         ti = {t: i for i, t in enumerate(teams)}
         probs = []
         for g in games:
-            p = predict(fit, g["home_id"], g["away_id"], bool(g["neutral"]))
+            p = predict(fit, g["home_id"], g["away_id"], bool(g["neutral"]), True)
             probs.append(p["home_win_prob"] if p else 0.5)
         probs = np.array(probs)
         home_wins = rng.random((SIMS, len(games))) < probs           # (S, G)
