@@ -1,0 +1,33 @@
+# D2/D3 tip-time development: fetch schools' schedule pages and keep them as an artifact.
+# Read-only: no database, no publish. The nightly pipeline will use pipeline/tips.py directly
+# once the parsers are settled.
+name: tipcheck
+
+on:
+  workflow_dispatch:
+    inputs:
+      teams:
+        description: "Comma-separated team slugs"
+        type: string
+        default: "christian-bros,harding,lyon,dean-college,neb-kearney,winston-salem,bentley,cal-st-dom-hills,st-edwards,ccny,minn-morris,truman,bluefield-st,sewanee,frostburg-st,bard"
+
+permissions:
+  contents: read
+
+jobs:
+  sample:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+      - run: pip install -r requirements.txt
+      - run: python -m pipeline.tips sample --teams "${{ inputs.teams }}" --out work/tips
+      - uses: actions/upload-artifact@v4
+        with:
+          name: tips-${{ github.run_id }}
+          path: work/tips
+          if-no-files-found: warn
