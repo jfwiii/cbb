@@ -161,6 +161,11 @@ def cmd_nightly(args) -> int:
     for d in daterange(w0, ahead):
         enrich_espn(conn, f, d, st)
     repair_jerseys(conn, client, log=log)
+    try:   # D2/D3 tip times from the home team's own schedule page (Phase 5)
+        from . import tips
+        tips.check(conn, config.season_for(today), today, days=3, log=log)
+    except Exception as e:
+        st.errors.append(f"tip-time check failed: {type(e).__name__}: {e}")
     return finish(conn, f, st, args, "nightly", run_id, t0, w0, w1)
 
 

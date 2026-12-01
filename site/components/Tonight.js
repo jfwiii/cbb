@@ -39,7 +39,7 @@ function WatchCard({ g }) {
         <Tags tags={g.tags} max={3} />
       </div>
       <div className="wmeta">
-        <span>{final ? "FINAL" : g.status === "live" ? "LIVE" : tipET(g.tip)}{g.tv ? ` · ${g.tv}` : ""}{g.neutral ? " · neutral" : ""}</span>
+        <span>{final ? "FINAL" : g.status === "live" ? "LIVE" : tipET(g.tip)}{!final && g.status !== "live" && g.tip_src === "school" ? <span title="Time from the home team's schedule page (ncaa.com lists a different time)" style={{ color: "var(--gold)" }}>*</span> : null}{g.tv ? ` · ${g.tv}` : ""}{g.neutral ? " · neutral" : ""}</span>
         {fav ? <span className="muted">{(fav[0] === "home" ? g.home : g.away).name} {pct0(fav[1])}{g.poss ? ` · ${Math.round(g.poss)} poss` : ""}</span> : g.crossover ? <span className="muted">Crossover · records only</span> : null}
         <Link href={`/game/?id=${g.id}`} className="tlink" style={{ color: "var(--gold)" }}>Matchup ›</Link>
         {c ? (

@@ -410,6 +410,21 @@ def team_json(conn, site, sid, div, t, teams, rec, conf_rec, cur, frow, ft, fr, 
     })
 
 
+_SCHOOL_TIPS = {}
+
+
+def school_tips(conn) -> set:
+    """Game ids whose tip time comes from the home team's own schedule page (pipeline/tips.py)."""
+    key = id(conn)
+    if key not in _SCHOOL_TIPS:
+        try:
+            _SCHOOL_TIPS[key] = {r[0] for r in conn.execute(
+                "SELECT game_id FROM tip_checks WHERE differs=1")}
+        except sqlite3.OperationalError:
+            _SCHOOL_TIPS[key] = set()
+    return _SCHOOL_TIPS[key]
+
+
 def tonight(conn, sid, d: dt.date, teams, rec) -> dict:
     games = []
     for g in conn.execute(
@@ -433,6 +448,7 @@ def tonight(conn, sid, d: dt.date, teams, rec) -> dict:
                     "pts": pts, "pred": r1(pred)}
         games.append({
             "id": g["game_id"], "tip": g["tipoff_utc"], "status": g["status"],
+            "tip_src": "school" if g["game_id"] in school_tips(conn) else None,
             "neutral": g["neutral"], "tv": g["broadcast"], "conf_game": g["is_conference"],
             "crossover": g["crossover"], "type": g["game_type"], "venue": g["venue"],
             "home": side(h, g["home_id"], g["home_score"], g["h_rk"], g["home_pts"]),
@@ -504,7 +520,8 @@ def game_detail(conn, sid, g, teams, rec, div_ctx, players) -> dict | None:
                               "t": r1(v["adj_t"]), "t_rk": v["rank_t"], "n": len(ctx["cur"])}
         return out
 
-    out = {"id": g["id"], "date": None, "tip": g["tip"], "status": g["status"], "tv": g["tv"],
+    out = {"id": g["id"], "date": None, "tip": g["tip"], "tip_src": g.get("tip_src"),
+           "status": g["status"], "tv": g["tv"],
            "venue": g["venue"], "neutral": g["neutral"], "conf_game": g["conf_game"],
            "crossover": g["crossover"], "home_win_prob": g["home_win_prob"], "poss": g["poss"],
            "watch": g["watch"], "components": g["components"], "tags": g["tags"],
