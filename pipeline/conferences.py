@@ -15,10 +15,11 @@ from pathlib import Path
 import numpy as np
 
 from . import config
-from .names import conf_name, conf_region, conf_short, team_towns
+from .names import conf_mid, conf_name, conf_region, conf_short, team_towns
 from .ratings import MODEL_VERSION, load_fit, predict
 
 SIMS = 10_000
+CO_FAVORITE_GAP = 0.015
 LEADER_MIN_PCT = 40.0
 
 
@@ -124,7 +125,13 @@ def build(conn, site: Path, sid: int, factor_result: dict, players: dict) -> lis
             avg = float(np.mean([cur[t]["adj_em"] for t in rated]))
             best = max(rated, key=lambda t: cur[t]["adj_em"])
             worst = min(rated, key=lambda t: cur[t]["adj_em"])
-            fav = max(ts, key=lambda t: (sim[t]["title"], cur.get(t, {}).get("adj_em", -99)))
+            # Title odds within Monte Carlo noise of the leader (10,000 runs: about +/-0.5 points
+            # each, so 1.5 points between two teams) make co-favorites, best-rated first.
+            by_odds = sorted(ts, key=lambda t: (-sim[t]["title"], -cur.get(t, {}).get("adj_em", -99)))
+            top = sim[by_odds[0]]["title"]
+            favs = sorted([t for t in by_odds if top - sim[t]["title"] < CO_FAVORITE_GAP and sim[t]["title"] > 0],
+                          key=lambda t: -cur.get(t, {}).get("adj_em", -99)) or by_odds[:1]
+            fav = favs[0]
             standings = []
             for t in ts:
                 v = cur.get(t)
@@ -148,7 +155,8 @@ def build(conn, site: Path, sid: int, factor_result: dict, players: dict) -> lis
                 "asof": ds,
                 "avg_em": r1(avg), "sims": SIMS, "remaining_games": len(remaining.get(c, [])),
                 "standings": standings})
-            conf_rows.append({"conf": c, "name": names[c], "short": conf_short(c), "teams": len(ts),
+            conf_rows.append({"conf": c, "name": names[c], "mid": conf_mid(c), "short": conf_short(c),
+                              "teams": len(ts),
                               "avg_em": r1(avg),
                               "best": {"slug": teams[best]["slug"], "name": teams[best]["name"],
                                        "em": r1(cur[best]["adj_em"])},
@@ -156,6 +164,8 @@ def build(conn, site: Path, sid: int, factor_result: dict, players: dict) -> lis
                                         "em": r1(cur[worst]["adj_em"])},
                               "favorite": {"slug": teams[fav]["slug"], "name": teams[fav]["name"],
                                            "title": sim[fav]["title"]},
+                              "favorites": [{"slug": teams[t]["slug"], "name": teams[t]["name"],
+                                             "title": sim[t]["title"]} for t in favs],
                               "remaining_games": len(remaining.get(c, []))})
         conf_rows.sort(key=lambda x: -x["avg_em"])
         for i, r in enumerate(conf_rows, 1):
@@ -188,8 +198,9 @@ def build(conn, site: Path, sid: int, factor_result: dict, players: dict) -> lis
                     "apg": r1(p["ast"] / g),
                     "rim_pct": r1(p.get("rim_pct")), "mid_pct": r1(p.get("mid_pct")),
                     "rim_share": r1(p.get("rim_share")), "fd40": r1(p.get("fd40")),
-                    "on_net": r1(p.get("on_net")), "onoff": r1(p.get("onoff")),
-                    "on_poss": p.get("on_poss")})
+                    "on_net": r1(p.get("on_net")), "off_net": r1(p.get("off_net")),
+                    "onoff": r1(p.get("onoff")), "on_poss": p.get("on_poss"),
+                    "off_poss": p.get("off_poss")})
         _w(site / f"players/{div}.json", {"season": sid, "div": div, "asof": ds,
                                           "min_pct": LEADER_MIN_PCT, "players": board})
         files.append(f"players/{div}.json ({len(board)} qualified)")

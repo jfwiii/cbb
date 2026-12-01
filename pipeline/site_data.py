@@ -19,7 +19,7 @@ from pathlib import Path
 from . import config
 from .factors import FACTORS
 from .players import season_players
-from .names import conf_name, conf_region, conf_short, team_towns
+from .names import conf_mid, conf_name, conf_region, conf_short, team_towns
 from .ratings import MODEL_VERSION
 
 LOGO = "https://www.ncaa.com/sites/default/files/images/logos/schools/bgl/{slug}.svg"
@@ -77,6 +77,7 @@ def build(conn: sqlite3.Connection, site: Path, sid: int, factor_result: dict) -
         v["conf_short"] = conf_short(v["conf_id"])
         v["conf_full"] = conf_name(v["conf_id"])
         v["region"] = conf_region(v["conf_id"])
+        v["conf_mid"] = conf_mid(v["conf_id"])
     rec = collections.defaultdict(lambda: [0, 0])
     conf_rec = collections.defaultdict(lambda: [0, 0])
     for g in conn.execute("SELECT home_id, away_id, home_score, away_score, is_conference "
@@ -141,7 +142,7 @@ def build(conn: sqlite3.Connection, site: Path, sid: int, factor_result: dict) -
             rows.append({
                 "id": t, "slug": tm["slug"], "name": tm["name"], "conf": tm["conf_id"],
                 "conf_short": tm["conf_short"], "conf_name": tm["conf_full"], "town": tm["town"],
-                "region": tm["region"], "w": rec[t][0], "l": rec[t][1], "cw": conf_rec[t][0], "cl": conf_rec[t][1],
+                "conf_mid": tm["conf_mid"], "region": tm["region"], "w": rec[t][0], "l": rec[t][1], "cw": conf_rec[t][0], "cl": conf_rec[t][1],
                 "rk": v["rank_em"], "em": r1(v["adj_em"]), "o": r1(v["adj_o"]),
                 "o_rk": v["rank_o"], "d": r1(v["adj_d"]), "d_rk": v["rank_d"],
                 "t": r1(v["adj_t"]), "t_rk": v["rank_t"],
@@ -368,6 +369,8 @@ def team_json(conn, site, sid, div, t, teams, rec, conf_rec, cur, frow, ft, fr, 
                   "blk", "tov", "pf", "rim_a", "rim_m", "jumper_a", "jumper_m", "on_poss",
                   "off_poss", "g_pbp"):
             row[k] = p[k]
+        row["onoff_split"] = None if p.get("on_ortg") is None or p.get("off_ortg") is None else \
+            [r1(p["on_ortg"]), r1(p["on_drtg"]), r1(p["off_ortg"]), r1(p["off_drtg"])]
         pl.append(row)
 
     _w(site / f"teams/{tm['slug']}.json", {
@@ -416,8 +419,8 @@ def tonight(conn, sid, d: dt.date, teams, rec) -> dict:
         def side(tm, tid, pts, rk, pred):
             return {"slug": tm.get("slug"), "name": tm.get("name"), "div": tm.get("division"),
                     "conf": tm.get("conf_id"), "conf_short": tm.get("conf_short"),
-                    "conf_name": tm.get("conf_full"), "town": tm.get("town"),
-                    "w": rec[tid][0], "l": rec[tid][1], "rk": rk,
+                    "conf_name": tm.get("conf_full"), "conf_mid": tm.get("conf_mid"),
+                    "town": tm.get("town"), "w": rec[tid][0], "l": rec[tid][1], "rk": rk,
                     "pts": pts, "pred": r1(pred)}
         games.append({
             "id": g["game_id"], "tip": g["tipoff_utc"], "status": g["status"],

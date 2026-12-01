@@ -20,7 +20,7 @@ function Side({ s, other, final }) {
     <div className="row">
       <DivPill div={s.div} />
       <span className={`tm ${won ? "win" : ""}`}><TeamLink slug={s.slug} name={s.name} /></span>
-      <span className="meta">{s.rk ? `#${s.rk} · ` : ""}{s.w}-{s.l}{s.conf ? <> · <ConfName short={s.conf_short} name={s.conf_name} conf={s.conf} /></> : ""}{s.town ? <span className="town">{s.town}</span> : null}</span>
+      <span className="meta">{s.rk ? `#${s.rk} · ` : ""}{s.w}-{s.l}{s.conf ? <> · <ConfName short={s.conf_short} name={s.conf_name} mid={s.conf_mid} conf={s.conf} /></> : ""}{s.town ? <span className="town">{s.town}</span> : null}</span>
       <span className={`pts ${won ? "win" : ""}`}>{final ? s.pts : s.pred != null ? <span className="muted">{Math.round(s.pred)}</span> : ""}</span>
     </div>
   );

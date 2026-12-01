@@ -4,12 +4,25 @@ import { f1, useData } from "@/lib/data";
 import { BetaBadge, CsvButton, DivTabs, Loading, TeamLink, Th } from "@/components/ui";
 import { confLabel } from "@/components/ConferencesView";
 
-const COLS = [
-  ["ppg", "PPG"], ["rpg", "RPG"], ["apg", "APG"], ["min_pct", "Min%"], ["ortg", "ORtg", "Player ORtg"], ["usg", "Usg%"],
-  ["efg", "eFG%"], ["ts", "TS%"], ["orb_pct", "ORB%"], ["drb_pct", "DRB%"], ["ast_pct", "AST%", "Player AST%"],
-  ["tov_pct", "TOV%", "Player TOV%"], ["blk_pct", "BLK%"], ["stl_pct", "STL%"], ["tp_pct", "3P%", "3P% · 2P% · FT%"], ["tpar", "3PAr"], ["ft_pct", "FT%", "3P% · 2P% · FT%"],
-  ["rim_pct", "Rim%"], ["rim_share", "Rim share"], ["mid_pct", "Mid%"], ["fd40", "FD/40"], ["onoff", "On−Off"],
-];
+const C = {
+  ppg: ["ppg", "PPG"], rpg: ["rpg", "RPG"], apg: ["apg", "APG"], min_pct: ["min_pct", "Min%"],
+  ortg: ["ortg", "ORtg", "Player ORtg"], usg: ["usg", "Usg%"], efg: ["efg", "eFG%"], ts: ["ts", "TS%"],
+  orb_pct: ["orb_pct", "ORB%"], drb_pct: ["drb_pct", "DRB%"], ast_pct: ["ast_pct", "AST%", "Player AST%"],
+  tov_pct: ["tov_pct", "TOV%", "Player TOV%"], blk_pct: ["blk_pct", "BLK%"], stl_pct: ["stl_pct", "STL%"],
+  fc40: ["fc40", "FC/40"], tp_pct: ["tp_pct", "3P%", "3P% · 2P% · FT%"], tpar: ["tpar", "3PAr"],
+  ft_pct: ["ft_pct", "FT%", "3P% · 2P% · FT%"], ftr: ["ftr", "FTr"], rim_pct: ["rim_pct", "Rim%"],
+  rim_share: ["rim_share", "Rim share"], mid_pct: ["mid_pct", "Mid%"], fd40: ["fd40", "FD/40"],
+  on_net: ["on_net", "Net on"], off_net: ["off_net", "Net off"], onoff: ["onoff", "On−Off"],
+};
+const GROUPS = {
+  "Overview": ["ppg", "rpg", "apg", "min_pct", "ortg", "usg", "efg", "ts"],
+  "Shooting": ["efg", "ts", "rim_pct", "rim_share", "mid_pct", "tp_pct", "tpar", "ft_pct", "ftr"],
+  "Playmaking & boards": ["usg", "ast_pct", "tov_pct", "orb_pct", "drb_pct"],
+  "Defense": ["drb_pct", "blk_pct", "stl_pct", "fc40"],
+  "On/off & fouls": ["min_pct", "fd40", "on_net", "off_net", "onoff"],
+};
+const ALL = Object.keys(C).map((k) => C[k]);
+const SIGNED = { on_net: true, off_net: true, onoff: true };
 const CLASSES = ["Fr", "So", "Jr", "Sr", "Gr"];
 
 export default function PlayersView({ div }) {
@@ -25,6 +38,8 @@ export default function PlayersView({ div }) {
 
 function Board({ div, d }) {
   const [sort, setSort] = useState(["ppg", -1]);
+  const [group, setGroup] = useState("Overview");
+  const COLS = GROUPS[group].map((k) => C[k]);
   const [conf, setConf] = useState("");
   const [region, setRegion] = useState("");
   const [cls, setCls] = useState("");
@@ -58,8 +73,11 @@ function Board({ div, d }) {
         <select className="tsel" value={pos} onChange={(e) => setPos(e.target.value)}><option value="">All positions</option>{["G", "F", "C"].map((c) => <option key={c}>{c}</option>)}</select>
         <span className="spacer" />
         <span className="lbl">{rows.length === 500 ? "Top 500 shown" : `${rows.length} players`}</span>
-        <CsvButton filename={`${div}-players.csv`} header={["Player", "Team", "Conf", "Cls", "Pos", "G", ...COLS.map(([, l]) => l)]}
-          rows={() => rows.map((p) => [p.name, p.team, p.conf, p.cls, p.pos, p.g, ...COLS.map(([k]) => p[k])])} />
+        <CsvButton filename={`${div}-players.csv`} header={["Player", "Team", "Conf", "Cls", "Pos", "G", ...ALL.map(([, l]) => l)]}
+          rows={() => rows.map((p) => [p.name, p.team, p.conf, p.cls, p.pos, p.g, ...ALL.map(([k]) => p[k])])} />
+      </div>
+      <div className="fbtns" style={{ marginBottom: 10 }}>
+        {Object.keys(GROUPS).map((g) => <button key={g} className={`fb ${group === g ? "on" : ""}`} onClick={() => setGroup(g)}>{g}</button>)}
       </div>
       <div className="tw"><table>
         <thead><tr>
@@ -72,7 +90,11 @@ function Board({ div, d }) {
             <td className="name sticky">{p.name}{p.no != null && p.no !== "" ? <span className="rk">#{p.no}</span> : null}</td>
             <td className="tl"><TeamLink slug={p.slug} name={p.team} /> <span className="rk" title={p.town || ""}>{p.conf_short || ""}</span></td>
             <td className="tl muted">{p.cls || ""}</td><td className="tl muted">{p.pos || ""}</td><td>{p.g}</td>
-            {COLS.map(([k]) => <td key={k} title={k === "onoff" && p.on_poss != null ? `${p.on_poss} possessions on the floor` : undefined}>{k === "onoff" && p[k] != null ? (p[k] > 0 ? "+" : "") + f1(p[k]) : f1(p[k])}</td>)}
+            {COLS.map(([k]) => {
+              const oo = SIGNED[k];
+              const small = oo && p[k] != null && Math.min(p.on_poss ?? 0, p.off_poss ?? 0) < 150;
+              return <td key={k} className={small ? "muted" : undefined} title={oo && p.on_poss != null ? `${p.on_poss} possessions on the floor, ${p.off_poss} off` : undefined}>{oo && p[k] != null ? (p[k] > 0 ? "+" : "") + f1(p[k]) : f1(p[k])}</td>;
+            })}
           </tr>))}
         </tbody>
       </table></div>

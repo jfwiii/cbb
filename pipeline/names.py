@@ -16,7 +16,8 @@ def conferences() -> dict[str, dict]:
     if not CONF_FILE.exists():
         return {}
     with open(CONF_FILE, newline="") as fh:
-        return {r["conf_id"]: {"short": r["short"], "name": r["name"], "region": r.get("region") or None}
+        return {r["conf_id"]: {"short": r["short"], "name": r["name"], "mid": r.get("mid") or None,
+                               "region": r.get("region") or None}
                 for r in csv.DictReader(fh)}
 
 
@@ -30,6 +31,12 @@ def conf_name(conf_id: str | None) -> str | None:
     if not conf_id:
         return None
     return conferences().get(conf_id, {}).get("name") or conf_id.upper()
+
+
+def conf_mid(conf_id: str | None) -> str | None:
+    """Middle-length name for tables ("Mid-America IAA"); the full name when it's short."""
+    c = conferences().get(conf_id or "", {})
+    return c.get("mid") or c.get("name")
 
 
 def conf_region(conf_id: str | None) -> str | None:

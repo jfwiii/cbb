@@ -112,8 +112,9 @@ export function Tags({ tags, max, detail }) {
 }
 
 /** Conference label: short on narrow screens, full name on wide ones. */
-export function ConfName({ short, name, conf }) {
+export function ConfName({ short, name, mid, conf }) {
   const s = short || (conf || "").toUpperCase();
-  if (!name || name === s) return <span>{s}</span>;
-  return <span title={name}><span className="narrow-only">{s}</span><span className="wide-only">{name}</span></span>;
+  const wide = mid || name;
+  if (!wide || wide === s) return <span title={name && name !== s ? name : undefined}>{s}</span>;
+  return <span title={name}><span className="narrow-only">{s}</span><span className="wide-only">{wide}</span></span>;
 }

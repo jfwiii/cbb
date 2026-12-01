@@ -53,7 +53,7 @@ GLOSSARY = [
     ("Transition", "Transition share", "FGA within 8 seconds of winning the ball (defensive rebound or steal), as a share of FGA"),
     ("Trans eFG%", "Transition eFG%", "eFG% on transition shots"),
     ("FD/40", "Fouls drawn per 40", "Fouls drawn × 40 / minutes, in games whose play-by-play lists who drew each foul"),
-    ("On", "On-floor net rating", "Team points scored minus allowed per 100 possessions with the player on the floor"),
-    ("Off", "Off-floor net rating", "Team points scored minus allowed per 100 possessions with the player on the bench"),
-    ("On−Off", "On/off", "On − Off. Possessions are the team's, split by minutes; hover for the sample. Uses games whose substitutions replay cleanly"),
+    ("Net on", "On-floor net rating", "Team points scored minus allowed per 100 possessions with the player on the floor"),
+    ("Net off", "Off-floor net rating", "Team points scored minus allowed per 100 possessions with the player on the bench"),
+    ("On−Off", "On/off", "Net on − net off: how much better (or worse) the team does with the player on the floor. Possessions are the team's, split by minutes; needs 40+ possessions each way, and figures under 150 are greyed. Uses games whose substitutions replay cleanly. Reflects teammates and opponents too, and is noisy until late in the season"),
 ]

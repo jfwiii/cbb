@@ -13,6 +13,7 @@ import collections
 import sqlite3
 
 ZONES = ("rim", "jumper", "three")
+ONOFF_MIN_POSS = 40
 
 
 def _pct(m, a):
@@ -70,8 +71,8 @@ def player_stats(conn: sqlite3.Connection, sid: int) -> dict[tuple[int, int], di
             off["pa"] += r["opp_pts"] - r["on_pa"]
         d = out.setdefault(key, {})
 
-        def rtg(c, k):
-            return 100 * c[k] / c["poss"] if c["poss"] >= 1 else None
+        def rtg(c, k):       # too few possessions on (or off) the floor to say anything
+            return 100 * c[k] / c["poss"] if c["poss"] >= ONOFF_MIN_POSS else None
         on_net = None if rtg(on, "pf") is None else rtg(on, "pf") - rtg(on, "pa")
         off_net = None if rtg(off, "pf") is None else rtg(off, "pf") - rtg(off, "pa")
         d.update({

@@ -14,8 +14,9 @@ const BOX = [["pts", "PTS"], ["oreb", "OREB"], ["dreb", "DREB"], ["ast", "AST"],
 const PBP = [
   ["min_pct", "Min%"], ["rim_share", "Rim share"], ["rim_pct", "Rim%"], ["mid_share", "Mid share"],
   ["mid_pct", "Mid%"], ["tp_pct", "3P%", "3P% · 2P% · FT%"], ["fd40", "FD/40"],
-  ["on_net", "On"], ["off_net", "Off"], ["onoff", "On−Off"],
+  ["on_net", "Net on"], ["off_net", "Net off"], ["onoff", "On−Off"],
 ];
+const ordinal = (n) => n + (n % 100 >= 11 && n % 100 <= 13 ? "th" : ["th", "st", "nd", "rd"][n % 10] || "th");
 const VIEWS = ["Advanced", "Shooting & on/off", "Per 40", "Per game", "Totals"];
 const MADE_ATT = { rim_pct: ["rim_m", "rim_a"], mid_pct: ["jumper_m", "jumper_a"], tp_pct: ["tpm", "tpa"] };
 
@@ -157,16 +158,18 @@ export default function PlayerTable({ players, team, usageRef }) {
         const v = val(p, k);
         const pc = adv && Array.isArray(p[k]) ? p[k][1] : null;
         const ma = MADE_ATT[k] && view === "Shooting & on/off" ? `${p[MADE_ATT[k][0]] ?? 0}-${p[MADE_ATT[k][1]] ?? 0}` : null;
-        const onoffTip = (k === "on_net" || k === "off_net" || k === "onoff") && p.on_poss != null ? `${p.on_poss} possessions on, ${p.off_poss} off` : null;
-        const tip = [pc != null ? `${Math.round(pc)}th pct among qualified ${team.div.toUpperCase()} players` : null, ma, onoffTip].filter(Boolean).join(" · ");
+        const isOO = k === "on_net" || k === "off_net" || k === "onoff";
+        const sp = p.onoff_split;
+        const onoffTip = isOO && p.on_poss != null ? `Team with him: ${sp ? `${sp[0]} scored / ${sp[1]} allowed per 100` : "—"} (${p.on_poss} poss) · without: ${sp ? `${sp[2]} / ${sp[3]}` : "—"} (${p.off_poss} poss)` : null;
+        const small = isOO && v != null && Math.min(p.on_poss ?? 0, p.off_poss ?? 0) < 150;
+        const tip = [pc != null ? `${ordinal(Math.round(pc))} percentile among qualified ${team.div.toUpperCase()} players` : null, ma, onoffTip].filter(Boolean).join(" · ");
         const shown = v == null ? "—" : (k === "on_net" || k === "off_net" || k === "onoff") ? (v > 0 ? "+" : "") + Number(v).toFixed(1) : Number(v).toFixed(digits);
-        return <td key={k} style={{ background: pc != null ? pctColor(pc, SHADE) : undefined }} title={tip || undefined}>{shown}{ma ? <span className="ma">{ma}</span> : null}</td>;
+        return <td key={k} className={small ? "muted" : undefined} style={{ background: pc != null && !small ? pctColor(pc, SHADE) : undefined }} title={tip || undefined}>{shown}{ma ? <span className="ma">{ma}</span> : null}</td>;
       })}
     </tr>
   );
   return (
     <>
-      {view === "Advanced" ? <Scatter players={players} usageRef={usageRef} div={team.div} /> : null}
       <div className="tbl-ctrl">
         <div className="fbtns">{VIEWS.map((v) => <button key={v} className={`fb ${view === v ? "on" : ""}`} onClick={() => { setView(v); setSort([v === "Advanced" || v === "Shooting & on/off" ? "min_pct" : "pts", -1]); }}>{v}</button>)}</div>
         <span className="lbl">{view === "Shooting & on/off" ? "From play-by-play: games that reconcile to the box score. On/off: hover for possessions." : `Shading: percentile among ${team.div.toUpperCase()} players with ≥40% of minutes`}</span>
@@ -189,6 +192,7 @@ export default function PlayerTable({ players, team, usageRef }) {
           {showBench && bench.map((p) => <Row key={p.name} p={p} />)}
         </tbody>
       </table></div>
+      {view === "Advanced" ? <div style={{ marginTop: 16 }}><Scatter players={players} usageRef={usageRef} div={team.div} /></div> : null}
     </>
   );
 }

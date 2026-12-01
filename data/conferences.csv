@@ -1,101 +1,101 @@
-conf_id,short,name,region
-acc,ACC,Atlantic Coast Conference,
-america-east,America East,America East Conference,
-american,American,American Athletic Conference,
-asun,ASUN,ASUN Conference,
-atlantic-10,A-10,Atlantic 10 Conference,
-big-12,Big 12,Big 12 Conference,
-big-east,Big East,Big East Conference,
-big-sky,Big Sky,Big Sky Conference,
-big-south,Big South,Big South Conference,
-big-ten,Big Ten,Big Ten Conference,
-big-west,Big West,Big West Conference,
-caa,CAA,Coastal Athletic Association,
-cusa,C-USA,Conference USA,
-horizon,Horizon,Horizon League,
-ivy-league,Ivy,Ivy League,
-mac,MAC,Mid-American Conference,
-meac,MEAC,Mid-Eastern Athletic Conference,
-metro,MAAC,Metro Atlantic Athletic Conference,
-mountain-west,Mountain West,Mountain West Conference,
-mvc,MVC,Missouri Valley Conference,
-nec,NEC,Northeast Conference,
-ovc,OVC,Ohio Valley Conference,
-pac-12,Pac-12,Pac-12 Conference,
-patriot,Patriot,Patriot League,
-sec,SEC,Southeastern Conference,
-socon,SoCon,Southern Conference,
-southland,Southland,Southland Conference,
-summit-league,Summit,Summit League,
-sun-belt,Sun Belt,Sun Belt Conference,
-swac,SWAC,Southwestern Athletic Conference,
-uac-,UAC,United Athletic Conference,
-wcc,WCC,West Coast Conference,
-cacc,CACC,Central Atlantic Collegiate Conference,East
-ccaa,CCAA,California Collegiate Athletic Association,West
-ciaa,CIAA,Central Intercollegiate Athletic Association,Atlantic
-conference-carolinas,Carolinas,Conference Carolinas,Southeast
-dii-independent,DII Ind.,DII Independents,
-ecc,ECC,East Coast Conference,East
-g-mac,G-MAC,Great Midwest Athletic Conference,Midwest
-gac,GAC,Great American Conference,Central
-gliac,GLIAC,Great Lakes Intercollegiate Athletic Conference,Midwest
-glvc,GLVC,Great Lakes Valley Conference,Midwest
-great-northwest,GNAC,Great Northwest Athletic Conference,West
-gulf-south,Gulf South,Gulf South Conference,South
-lone-star,Lone Star,Lone Star Conference,South Central
-mec,MEC,Mountain East Conference,Atlantic
-mid-america-intercollegiate,MIAA,Mid-America Intercollegiate Athletics Association,Central
-ne10,NE10,Northeast-10 Conference,East
-nsic,NSIC,Northern Sun Intercollegiate Conference,Central
-pacwest,PacWest,Pacific West Conference,West
-peach-belt,Peach Belt,Peach Belt Conference,Southeast
-psac,PSAC,Pennsylvania State Athletic Conference,Atlantic
-rmac,RMAC,Rocky Mountain Athletic Conference,South Central
-sac,SAC,South Atlantic Conference,Southeast
-siac,SIAC,Southern Intercollegiate Athletic Conference,South
-sunshine-state,Sunshine State,Sunshine State Conference,South
-amcc,AMCC,Allegheny Mountain Collegiate Conference,
-american-rivers,A-R-C,American Rivers Conference,
-asc,ASC,American Southwest Conference,
-atlantic-east,Atlantic East,Atlantic East Conference,
-c2c,C2C,Coast to Coast Athletic Conference,
-cciw,CCIW,College Conference of Illinois and Wisconsin,
-ccs,CCS,Collegiate Conference of the South,
-centennial,Centennial,Centennial Conference,
-cne,CNE,Conference of New England,
-cunyac,CUNYAC,City University of New York Athletic Conference,
-diii-independent,DIII Ind.,DIII Independents,
-empire-8,Empire 8,Empire 8,
-great-northeast,GNAC,Great Northeast Athletic Conference,
-hcac,HCAC,Heartland Collegiate Athletic Conference,
-landmark,Landmark,Landmark Conference,
-liberty-league,Liberty,Liberty League,
-little-east,Little East,Little East Conference,
-mac-commonwealth,MAC Commonwealth,Middle Atlantic Conferences – Commonwealth,
-mac-freedom,MAC Freedom,Middle Atlantic Conferences – Freedom,
-mascac,MASCAC,Massachusetts State Collegiate Athletic Conference,
-miac,MIAC,Minnesota Intercollegiate Athletic Conference,
-michigan-intercol. ath. assn.,MIAA,Michigan Intercollegiate Athletic Association,
-mwc,Midwest,Midwest Conference,
-nacc,NACC,Northern Athletics Collegiate Conference,
-ncac,NCAC,North Coast Athletic Conference,
-nescac,NESCAC,New England Small College Athletic Conference,
-newmac,NEWMAC,New England Women's and Men's Athletic Conference,
-njac,NJAC,New Jersey Athletic Conference,
-north-atlantic,NAC,North Atlantic Conference,
-nwc,NWC,Northwest Conference,
-oac,OAC,Ohio Athletic Conference,
-odac,ODAC,Old Dominion Athletic Conference,
-pac,PAC,Presidents' Athletic Conference,
-saa,SAA,Southern Athletic Association,
-scac,SCAC,Southern Collegiate Athletic Conference,
-sciac,SCIAC,Southern California Intercollegiate Athletic Conference,
-skyline,Skyline,Skyline Conference,
-sliac,SLIAC,St. Louis Intercollegiate Athletic Conference,
-sunyac,SUNYAC,State University of New York Athletic Conference,
-uaa,UAA,University Athletic Association,
-umac,UMAC,Upper Midwest Athletic Conference,
-united-east,United East,United East Conference,
-usa-south,USA South,USA South Athletic Conference,
-wiac,WIAC,Wisconsin Intercollegiate Athletic Conference,
+conf_id,short,name,mid,region
+acc,ACC,Atlantic Coast Conference,,
+america-east,America East,America East Conference,,
+american,American,American Athletic Conference,American Athletic,
+asun,ASUN,ASUN Conference,,
+atlantic-10,A-10,Atlantic 10 Conference,,
+big-12,Big 12,Big 12 Conference,,
+big-east,Big East,Big East Conference,,
+big-sky,Big Sky,Big Sky Conference,,
+big-south,Big South,Big South Conference,,
+big-ten,Big Ten,Big Ten Conference,,
+big-west,Big West,Big West Conference,,
+caa,CAA,Coastal Athletic Association,Coastal AA,
+cusa,C-USA,Conference USA,,
+horizon,Horizon,Horizon League,,
+ivy-league,Ivy,Ivy League,,
+mac,MAC,Mid-American Conference,,
+meac,MEAC,Mid-Eastern Athletic Conference,Mid-Eastern AC,
+metro,MAAC,Metro Atlantic Athletic Conference,Metro Atlantic AC,
+mountain-west,Mountain West,Mountain West Conference,,
+mvc,MVC,Missouri Valley Conference,,
+nec,NEC,Northeast Conference,,
+ovc,OVC,Ohio Valley Conference,,
+pac-12,Pac-12,Pac-12 Conference,,
+patriot,Patriot,Patriot League,,
+sec,SEC,Southeastern Conference,,
+socon,SoCon,Southern Conference,,
+southland,Southland,Southland Conference,,
+summit-league,Summit,Summit League,,
+sun-belt,Sun Belt,Sun Belt Conference,,
+swac,SWAC,Southwestern Athletic Conference,Southwestern AC,
+uac-,UAC,United Athletic Conference,,
+wcc,WCC,West Coast Conference,,
+cacc,CACC,Central Atlantic Collegiate Conference,Central Atlantic CC,East
+ccaa,CCAA,California Collegiate Athletic Association,California CAA,West
+ciaa,CIAA,Central Intercollegiate Athletic Association,Central IAA,Atlantic
+conference-carolinas,Carolinas,Conference Carolinas,,Southeast
+dii-independent,DII Ind.,DII Independents,,
+ecc,ECC,East Coast Conference,,East
+g-mac,G-MAC,Great Midwest Athletic Conference,Great Midwest AC,Midwest
+gac,GAC,Great American Conference,,Central
+gliac,GLIAC,Great Lakes Intercollegiate Athletic Conference,Great Lakes IAC,Midwest
+glvc,GLVC,Great Lakes Valley Conference,Great Lakes Valley,Midwest
+great-northwest,GNAC,Great Northwest Athletic Conference,Great Northwest AC,West
+gulf-south,Gulf South,Gulf South Conference,,South
+lone-star,Lone Star,Lone Star Conference,,South Central
+mec,MEC,Mountain East Conference,,Atlantic
+mid-america-intercollegiate,MIAA,Mid-America Intercollegiate Athletics Association,Mid-America IAA,Central
+ne10,NE10,Northeast-10 Conference,,East
+nsic,NSIC,Northern Sun Intercollegiate Conference,Northern Sun IC,Central
+pacwest,PacWest,Pacific West Conference,,West
+peach-belt,Peach Belt,Peach Belt Conference,,Southeast
+psac,PSAC,Pennsylvania State Athletic Conference,Pennsylvania State AC,Atlantic
+rmac,RMAC,Rocky Mountain Athletic Conference,Rocky Mountain AC,South Central
+sac,SAC,South Atlantic Conference,,Southeast
+siac,SIAC,Southern Intercollegiate Athletic Conference,Southern IAC,South
+sunshine-state,Sunshine State,Sunshine State Conference,,South
+amcc,AMCC,Allegheny Mountain Collegiate Conference,Allegheny Mountain CC,
+american-rivers,A-R-C,American Rivers Conference,,
+asc,ASC,American Southwest Conference,American Southwest,
+atlantic-east,Atlantic East,Atlantic East Conference,,
+c2c,C2C,Coast to Coast Athletic Conference,Coast to Coast AC,
+cciw,CCIW,College Conference of Illinois and Wisconsin,CCIW,
+ccs,CCS,Collegiate Conference of the South,CC of the South,
+centennial,Centennial,Centennial Conference,,
+cne,CNE,Conference of New England,,
+cunyac,CUNYAC,City University of New York Athletic Conference,CUNY Athletic Conference,
+diii-independent,DIII Ind.,DIII Independents,,
+empire-8,Empire 8,Empire 8,,
+great-northeast,GNAC,Great Northeast Athletic Conference,Great Northeast AC,
+hcac,HCAC,Heartland Collegiate Athletic Conference,Heartland CAC,
+landmark,Landmark,Landmark Conference,,
+liberty-league,Liberty,Liberty League,,
+little-east,Little East,Little East Conference,,
+mac-commonwealth,MAC Commonwealth,Middle Atlantic Conferences – Commonwealth,MAC Commonwealth,
+mac-freedom,MAC Freedom,Middle Atlantic Conferences – Freedom,MAC Freedom,
+mascac,MASCAC,Massachusetts State Collegiate Athletic Conference,Massachusetts State CAC,
+miac,MIAC,Minnesota Intercollegiate Athletic Conference,Minnesota IAC,
+michigan-intercol. ath. assn.,MIAA,Michigan Intercollegiate Athletic Association,Michigan IAA,
+mwc,Midwest,Midwest Conference,,
+nacc,NACC,Northern Athletics Collegiate Conference,Northern Athletics CC,
+ncac,NCAC,North Coast Athletic Conference,North Coast AC,
+nescac,NESCAC,New England Small College Athletic Conference,NESCAC,
+newmac,NEWMAC,New England Women's and Men's Athletic Conference,NEWMAC,
+njac,NJAC,New Jersey Athletic Conference,New Jersey AC,
+north-atlantic,NAC,North Atlantic Conference,,
+nwc,NWC,Northwest Conference,,
+oac,OAC,Ohio Athletic Conference,,
+odac,ODAC,Old Dominion Athletic Conference,Old Dominion AC,
+pac,PAC,Presidents' Athletic Conference,Presidents' AC,
+saa,SAA,Southern Athletic Association,Southern AA,
+scac,SCAC,Southern Collegiate Athletic Conference,Southern CAC,
+sciac,SCIAC,Southern California Intercollegiate Athletic Conference,Southern California IAC,
+skyline,Skyline,Skyline Conference,,
+sliac,SLIAC,St. Louis Intercollegiate Athletic Conference,St. Louis IAC,
+sunyac,SUNYAC,State University of New York Athletic Conference,SUNY Athletic Conference,
+uaa,UAA,University Athletic Association,University AA,
+umac,UMAC,Upper Midwest Athletic Conference,Upper Midwest AC,
+united-east,United East,United East Conference,,
+usa-south,USA South,USA South Athletic Conference,USA South,
+wiac,WIAC,Wisconsin Intercollegiate Athletic Conference,Wisconsin IAC,
