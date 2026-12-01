@@ -1,23 +1,33 @@
-# D2/D3 tip-time development: fetch schools' schedule pages and keep them as an artifact.
-# Read-only: no database, no publish. The nightly pipeline will use pipeline/tips.py directly
-# once the parsers are settled.
+# D2/D3 tip times, development and spot checks. Read-only: nothing is saved or published.
+#   sample: fetch the listed teams' schedule pages and describe them in the log
+#   check:  compare upcoming D2/D3 home games with schools' pages (dry run) and log differences
 name: tipcheck
 
 on:
   workflow_dispatch:
     inputs:
+      mode:
+        type: choice
+        options: [check, sample]
+        default: check
       teams:
-        description: "Comma-separated team slugs"
+        description: "sample: comma-separated team slugs"
         type: string
-        default: "christian-bros,harding,lyon,dean-college,neb-kearney,winston-salem,bentley,cal-st-dom-hills,st-edwards,ccny,minn-morris,truman,bluefield-st,sewanee,frostburg-st,bard"
+        default: "harding,christian-bros"
+      days:
+        description: "check: days ahead"
+        type: string
+        default: "7"
 
 permissions:
   contents: read
 
 jobs:
-  sample:
+  run:
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    timeout-minutes: 30
+    env:
+      GH_TOKEN: ${{ github.token }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
@@ -25,9 +35,10 @@ jobs:
           python-version: "3.12"
           cache: pip
       - run: pip install -r requirements.txt
-      - run: python -m pipeline.tips sample --teams "${{ inputs.teams }}" --out work/tips
-      - uses: actions/upload-artifact@v4
-        with:
-          name: tips-${{ github.run_id }}
-          path: work/tips
-          if-no-files-found: warn
+      - if: inputs.mode == 'sample'
+        run: python -m pipeline.tips sample --teams "${{ inputs.teams }}" --out work/tips
+      - if: inputs.mode == 'check'
+        run: |
+          mkdir -p work
+          gh release download db-latest -p cbb.sqlite.gz -D work && gunzip -f work/cbb.sqlite.gz
+          python -m pipeline.tips check --db work/cbb.sqlite --days "${{ inputs.days }}" --dry-run

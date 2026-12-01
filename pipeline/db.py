@@ -153,6 +153,14 @@ CREATE TABLE IF NOT EXISTS pbp_player_game (
   PRIMARY KEY (game_id, player_id)
 );
 
+-- D2/D3 tip times checked against the home team's schedule page (pipeline/tips.py)
+CREATE TABLE IF NOT EXISTS tip_checks (
+  game_id INTEGER PRIMARY KEY REFERENCES games(game_id),
+  ncaa_utc TEXT, school_utc TEXT, school_local TEXT, zone TEXT, url TEXT,
+  differs INTEGER,                        -- 1: the school's time is used
+  checked_at TEXT
+);
+
 CREATE TABLE IF NOT EXISTS game_quality (
   game_id INTEGER PRIMARY KEY REFERENCES games(game_id),
   has_box INTEGER,                        -- both team boxes present
