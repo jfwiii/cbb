@@ -3,6 +3,7 @@ import { useMemo, useState } from "react";
 import { f1, useData } from "@/lib/data";
 import { BetaBadge, CsvButton, DivTabs, Loading, TeamLink, Th } from "@/components/ui";
 import { confLabel } from "@/components/ConferencesView";
+import { ScatterChart } from "@/components/charts";
 
 const C = {
   ppg: ["ppg", "PPG"], rpg: ["rpg", "RPG"], apg: ["apg", "APG"], min_pct: ["min_pct", "Min%"],
@@ -98,6 +99,28 @@ function Board({ div, d }) {
           </tr>))}
         </tbody>
       </table></div>
+      {group === "Shooting" ? <Finishing rows={rows} div={div} /> : null}
     </>
+  );
+}
+
+
+function Finishing({ rows, div }) {
+  const pool = rows.filter((p) => (p.rim_a || 0) >= 20 && p.rim_pct != null && p.rim_share != null);
+  if (pool.length < 5) return null;
+  const top = new Set([...pool].filter((p) => p.rim_a >= 40).sort((a, b) => b.rim_pct - a.rim_pct).slice(0, 8).map((p) => p.name + p.slug));
+  const avg = (k) => pool.reduce((a, p) => a + p[k], 0) / pool.length;
+  const pts = pool.map((p) => ({
+    key: p.name + p.slug, x: p.rim_share, y: p.rim_pct, label: p.name,
+    tone: top.has(p.name + p.slug) ? "mid" : undefined,
+    tip: `${p.name} (${p.team}): ${p.rim_m}-${p.rim_a} at the rim (${p.rim_pct}%), ${p.rim_share}% of his shots`,
+  }));
+  return (
+    <div className="panel" style={{ marginTop: 16 }}>
+      <h3>Finishing <span className="lbl">FG% at the rim (↑) against share of shots taken there (→) · players shown in the table with 20+ rim attempts · labelled: best finishers with 40+ attempts · dashed = average</span></h3>
+      <ScatterChart points={pts} xLabel="Rim share" yLabel="Rim FG%" xStep={10} yStep={10}
+        xFmt={(v) => `${v}%`} yFmt={(v) => `${v}%`} refX={avg("rim_share")} refY={avg("rim_pct")} labelMid />
+      <div className="legend">Follows the filters above (division, region, conference, class, position, search). Hover a dot for the player.</div>
+    </div>
   );
 }

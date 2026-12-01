@@ -41,7 +41,7 @@ def player_stats(conn: sqlite3.Connection, sid: int) -> dict[tuple[int, int], di
         out[(r["team_id"], r["player_id"])] = {
             "g_pbp": r["g_pbp"],
             "rim_a": r["rim_a"], "rim_m": r["rim_m"], "jumper_a": r["jumper_a"],
-            "jumper_m": r["jumper_m"],
+            "jumper_m": r["jumper_m"], "three_a": r["three_a"], "three_m": r["three_m"],
             "rim_pct": _pct(r["rim_m"], r["rim_a"]), "mid_pct": _pct(r["jumper_m"], r["jumper_a"]),
             "rim_share": _pct(r["rim_a"], known), "mid_share": _pct(r["jumper_a"], known),
             "fd40": 40 * r["fd"] / r["fd_min"] if r["fd"] is not None and r["fd_min"] else None,

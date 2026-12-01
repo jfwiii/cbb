@@ -241,6 +241,13 @@ def build(conn: sqlite3.Connection, site: Path, sid: int, factor_result: dict) -
                 for k, hb in pkeys.items() if hb is not None}
         usage_ref = usage_line([p for p in div_players if p["ortg"] is not None])
         shoot = division_shooting(shooting_all, cur)
+        if shoot:
+            _w(site / f"shooting/{div}.json", {"season": sid, "div": div, "teams": [
+                {"slug": teams[t]["slug"], "name": teams[t]["name"], "conf": teams[t]["conf_id"],
+                 "conf_short": teams[t]["conf_short"],
+                 **{k: s["off"][k][0] for k in ("rim_share", "three_share", "rim_pct", "three_pct")}}
+                for t, s in shoot.items()]})
+            files.append(f"shooting/{div}.json")
         div_ctx[div] = {"cur": cur, "frow": frow, "fr": fr, "ft": ft, "meta": meta,
                         "usage_ref": usage_ref}
         for t in cur:
@@ -366,7 +373,8 @@ def team_json(conn, site, sid, div, t, teams, rec, conf_rec, cur, frow, ft, fr, 
             pc = ppct.get(k, {}).get(p["player_id"])
             row[k] = [r1(p[k]), pc[1] if pc else None]
         for k in ("pts", "fgm", "fga", "tpm", "tpa", "ftm", "fta", "oreb", "dreb", "ast", "stl",
-                  "blk", "tov", "pf", "rim_a", "rim_m", "jumper_a", "jumper_m", "on_poss",
+                  "blk", "tov", "pf", "rim_a", "rim_m", "jumper_a", "jumper_m", "three_a",
+                  "three_m", "on_poss",
                   "off_poss", "g_pbp"):
             row[k] = p[k]
         row["onoff_split"] = None if p.get("on_ortg") is None or p.get("off_ortg") is None else \

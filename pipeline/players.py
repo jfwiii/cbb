@@ -127,7 +127,8 @@ def season_players(conn: sqlite3.Connection, sid: int) -> dict[int, list[dict]]:
         players[p["team_id"]].append(p)
     # Phase 5 play-by-play stats: shot zones, fouls drawn, on/off
     from .pbp_season import player_stats
-    PBP_KEYS = ("g_pbp", "rim_a", "rim_m", "jumper_a", "jumper_m", "rim_pct", "mid_pct",
+    PBP_KEYS = ("g_pbp", "rim_a", "rim_m", "jumper_a", "jumper_m", "three_a", "three_m",
+                "rim_pct", "mid_pct",
                 "rim_share", "mid_share", "fd40", "on_poss", "off_poss", "on_ortg", "on_drtg",
                 "on_net", "off_ortg", "off_drtg", "off_net", "onoff")
     try:

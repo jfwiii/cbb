@@ -5,6 +5,7 @@ import { f1, fmtDate, pct0, signed, tipET, useData } from "@/lib/data";
 import { BetaBadge, CsvButton, DivPill, Loading, PercentileChip, Sparkline, TeamLink, Th, ValRank } from "@/components/ui";
 import { FACTORS } from "@/components/FactorsView";
 import PlayerTable from "@/components/PlayerTable";
+import { ScatterChart } from "@/components/charts";
 
 const TABS = ["Overview", "Four Factors", "Players", "Schedule"];
 
@@ -105,7 +106,26 @@ const SHOT_ROWS = [
   ["Transition", "trans_share", "trans_efg", "Transition", "Trans eFG%"],
 ];
 
-function ShootingPanels({ s, div }) {
+function ShotMap({ team }) {
+  const st = useData(`shooting/${team.div}.json`);
+  if (!st.data) return null;
+  const rows = st.data.teams;
+  const avg = (k) => rows.reduce((a, r) => a + (r[k] || 0), 0) / rows.filter((r) => r[k] != null).length;
+  const pts = rows.map((r) => ({
+    key: r.slug, x: r.rim_share, y: r.three_share, label: r.name,
+    tone: r.slug === team.slug ? "hi" : r.conf && r.conf === team.conf ? "mid" : undefined,
+    tip: `${r.name}: ${r.rim_share}% of shots at the rim (${r.rim_pct}% FG), ${r.three_share}% from three (${r.three_pct}%)`,
+  }));
+  return (
+    <div className="panel" style={{ marginTop: 14 }}>
+      <h3>Shot profile vs. {team.div.toUpperCase()} <span className="lbl">share of shots at the rim (→) and from three (↑) · <span style={{ color: "var(--gold)" }}>●</span> {team.name} · <span style={{ color: "var(--blue)" }}>●</span> {team.conf_short || "conference"} · dashed = division average</span></h3>
+      <ScatterChart points={pts} xLabel="Rim share" yLabel="3P share" xStep={5} yStep={5}
+        xFmt={(v) => `${v}%`} yFmt={(v) => `${v}%`} refX={avg("rim_share")} refY={avg("three_share")} labelMid />
+    </div>
+  );
+}
+
+function ShootingPanels({ s, div, team }) {
   if (!s) return null;
   const Panel = ({ side, title }) => (
     <div className="panel">
@@ -136,6 +156,7 @@ function ShootingPanels({ s, div }) {
         <Panel side="def" title="Defense" />
       </div>
       <div className="legend">At the rim: layups, dunks and tip-ins. Transition: shots within 8 seconds of a defensive rebound or steal. Shares use shots whose type is known. Defensive ranks favour allowing a lower FG%.</div>
+      {team ? <ShotMap team={team} /> : null}
     </>
   );
 }
@@ -207,7 +228,7 @@ function FactorsTab({ d }) {
           return <div key={k} className="stat"><div className="k">{l}</div><div className="v">{f1(v)}{rk ? <span className="rk">{rk}</span> : null}</div>{p != null ? <PercentileChip p={p} /> : null}</div>;
         })}
       </div>
-      <ShootingPanels s={d.shooting} div={d.team.div} />
+      <ShootingPanels s={d.shooting} div={d.team.div} team={d.team} />
     </>
   );
 }

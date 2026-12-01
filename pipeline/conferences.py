@@ -198,6 +198,7 @@ def build(conn, site: Path, sid: int, factor_result: dict, players: dict) -> lis
                     "apg": r1(p["ast"] / g),
                     "rim_pct": r1(p.get("rim_pct")), "mid_pct": r1(p.get("mid_pct")),
                     "rim_share": r1(p.get("rim_share")), "fd40": r1(p.get("fd40")),
+                    "rim_a": p.get("rim_a"), "rim_m": p.get("rim_m"),
                     "on_net": r1(p.get("on_net")), "off_net": r1(p.get("off_net")),
                     "onoff": r1(p.get("onoff")), "on_poss": p.get("on_poss"),
                     "off_poss": p.get("off_poss")})

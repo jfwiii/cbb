@@ -156,3 +156,10 @@ tbody tr:nth-child(even) td.sticky { background: #161f2e; } tbody tr:nth-child(o
 .tag-detail { font-family: 'Outfit', sans-serif; font-size: 12px; color: var(--t2); margin: 4px 0 0; }
 .tag-detail b { color: var(--t1); font-weight: 600; }
 td .ma { display: block; font-size: 9.5px; color: var(--t3); line-height: 1.1; }
+.diet { display: grid; gap: 6px; }
+.diet-row { display: grid; grid-template-columns: 150px 1fr 70px; align-items: center; gap: 10px; font-size: 13px; }
+.diet-name { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.diet-bar { display: flex; height: 20px; border-radius: 3px; overflow: hidden; background: var(--surf); }
+.diet-seg { display: flex; align-items: center; justify-content: center; font-family: 'DM Mono', monospace; font-size: 11px; color: #0b1020; }
+.diet-n { font-family: 'DM Mono', monospace; font-size: 11px; color: var(--t3); text-align: right; }
+@media (max-width: 640px) { .diet-row { grid-template-columns: 100px 1fr 54px; } }

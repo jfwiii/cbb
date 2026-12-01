@@ -2,6 +2,7 @@
 import { useMemo, useState } from "react";
 import { f1, pctColor, SHADE } from "@/lib/data";
 import { CsvButton, Th } from "@/components/ui";
+import { ShotDiet } from "@/components/charts";
 
 const ADV = [
   ["min_pct", "Min%"], ["ortg", "ORtg", "Player ORtg"], ["usg", "Usg%"], ["shots", "%Shots"], ["floor", "Floor%"],
@@ -172,7 +173,7 @@ export default function PlayerTable({ players, team, usageRef }) {
     <>
       <div className="tbl-ctrl">
         <div className="fbtns">{VIEWS.map((v) => <button key={v} className={`fb ${view === v ? "on" : ""}`} onClick={() => { setView(v); setSort([v === "Advanced" || v === "Shooting & on/off" ? "min_pct" : "pts", -1]); }}>{v}</button>)}</div>
-        <span className="lbl">{view === "Shooting & on/off" ? "From play-by-play: games that reconcile to the box score. On/off: hover for possessions." : `Shading: percentile among ${team.div.toUpperCase()} players with ≥40% of minutes`}</span>
+        {adv ? <span className="lbl">Shading: percentile among {team.div.toUpperCase()} players with ≥40% of minutes</span> : null}
         <span className="spacer" />
         <CsvButton filename={`${team.slug}-players-${view.toLowerCase().replace(/ /g, "")}.csv`} header={["Player", "Cls", "Pos", "G", ...cols.map(([, l]) => l)]} rows={csv} />
       </div>
@@ -193,6 +194,7 @@ export default function PlayerTable({ players, team, usageRef }) {
         </tbody>
       </table></div>
       {view === "Advanced" ? <div style={{ marginTop: 16 }}><Scatter players={players} usageRef={usageRef} div={team.div} /></div> : null}
+      {view === "Shooting & on/off" ? <div style={{ marginTop: 16 }}><ShotDiet players={rotation} /></div> : null}
     </>
   );
 }

@@ -1,0 +1,126 @@
+"use client";
+// Small SVG charts shared by team and player pages (same look as the usage chart).
+
+const AX = { fill: "var(--t3)", fontSize: 12, fontFamily: "DM Mono" };
+
+function ticks(lo, hi, step) {
+  const out = [];
+  for (let v = Math.ceil(lo / step) * step; v <= hi + 1e-9; v += step) out.push(v);
+  return out;
+}
+
+/** Scatter of points {key, x, y, label?, tone?: "hi" | "mid" | undefined, tip?}.
+ *  Highlighted points ("hi") are drawn last and labelled; "mid" points are emphasised and
+ *  labelled only when `labelMid`. Dashed lines mark `refX` / `refY` (e.g. division averages). */
+export function ScatterChart({ points, xLabel, yLabel, xStep = 10, yStep = 10, xFmt = (v) => v,
+  yFmt = (v) => v, refX, refY, height = 320, labelMid = false, pad = 2 }) {
+  const pts = points.filter((p) => p.x != null && p.y != null);
+  if (pts.length < 3) return null;
+  const W = 1000, H = height, L = 50, R = 18, T = 18, B = 36;
+  const xs = pts.map((p) => p.x), ys = pts.map((p) => p.y);
+  const x0 = Math.min(...xs) - pad, x1 = Math.max(...xs) + pad;
+  const y0 = Math.min(...ys) - pad, y1 = Math.max(...ys) + pad;
+  const X = (v) => L + ((v - x0) / (x1 - x0)) * (W - L - R);
+  const Y = (v) => H - B - ((v - y0) / (y1 - y0)) * (H - T - B);
+  const order = [...pts].sort((a, b) => (a.tone === "hi") - (b.tone === "hi") || (a.tone === "mid") - (b.tone === "mid"));
+  const labels = pts.filter((p) => p.label && (p.tone === "hi" || (labelMid && p.tone === "mid")));
+  // Greedy label placement: highlighted point first, then the rest; each label takes the
+  // candidate spot around its dot that overlaps least with labels and emphasised dots.
+  const placed = [];
+  const dots = labels.map((p) => ({ x: X(p.x), y: Y(p.y), r: p.tone === "hi" ? 7 : 5 }));
+  const hit = (a, b) => !(a.x2 < b.x1 || b.x2 < a.x1 || a.y2 < b.y1 || b.y2 < a.y1);
+  const spot = (p) => {
+    const cx = X(p.x), cy = Y(p.y), w = p.label.length * 7.1, g = 9;
+    const cands = [[cx + g, cy + 4, "start"], [cx - g, cy + 4, "end"], [cx, cy - g - 2, "middle"],
+      [cx, cy + g + 12, "middle"], [cx + g, cy - g, "start"], [cx - g, cy - g, "end"],
+      [cx + g, cy + g + 8, "start"], [cx - g, cy + g + 8, "end"],
+      [cx + g, cy - 2 * g - 4, "start"], [cx - g, cy - 2 * g - 4, "end"],
+      [cx + g, cy + 2 * g + 12, "start"], [cx - g, cy + 2 * g + 12, "end"],
+      [cx, cy - 2 * g - 12, "middle"], [cx, cy + 2 * g + 22, "middle"]];
+    let best = null;
+    cands.forEach(([x, y, anchor], k) => {
+      const x1 = anchor === "start" ? x : anchor === "end" ? x - w : x - w / 2;
+      const r = { x1, x2: x1 + w, y1: y - 11, y2: y + 3 };
+      let cost = k * 0.01;
+      if (r.x1 < L || r.x2 > W - R || r.y1 < T || r.y2 > H - B) cost += 50;
+      placed.forEach((q) => { if (hit(r, q)) cost += 100; });
+      dots.forEach((d) => { if (hit(r, { x1: d.x - d.r, x2: d.x + d.r, y1: d.y - d.r, y2: d.y + d.r })) cost += 8; });
+      if (!best || cost < best.cost) best = { cost, x, y, anchor, r };
+    });
+    if (best.cost >= 100 && p.tone !== "hi") return null;   // no clean spot: hover still works
+    placed.push(best.r);
+    return { x: best.x, y: best.y, anchor: best.anchor, dx: 0 };
+  };
+  labels.sort((a, b) => (b.tone === "hi") - (a.tone === "hi"));
+  return (
+    <svg width="100%" viewBox={`0 0 ${W} ${H}`} role="img" aria-label={`${yLabel} against ${xLabel}`}>
+      {ticks(y0, y1, yStep).map((v) => (
+        <g key={"y" + v}>
+          <line x1={L} x2={W - R} y1={Y(v)} y2={Y(v)} stroke="#22324a" />
+          <text x={L - 8} y={Y(v) + 4} textAnchor="end" {...AX}>{yFmt(v)}</text>
+        </g>
+      ))}
+      {ticks(x0, x1, xStep).map((v) => <text key={"x" + v} x={X(v)} y={H - B + 18} textAnchor="middle" {...AX}>{xFmt(v)}</text>)}
+      <text x={W - R} y={H - 4} textAnchor="end" {...AX}>{xLabel} →</text>
+      <text x={L} y={T - 5} {...AX}>{yLabel} ↑</text>
+      {refX != null ? <line x1={X(refX)} x2={X(refX)} y1={T} y2={H - B} stroke="var(--t3)" strokeDasharray="5 5" /> : null}
+      {refY != null ? <line x1={L} x2={W - R} y1={Y(refY)} y2={Y(refY)} stroke="var(--t3)" strokeDasharray="5 5" /> : null}
+      {order.map((p) => (
+        <circle key={p.key} cx={X(p.x)} cy={Y(p.y)} r={p.tone === "hi" ? 7 : p.tone === "mid" ? 5 : 3.5}
+          fill={p.tone === "hi" ? "var(--gold)" : p.tone === "mid" ? "var(--blue)" : "var(--t3)"}
+          fillOpacity={p.tone ? 0.85 : 0.35} stroke={p.tone === "hi" ? "var(--t1)" : "none"}>
+          <title>{p.tip || p.label}</title>
+        </circle>
+      ))}
+      {labels.map((p) => {
+        const s = spot(p);
+        if (!s) return null;
+        return <text key={"l" + p.key} x={s.x + s.dx} y={s.y} textAnchor={s.anchor} fontSize="13"
+          fontFamily="Outfit" fill={p.tone === "hi" ? "var(--gold)" : "var(--t1)"}>{p.label}</text>;
+      })}
+    </svg>
+  );
+}
+
+const ZONE_COLORS = { rim: "var(--orange)", mid: "var(--t3)", three: "var(--blue)" };
+
+/** One stacked bar per player: share of shots at the rim, on 2-pt jumpers and from three,
+ *  with FG% printed in segments wide enough to hold it. */
+export function ShotDiet({ players }) {
+  const rows = players.map((p) => {
+    const z = { rim: [p.rim_m || 0, p.rim_a || 0], mid: [p.jumper_m || 0, p.jumper_a || 0],
+                three: [p.three_m || 0, p.three_a || 0] };
+    const n = z.rim[1] + z.mid[1] + z.three[1];
+    return { name: p.name, z, n };
+  }).filter((r) => r.n >= 10).sort((a, b) => b.n - a.n);
+  if (!rows.length) return null;
+  return (
+    <div className="panel" style={{ marginBottom: 14 }}>
+      <h3>Shot diet <span className="lbl">share of each player's shots by zone · FG% inside · players with 10+ shots</span></h3>
+      <div className="diet">
+        {rows.map((r) => (
+          <div key={r.name} className="diet-row">
+            <span className="diet-name">{r.name}</span>
+            <span className="diet-bar">
+              {["rim", "mid", "three"].map((k) => {
+                const [m, a] = r.z[k];
+                const w = (100 * a) / r.n;
+                if (!a) return null;
+                return (
+                  <span key={k} className="diet-seg" style={{ width: `${w}%`, background: ZONE_COLORS[k] }}
+                    title={`${k === "rim" ? "At the rim" : k === "mid" ? "2-pt jumpers" : "3-pointers"}: ${m}-${a} (${Math.round((100 * m) / a)}%), ${Math.round(w)}% of shots`}>
+                    {w >= 14 ? `${Math.round((100 * m) / a)}%` : ""}
+                  </span>
+                );
+              })}
+            </span>
+            <span className="diet-n">{r.n} FGA</span>
+          </div>
+        ))}
+      </div>
+      <div className="legend">
+        <span style={{ color: ZONE_COLORS.rim }}>■</span> at the rim · <span style={{ color: ZONE_COLORS.mid }}>■</span> 2-pt jumpers · <span style={{ color: ZONE_COLORS.three }}>■</span> 3-pointers. From play-by-play games.
+      </div>
+    </div>
+  );
+}
