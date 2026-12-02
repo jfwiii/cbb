@@ -8,7 +8,9 @@ export const DIVS = ["d1", "d2", "d3"];
 const cache = new Map();
 export function fetchJson(path) {
   if (!cache.has(path)) {
-    cache.set(path, fetch(`${DATA_BASE}/${path}`).then((r) => {
+    // "no-cache": revalidate with GitHub Pages each time (a 304 when unchanged), so a new
+    // nightly publish shows up at once instead of after the 10-minute browser cache.
+    cache.set(path, fetch(`${DATA_BASE}/${path}`, { cache: "no-cache" }).then((r) => {
       if (!r.ok) throw new Error(`${r.status} ${path}`);
       return r.json();
     }).catch((e) => { cache.delete(path); throw e; }));
