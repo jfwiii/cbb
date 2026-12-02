@@ -5,7 +5,7 @@ import { CsvButton, Th } from "@/components/ui";
 import { ShotDiet } from "@/components/charts";
 
 const ADV = [
-  ["min_pct", "Min%"], ["ortg", "ORtg", "Player ORtg"], ["usg", "Usg%"], ["shots", "%Shots"], ["floor", "Floor%"],
+  ["min_pct", "Min%"], ["bpm", "BPM"], ["ortg", "ORtg", "Player ORtg"], ["usg", "Usg%"], ["shots", "%Shots"], ["floor", "Floor%"],
   ["efg", "eFG%"], ["ts", "TS%"], ["orb_pct", "ORB%"], ["drb_pct", "DRB%"], ["ast_pct", "AST%", "Player AST%"],
   ["tov_pct", "TOV%", "Player TOV%"], ["blk_pct", "BLK%"], ["stl_pct", "STL%"], ["fc40", "FC/40"], ["ftr", "FTr"],
   ["ft_pct", "FT%", "3P% · 2P% · FT%"], ["twop_pct", "2P%", "3P% · 2P% · FT%"], ["tp_pct", "3P%", "3P% · 2P% · FT%"], ["tpar", "3PAr"],
@@ -163,8 +163,9 @@ export default function PlayerTable({ players, team, usageRef }) {
         const sp = p.onoff_split;
         const onoffTip = isOO && p.on_poss != null ? `${p.on_poss} possessions with him on the floor${sp ? ` · team without him: ${sp[2]} scored / ${sp[3]} allowed per 100 (${p.off_poss} poss)` : ""}` : null;
         const small = isOO && v != null && (p.on_poss ?? 0) < 150;
-        const tip = [pc != null ? `${ordinal(Math.round(pc))} percentile among qualified ${team.div.toUpperCase()} players` : null, ma, onoffTip].filter(Boolean).join(" · ");
-        const shown = v == null ? "—" : k === "on_net" ? (v > 0 ? "+" : "") + Number(v).toFixed(1) : Number(v).toFixed(digits);
+        const bpmTip = k === "bpm" && Array.isArray(p.obpm) && p.obpm[0] != null ? `OBPM ${p.obpm[0] > 0 ? "+" : ""}${p.obpm[0]} · DBPM ${p.dbpm[0] > 0 ? "+" : ""}${p.dbpm[0]}` : null;
+        const tip = [pc != null ? `${ordinal(Math.round(pc))} percentile among qualified ${team.div.toUpperCase()} players` : null, ma, onoffTip, bpmTip].filter(Boolean).join(" · ");
+        const shown = v == null ? "—" : (k === "on_net" || k === "bpm" || k === "obpm" || k === "dbpm") ? (v > 0 ? "+" : "") + Number(v).toFixed(1) : Number(v).toFixed(digits);
         return <td key={k} className={small ? "muted" : undefined} style={{ background: pc != null && !small ? pctColor(pc, SHADE) : undefined }} title={tip || undefined}>{shown}{ma ? <span className="ma">{ma}</span> : null}</td>;
       })}
     </tr>
@@ -177,7 +178,7 @@ export default function PlayerTable({ players, team, usageRef }) {
         <span className="spacer" />
         <CsvButton filename={`${team.slug}-players-${view.toLowerCase().replace(/ /g, "")}.csv`} header={["Player", "Cls", "Pos", "G", ...cols.map(([, l]) => l)]} rows={csv} />
       </div>
-      <div className="tw"><table>
+      <div className="tw"><table className={view === "Advanced" ? "dense" : undefined}>
         <thead><tr>
           <Th k="Player" left onClick={() => click("name")} sorted={sort[0] === "name"} dir={sort[1]} />
           <Th k="Cls" left /><Th k="Pos" left /><Th k="G" />

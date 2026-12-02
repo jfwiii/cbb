@@ -230,6 +230,11 @@ def build(conn: sqlite3.Connection, site: Path, sid: int, factor_result: dict) -
 
         # ---- team pages ----------------------------------------------------------
         frow = {r["id"]: r for r in frows}
+        # BPM-style rating (Phase 5), team-adjusted to the current ratings
+        from .bpm import compute as compute_bpm
+        compute_bpm(conn, sid, {t: players.get(t, []) for t in cur},
+                    {t: (v["adj_em"], v["adj_o"], v["adj_d"], div) for t, v in cur.items()},
+                    {div: meta["mu"]})
         div_players = [p for t in cur for p in players.get(t, [])
                        if p["min_pct"] >= LEADER_MIN_PCT]
         pkeys = {"ortg": True, "usg": None, "shots": None, "floor": True, "efg": True, "ts": True,
@@ -237,8 +242,9 @@ def build(conn: sqlite3.Connection, site: Path, sid: int, factor_result: dict) -
                  "blk_pct": True, "stl_pct": True, "fc40": False, "ftr": True, "ft_pct": True,
                  "twop_pct": True, "tp_pct": True, "tpar": None, "min_pct": None,
                  "rim_pct": True, "mid_pct": True, "rim_share": None, "fd40": True,
-                 "on_ortg": True, "on_drtg": False, "on_net": True}
-        ppct = {k: rank_pct({p["player_id"]: p[k] for p in div_players}, hb)
+                 "on_ortg": True, "on_drtg": False, "on_net": True,
+                 "bpm": True, "obpm": True, "dbpm": True}
+        ppct = {k: rank_pct({p["player_id"]: p.get(k) for p in div_players}, hb)
                 for k, hb in pkeys.items() if hb is not None}
         usage_ref = usage_line([p for p in div_players if p["ortg"] is not None])
         shoot = division_shooting(shooting_all, cur)
@@ -370,9 +376,9 @@ def team_json(conn, site, sid, div, t, teams, rec, conf_rec, cur, frow, ft, fr, 
         for k in ("min_pct", "ortg", "usg", "shots", "floor", "efg", "ts", "orb_pct", "drb_pct",
                   "ast_pct", "tov_pct", "blk_pct", "stl_pct", "fc40", "ftr", "ft_pct", "twop_pct",
                   "tp_pct", "tpar", "rim_pct", "mid_pct", "rim_share", "mid_share", "fd40",
-                  "on_ortg", "on_drtg", "on_net"):
+                  "on_ortg", "on_drtg", "on_net", "bpm", "obpm", "dbpm"):
             pc = ppct.get(k, {}).get(p["player_id"])
-            row[k] = [r1(p[k]), pc[1] if pc else None]
+            row[k] = [r1(p.get(k)), pc[1] if pc else None]
         for k in ("pts", "fgm", "fga", "tpm", "tpa", "ftm", "fta", "oreb", "dreb", "ast", "stl",
                   "blk", "tov", "pf", "rim_a", "rim_m", "jumper_a", "jumper_m", "three_a",
                   "three_m", "on_poss",

@@ -44,6 +44,9 @@ GLOSSARY = [
     ("BLK%", "Block %", "Blocks / opponent 2PA while on the floor"),
     ("STL%", "Steal %", "Steals / opponent possessions while on the floor"),
     ("FC/40", "Fouls committed per 40", "PF × 40 / minutes"),
+    ("BPM", "Box plus-minus", "Points per 100 possessions a player adds over an average player, from box-score stats valued by how they relate to team results, adjusted so a team's minutes-weighted total equals its adjusted margin. OBPM + DBPM"),
+    ("OBPM", "Offensive box plus-minus", "The offensive part of BPM: scoring efficiency and volume, offensive rebounds, assists, turnovers"),
+    ("DBPM", "Defensive box plus-minus", "The defensive part of BPM: defensive rebounds, steals, blocks, fouls, plus the team's defense the box score can't see, shared by minutes"),
     # Play-by-play (Phase 5): games whose play-by-play reconciles to the box score
     ("Rim%", "FG% at the rim", "Layups, dunks and tip-ins made / attempted"),
     ("Mid%", "FG% on 2-point jumpers", "2-point shots away from the rim made / attempted"),

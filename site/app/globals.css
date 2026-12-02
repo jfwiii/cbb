@@ -163,3 +163,5 @@ td .ma { display: block; font-size: 9.5px; color: var(--t3); line-height: 1.1; }
 .diet-seg { display: flex; align-items: center; justify-content: center; font-family: 'DM Mono', monospace; font-size: 11px; color: #0b1020; }
 .diet-n { font-family: 'DM Mono', monospace; font-size: 11px; color: var(--t3); text-align: right; }
 @media (max-width: 640px) { .diet-row { grid-template-columns: 100px 1fr 54px; } }
+table.dense tbody td { padding: 7px 6px; }
+table.dense thead th { padding-left: 6px; padding-right: 6px; letter-spacing: 0.6px; }

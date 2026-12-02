@@ -13,17 +13,18 @@ const C = {
   fc40: ["fc40", "FC/40"], tp_pct: ["tp_pct", "3P%", "3P% · 2P% · FT%"], tpar: ["tpar", "3PAr"],
   ft_pct: ["ft_pct", "FT%", "3P% · 2P% · FT%"], ftr: ["ftr", "FTr"], rim_pct: ["rim_pct", "Rim%"],
   rim_share: ["rim_share", "Rim share"], mid_pct: ["mid_pct", "Mid%"], fd40: ["fd40", "FD/40"],
+  bpm: ["bpm", "BPM"], obpm: ["obpm", "OBPM"], dbpm: ["dbpm", "DBPM"],
   on_ortg: ["on_ortg", "On ORtg"], on_drtg: ["on_drtg", "On DRtg"], on_net: ["on_net", "On net"],
 };
 const GROUPS = {
-  "Overview": ["ppg", "rpg", "apg", "min_pct", "ortg", "usg", "efg", "ts"],
+  "Overview": ["ppg", "rpg", "apg", "min_pct", "bpm", "ortg", "usg", "ts"],
   "Shooting": ["efg", "ts", "rim_pct", "rim_share", "mid_pct", "tp_pct", "tpar", "ft_pct", "ftr"],
   "Playmaking & boards": ["usg", "ast_pct", "tov_pct", "orb_pct", "drb_pct"],
   "Defense": ["drb_pct", "blk_pct", "stl_pct", "fc40"],
-  "On court & fouls": ["min_pct", "fd40", "on_ortg", "on_drtg", "on_net"],
+  "Impact": ["min_pct", "bpm", "obpm", "dbpm", "on_ortg", "on_drtg", "on_net", "fd40"],
 };
 const ALL = Object.keys(C).map((k) => C[k]);
-const SIGNED = { on_net: true };
+const SIGNED = { on_net: true, bpm: true, obpm: true, dbpm: true };
 const ONCOURT = { on_ortg: true, on_drtg: true, on_net: true };
 const CLASSES = ["Fr", "So", "Jr", "Sr", "Gr"];
 
@@ -39,7 +40,7 @@ export default function PlayersView({ div }) {
 }
 
 function Board({ div, d }) {
-  const [sort, setSort] = useState(["ppg", -1]);
+  const [sort, setSort] = useState(["bpm", -1]);
   const [group, setGroup] = useState("Overview");
   const COLS = GROUPS[group].map((k) => C[k]);
   const [conf, setConf] = useState("");
