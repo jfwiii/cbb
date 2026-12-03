@@ -190,18 +190,19 @@ function Players({ s }) {
   return (
     <div className="panel">
       <h3>{s.name}: key players</h3>
-      <table><thead><tr>
-        <th className="tl">Player</th><th className="tl">Cls</th><th>MIN</th><th>PTS</th><th>REB</th><th>AST</th><th title="Offensive rating (Oliver)">ORtg</th><th>Usg%</th><th>TS%</th>
+      <div className="tw" style={{ border: "none" }}><table><thead><tr>
+        <th className="tl">Player</th><th className="tl">Cls</th><Th k="BPM" /><th>MIN</th><th>PTS</th><th>REB</th><th>AST</th><th title="Offensive rating (Oliver)">ORtg</th><th>Usg%</th><th>TS%</th>
       </tr></thead><tbody>
         {s.players.map((p) => (
           <tr key={p.name}>
             <td className="name">{p.name}{p.no != null && p.no !== "" ? <span className="rk">#{p.no}</span> : null}</td>
             <td className="tl muted">{p.cls || ""}</td>
+            <td className="eff" title={p.obpm != null ? `OBPM ${p.obpm > 0 ? "+" : ""}${p.obpm} · DBPM ${p.dbpm > 0 ? "+" : ""}${p.dbpm}` : undefined}>{p.bpm == null ? "—" : `${p.bpm > 0 ? "+" : ""}${f1(p.bpm)}`}</td>
             <td>{f1(p.min)}</td><td>{f1(p.pts)}</td><td>{f1(p.reb)}</td><td>{f1(p.ast)}</td>
             <td>{f1(p.ortg)}</td><td>{f1(p.usg)}</td><td>{f1(p.ts)}</td>
           </tr>
         ))}
-      </tbody></table>
+      </tbody></table></div>
       <div className="legend">Season averages per game; top 6 by minutes.</div>
     </div>
   );

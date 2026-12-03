@@ -450,6 +450,7 @@ def tonight(conn, sid, d: dt.date, teams, rec) -> dict:
             return {"slug": tm.get("slug"), "name": tm.get("name"), "div": tm.get("division"),
                     "conf": tm.get("conf_id"), "conf_short": tm.get("conf_short"),
                     "conf_name": tm.get("conf_full"), "conf_mid": tm.get("conf_mid"),
+                    "region": tm.get("region"),
                     "town": tm.get("town"), "w": rec[tid][0], "l": rec[tid][1], "rk": rk,
                     "pts": pts, "pred": r1(pred)}
         games.append({
@@ -492,6 +493,7 @@ def key_players(plist: list[dict], n: int = 6) -> list[dict]:
                     "min": r1(p["min"] / g), "pts": r1(p["pts"] / g),
                     "reb": r1((p["oreb"] + p["dreb"]) / g), "ast": r1(p["ast"] / g),
                     "ortg": r1(p["ortg"]), "usg": r1(p["usg"]), "ts": r1(p["ts"]),
+                    "bpm": r1(p.get("bpm")), "obpm": r1(p.get("obpm")), "dbpm": r1(p.get("dbpm")),
                     "min_pct": r1(p["min_pct"])})
     return out
 

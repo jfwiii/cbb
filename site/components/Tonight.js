@@ -1,5 +1,5 @@
 "use client";
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { addDays, fmtDate, pct0, tipET, todayET, useData } from "@/lib/data";
@@ -93,9 +93,38 @@ export default function Tonight() {
 }
 
 function Slate({ data, div, minScore }) {
+  const [conf, setConf] = useState("");
+  const [region, setRegion] = useState("");
+  useEffect(() => { setConf(""); setRegion(""); }, [div]);
+  // teams in the chosen division on this date: their conferences and (D2) regions
+  const sides = useMemo(() => data.games.flatMap((g) => [g.home, g.away]).filter((s) => s.div === div), [data, div]);
+  const regions = useMemo(() => [...new Set(sides.map((s) => s.region).filter(Boolean))].sort(), [sides]);
+  const confs = useMemo(() => {
+    const m = new Map(sides.filter((s) => s.conf && (!region || s.region === region))
+      .map((s) => [s.conf, s.conf_short || s.conf.toUpperCase()]));
+    return [...m.entries()].sort((a, b) => a[1].localeCompare(b[1]));
+  }, [sides, region]);
+  const match = (s) => s.div === div && (!region || s.region === region) && (!conf || s.conf === conf);
   const games = useMemo(() => data.games.filter((g) =>
     (div === "all" || g.home.div === div || g.away.div === div) &&
-    (minScore === 0 || (g.watch ?? -1) >= minScore)), [data, div, minScore]);
-  if (!games.length) return <div className="disc">No games match.</div>;
-  return <div className="cards">{games.map((g) => <WatchCard key={g.id} g={g} />)}</div>;
+    (div === "all" || (!region && !conf) || match(g.home) || match(g.away)) &&
+    (minScore === 0 || (g.watch ?? -1) >= minScore)), [data, div, minScore, region, conf]);
+  return (
+    <>
+      {div !== "all" && (confs.length || regions.length) ? (
+        <div className="tbl-ctrl" style={{ marginTop: -4 }}>
+          {regions.length ? (
+            <select className="tsel" value={region} onChange={(e) => { setRegion(e.target.value); setConf(""); }} title="NCAA tournament region">
+              <option value="">All regions</option>{regions.map((r) => <option key={r}>{r}</option>)}
+            </select>
+          ) : null}
+          <select className="tsel" value={conf} onChange={(e) => setConf(e.target.value)}>
+            <option value="">All conferences</option>{confs.map(([c, l]) => <option key={c} value={c}>{l}</option>)}
+          </select>
+          <span className="lbl">{games.length} game{games.length === 1 ? "" : "s"}</span>
+        </div>
+      ) : null}
+      {games.length ? <div className="cards">{games.map((g) => <WatchCard key={g.id} g={g} />)}</div> : <div className="disc">No games match.</div>}
+    </>
+  );
 }
