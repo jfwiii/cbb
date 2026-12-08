@@ -3,7 +3,7 @@ import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { addDays, fmtDate, pct0, tipET, todayET, useData } from "@/lib/data";
-import { BetaBadge, ConfName, DivPill, Loading, Tags, TeamLink } from "@/components/ui";
+import { BetaBadge, ConfName, DivPill, Excite, Loading, Tags, TeamLink } from "@/components/ui";
 
 function Bar({ label, v, title }) {
   return (
@@ -41,7 +41,8 @@ function WatchCard({ g }) {
       <div className="wmeta">
         <span>{final ? "FINAL" : g.status === "live" ? "LIVE" : tipET(g.tip)}{!final && g.status !== "live" && g.tip_src === "school" ? <span title="Time from the home team's schedule page (ncaa.com lists a different time)" style={{ color: "var(--gold)" }}>*</span> : null}{g.tv ? ` · ${g.tv}` : ""}{g.neutral ? " · neutral" : ""}</span>
         {fav ? <span className="muted">{(fav[0] === "home" ? g.home : g.away).name} {pct0(fav[1])}{g.poss ? ` · ${Math.round(g.poss)} poss` : ""}</span> : g.crossover ? <span className="muted">Crossover · records only</span> : null}
-        <Link href={`/game/?id=${g.id}`} className="tlink" style={{ color: "var(--gold)" }}>Matchup ›</Link>
+        {final && g.excitement ? <span><Excite e={g.excitement} label /> <span className="muted" style={{ whiteSpace: "nowrap" }}>· Drama {g.excitement.drama} · Style {g.excitement.style}</span></span> : null}
+        <Link href={`/game/?id=${g.id}`} className="tlink" style={{ color: "var(--gold)" }}>{final ? "Result ›" : "Matchup ›"}</Link>
         {c ? (
           <div className="bars">
             <Bar label="Quality" v={c.close_good} title="Quality: how likely a close game is, weighted toward two good teams" />
@@ -67,7 +68,7 @@ export default function Tonight() {
     <>
       <div className="sh">
         <div className="st">{date === todayET() ? "Today's Games" : "Games"}<BetaBadge /></div>
-        <div className="sd">Every D1, D2 and D3 game ranked by Watch Score: quality, a close game between good teams (35%); style extremes (35%); and stakes (30%).</div>
+        <div className="sd">Every D1, D2 and D3 game ranked by Watch Score: quality, a close game between good teams (35%); style extremes (35%); and stakes (30%). Finals add Excitement, how the game actually played: drama and style, 50/50.</div>
       </div>
       <div className="datenav">
         <button className="fb" onClick={() => go(addDays(date, -1))}>◀ Prev</button>

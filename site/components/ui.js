@@ -90,6 +90,18 @@ export function DivTabs({ div, base }) {
   );
 }
 
+/** Post-game Excitement (0-100): Drama + Style, with the breakdown on hover. */
+export function excTitle(e) {
+  return `Excitement ${e.excitement}: Drama ${e.drama} (how much the result was in doubt) · Style ${e.style} (pace, scoring, threes, dunks, transition)` +
+    (e.lead_changes != null ? ` · ${e.lead_changes} lead change${e.lead_changes === 1 ? "" : "s"}` : "") +
+    (e.max_run ? ` · longest run ${e.max_run}-0` : "");
+}
+
+export function Excite({ e, label }) {
+  if (!e) return null;
+  return <span className="exc" title={excTitle(e)}>{label ? "Excitement " : "⚡"}{e.excitement}</span>;
+}
+
 /** Style tags: one pill per tag (⇄ = the pairing runs both ways); hover for the details. */
 export function Tags({ tags, max, detail }) {
   if (!tags?.length) return null;

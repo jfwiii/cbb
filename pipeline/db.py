@@ -136,7 +136,9 @@ CREATE TABLE IF NOT EXISTS pbp_game (
   fd_known INTEGER,                       -- the feed lists drawn fouls
   total_sec INTEGER,
   garbage_sec INTEGER,                    -- elapsed seconds when the game was decided (NULL: never)
-  timeline TEXT                           -- unused for now (kept NULL: too large to store)
+  timeline TEXT,                          -- unused for now (kept NULL: too large to store)
+  wp_swing REAL,                          -- Excitement inputs (NULL unless the score matches)
+  lead_changes INTEGER, runs INTEGER, max_run INTEGER, dunks INTEGER
 );
 CREATE TABLE IF NOT EXISTS pbp_team_game (
   game_id INTEGER NOT NULL, team_id INTEGER NOT NULL,
@@ -250,6 +252,10 @@ def _migrate(conn: sqlite3.Connection) -> None:
         conn.execute("DROP TABLE predictions")
     if "teams" in tables and "nickname" not in _columns(conn, "teams"):
         conn.execute("ALTER TABLE teams ADD COLUMN nickname TEXT")
+    if "pbp_game" in tables and "wp_swing" not in _columns(conn, "pbp_game"):
+        conn.execute("ALTER TABLE pbp_game ADD COLUMN wp_swing REAL")
+        for c in ("lead_changes", "runs", "max_run", "dunks"):
+            conn.execute(f"ALTER TABLE pbp_game ADD COLUMN {c} INTEGER")
 
 
 def connect(path: str | Path) -> sqlite3.Connection:

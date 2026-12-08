@@ -26,6 +26,7 @@ import argparse
 import collections
 import gzip
 import json
+import math
 import re
 import sqlite3
 import sys
@@ -724,6 +725,78 @@ def garbage_start(tl: list) -> int | None:
     return None
 
 
+# In-game win probability for the home team (Excitement's Drama): the margin plus the pregame
+# spread for the time left, over a normal with sd WP_SIGMA per 40 minutes. Fitted on 2024-25
+# and 2025-26 timelines (244k game states): sd 16, spread x1.5, home -1 point; calibration
+# within 0.015 in every tenth.
+WP_SIGMA, WP_SPREAD_K, WP_OFFSET = 16.0, 1.5, -1.0
+
+
+def win_prob(margin: float, left_sec: float, spread: float) -> float:
+    if left_sec <= 0:
+        return 1.0 if margin > 0 else 0.0 if margin < 0 else 0.5
+    frac = left_sec / 2400
+    z = (margin + (WP_SPREAD_K * spread + WP_OFFSET) * frac) / (WP_SIGMA * math.sqrt(frac))
+    return 0.5 * (1 + math.erf(z / math.sqrt(2)))
+
+
+def clean_timeline(tl: list) -> list:
+    """Drop score states that go backwards (the feed repeats plays with stale scores, about a
+    quarter of games) and keep the clock from running backwards."""
+    out, ph, pa, pel = [], 0, 0, 0
+    for el, h, a, per in tl:
+        if h < ph or a < pa or (h, a) == (ph, pa):
+            continue
+        pel = max(pel, el)
+        out.append([pel, h, a, per])
+        ph, pa = h, a
+    return out
+
+
+RUN_PTS = 10                # a run: this many unanswered points
+
+
+def excitement_stats(ev: list[dict], tl: list, total: int, spread: float) -> dict:
+    """Raw inputs for the post-game Excitement rating (pipeline/excitement.py).
+
+    wp_swing: total movement of the home win probability, pregame to final (sum of |change|
+    between scoring plays); lead_changes; runs of RUN_PTS+ unanswered points and the longest;
+    made dunks."""
+    tl = clean_timeline(tl)
+    p_prev, swing = win_prob(0, 2400, spread), 0.0
+    lead_changes, leader = 0, 0
+    runs, max_run, run_side, run_pts = 0, 0, 0, 0
+    last = (0, 0)
+    for el, h, a, per in tl:
+        left = (2400 - el) if per <= 2 else (total - el)
+        p = win_prob(h - a, max(left, 0), spread)
+        swing += abs(p - p_prev)
+        p_prev = p
+        sgn = (h > a) - (h < a)
+        if sgn and leader and sgn != leader:
+            lead_changes += 1
+        if sgn:
+            leader = sgn
+        dh, da = h - last[0], a - last[1]
+        side = 1 if dh > 0 and da == 0 else -1 if da > 0 and dh == 0 else 0
+        if side and side == run_side:
+            run_pts += dh + da
+        else:
+            if run_pts >= RUN_PTS:
+                runs += 1
+            run_side, run_pts = side, (dh + da if side else 0)
+        max_run = max(max_run, run_pts)
+        last = (h, a)
+    if run_pts >= RUN_PTS:
+        runs += 1
+    if tl:
+        h, a = tl[-1][1], tl[-1][2]
+        swing += abs((1.0 if h > a else 0.0 if h < a else 0.5) - p_prev)
+    dunks = sum(1 for e in ev if e["type"] == "shot" and e["made"] and "dunk" in (e.get("kind") or ""))
+    return {"wp_swing": round(swing, 4), "lead_changes": lead_changes, "runs": runs,
+            "max_run": max_run, "dunks": dunks}
+
+
 def stints(ev: list[dict], rosters: dict[str, Roster]) -> dict:
     """{player_id: [sec_on, team_pts_for, team_pts_against]} replaying substitutions."""
     starters = period_starters(ev, rosters)
@@ -806,12 +879,19 @@ def store_game(conn: sqlite3.Connection, game_id: int, pbp: dict) -> dict | None
     tl, total = timeline(res["events"])
     pts_ok = len(box) == 2 and all(res["totals"][s].get("pts") == box[s]["pts"] for s in box)
     fd_known = any(e["type"] == "foul" and e.get("drawn") for e in res["events"])
+    ex = {}
+    if pts_ok:
+        r = conn.execute("SELECT home_pts - away_pts FROM predictions WHERE game_id=? "
+                         "ORDER BY created_at DESC LIMIT 1", (game_id,)).fetchone()
+        ex = excitement_stats(res["events"], tl, total, r[0] if r and r[0] is not None else 0.0)
     conn.execute(
         """INSERT OR REPLACE INTO pbp_game (game_id, format, reconciled, lineup_share, fd_known,
-             total_sec, garbage_sec, timeline) VALUES (?,?,?,?,?,?,?,?)""",
+             total_sec, garbage_sec, timeline, wp_swing, lead_changes, runs, max_run, dunks)
+             VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?)""",
         (game_id, res["format"], int(rc["ok"]), lshare, int(fd_known), total,
          garbage_start(tl) if pts_ok else None,
-         None))   # timelines aren't kept (37 MB a season); Excitement will read the archive
+         None,    # timelines aren't kept (37 MB a season)
+         *(ex.get(k) for k in ("wp_swing", "lead_changes", "runs", "max_run", "dunks"))))
     conn.execute("DELETE FROM pbp_team_game WHERE game_id=?", (game_id,))
     conn.execute("DELETE FROM pbp_player_game WHERE game_id=?", (game_id,))
     if not rc["ok"]:

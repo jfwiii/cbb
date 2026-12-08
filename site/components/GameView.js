@@ -1,7 +1,7 @@
 "use client";
 import { useState } from "react";
 import { f1, fmtDate, pct0, pctColor, SHADE, signed, tipET, useData } from "@/lib/data";
-import { BetaBadge, ConfName, DivPill, Loading, Tags, TeamLink, Th } from "@/components/ui";
+import { BetaBadge, ConfName, DivPill, Loading, Tags, TeamLink, Th, excTitle } from "@/components/ui";
 
 const GOOD_LOW = { tov: true }; // for the offense, lower is better
 
@@ -9,6 +9,19 @@ function Bars({ c }) {
   if (!c) return null;
   const B = ({ l, v, t }) => (<><span title={t}>{l}</span><span className="bt"><span className="bf" style={{ width: `${Math.round(100 * (v || 0))}%`, display: "block" }} /></span></>);
   return <div className="bars" style={{ width: 200 }}><B l="Quality" v={c.close_good} t="Quality: how likely a close game is, weighted toward two good teams" /><B l="Style" v={c.style} /><B l="Stakes" v={c.stakes} /></div>;
+}
+
+function ExcitePanel({ e }) {
+  const B = ({ l, v, t }) => (<><span title={t}>{l}</span><span className="bt"><span className="bf exc-bf" style={{ width: `${v}%`, display: "block" }} /></span></>);
+  return (
+    <div style={{ display: "flex", gap: 12, alignItems: "center", marginBottom: 10 }} title={excTitle(e)}>
+      <div style={{ textAlign: "center", minWidth: 76 }}><div className="wscore exc-score">{e.excitement}</div><div className="lbl" style={{ fontSize: 9 }}>Excitement</div></div>
+      <div className="bars" style={{ width: 200 }}>
+        <B l="Drama" v={e.drama} t="How much the result was in doubt: total movement of the in-game win probability" />
+        <B l="Style" v={e.style} t="Pace, both teams' scoring, threes, dunks and transition" />
+      </div>
+    </div>
+  );
 }
 
 function TeamHead({ s, final, other }) {
@@ -275,9 +288,10 @@ export default function GameView({ id }) {
               <TeamHead s={g.away} final={final} other={g.home} />
               <div style={{ fontFamily: "'Bebas Neue',sans-serif", fontSize: 30, color: "var(--t3)", alignSelf: "center" }}>{g.neutral ? "vs" : "@"}</div>
               <TeamHead s={g.home} final={final} other={g.away} />
-              {g.archived && !fav ? null : <div className="panel" style={{ flex: "0 1 360px", minWidth: 260 }}>
+              {g.archived && !fav && !g.excitement ? null : <div className="panel" style={{ flex: "0 1 360px", minWidth: 260 }}>
+                {final && g.excitement ? <ExcitePanel e={g.excitement} /> : null}
                 {g.watch != null ? <div style={{ display: "flex", gap: 12, alignItems: "center" }}>
-                  <div className="wscore">{Math.round(g.watch)}</div><Bars c={g.components} /></div> : g.archived ? null : <div className="muted">No Watch Score (crossover game)</div>}
+                  <div style={{ textAlign: "center", minWidth: final ? 76 : undefined }}><div className="wscore">{Math.round(g.watch)}</div>{final ? <div className="lbl" style={{ fontSize: 9 }}>Watch</div> : null}</div><Bars c={g.components} /></div> : g.archived ? null : <div className="muted">No Watch Score (crossover game)</div>}
                 {fav ? <div className="lbl" style={g.archived ? undefined : { marginTop: 8 }}>{final ? "Pregame: " : ""}{fav[0].full_name || fav[0].name} {pct0(fav[1])} · {f1(g.poss)} possessions</div> : null}
                 <Tags tags={g.tags} detail />
               </div>}

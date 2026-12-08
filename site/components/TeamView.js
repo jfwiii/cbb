@@ -2,7 +2,7 @@
 import { useMemo, useState } from "react";
 import Link from "next/link";
 import { f1, fmtDate, pct0, signed, tipET, useData } from "@/lib/data";
-import { BetaBadge, CsvButton, DivPill, Loading, PercentileChip, Sparkline, TeamLink, Th, ValRank } from "@/components/ui";
+import { BetaBadge, CsvButton, DivPill, Excite, Loading, PercentileChip, Sparkline, TeamLink, Th, ValRank, excTitle } from "@/components/ui";
 import { FACTORS } from "@/components/FactorsView";
 import PlayerTable from "@/components/PlayerTable";
 import { ScatterChart } from "@/components/charts";
@@ -88,7 +88,7 @@ function GameList({ games }) {
           <td className="tl">{g.site === "A" ? "@" : g.site === "N" ? "vs" : ""} <TeamLink slug={g.opp.slug} name={g.opp.name} />{g.opp.rk ? <span className="rk">#{g.opp.rk}</span> : null}</td>
           <td>{g.status === "final" ? `${g.pts > g.opp_pts ? "W" : "L"} ${g.pts}-${g.opp_pts}` : tipET(g.tip)}</td>
           <td>{g.status === "final" ? "" : g.win_prob != null ? pct0(g.win_prob) : ""}</td>
-          <td>{g.status !== "final" && g.watch != null ? <span title="Watch Score" style={{ color: "var(--gold)" }}>★ {Math.round(g.watch)}</span> : ""}</td>
+          <td>{g.status === "final" ? <Excite e={g.excitement} /> : g.watch != null ? <span title="Watch Score" style={{ color: "var(--gold)" }}>★ {Math.round(g.watch)}</span> : ""}</td>
           <td><Link href={`/game/?id=${g.id}`} className="tlink muted" title={g.status === "final" ? "Result and box score" : "Matchup page"}>›</Link></td>
         </tr>
       ))}
@@ -245,7 +245,7 @@ function Schedule({ d }) {
       <div className="tw"><table>
         <thead><tr>
           <Th k="Date" left /><Th k="Opponent" left /><Th k="Result" /><Th k="Pred" title="Predicted margin (pregame)" /><Th k="Win %" />
-          <Th k="Watch" /><Th k="eFG%" /><Th k="TOV%" /><Th k="ORB%" /><Th k="FTr" />
+          <Th k="Watch" /><Th k="Exc" title="Excitement (finals): drama and style, 0-100; hover a value for the breakdown" /><Th k="eFG%" /><Th k="TOV%" /><Th k="ORB%" /><Th k="FTr" />
           <Th k="Opp eFG%" label="Opp eFG" /><Th k="Opp TOV%" label="Opp TOV" /><Th k="Opp ORB%" label="Opp ORB" /><Th k="Opp FTr" label="Opp FTr" />
         </tr></thead>
         <tbody>
@@ -259,6 +259,7 @@ function Schedule({ d }) {
                 <td>{signed(g.pred_margin)}</td>
                 <td>{g.win_prob != null ? pct0(g.win_prob) : "—"}</td>
                 <td>{g.watch != null ? Math.round(g.watch) : "—"}</td>
+                <td>{g.excitement ? <span className="exc" title={excTitle(g.excitement)}>{g.excitement.excitement}</span> : "—"}</td>
                 {["efg", "tov", "orb", "ftr"].map((k) => <td key={k}>{fx ? f1(fx.off[k]) : "—"}</td>)}
                 {["efg", "tov", "orb", "ftr"].map((k) => <td key={"d" + k}>{fx ? f1(fx.def[k]) : "—"}</td>)}
               </tr>

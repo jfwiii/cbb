@@ -16,7 +16,7 @@ import json
 import sqlite3
 from pathlib import Path
 
-from . import config
+from . import config, excitement
 from .factors import FACTORS
 from .players import season_players
 from .names import conf_mid, conf_name, conf_region, conf_short, team_towns
@@ -61,8 +61,13 @@ GOOD_OFF = {"efg": True, "tov": False, "orb": True, "ftr": True, "eff": True, "t
 GOOD_DEF = {"efg": False, "tov": True, "orb": False, "ftr": False, "eff": False}
 
 
+EXC: dict[int, dict] = {}      # post-game Excitement for this build's season, by game
+
+
 def build(conn: sqlite3.Connection, site: Path, sid: int, factor_result: dict) -> list[str]:
     files = []
+    EXC.clear()
+    EXC.update(excitement.scores(conn, sid))
     today = config.today_et()
     teams = {r["team_id"]: dict(r) for r in conn.execute(
         """SELECT t.team_id, t.slug, t.name, t.full_name, t.nickname, t.color, t.kind,
@@ -350,6 +355,7 @@ def team_json(conn, site, sid, div, t, teams, rec, conf_rec, cur, frow, ft, fr, 
                            (g["home_win_prob"] if home else 1 - g["home_win_prob"])),
             "conf_game": g["is_conference"], "crossover": g["crossover"], "tv": g["broadcast"],
             "watch": g["watch"], "ok": g["ok_for_ratings"],
+            "excitement": EXC.get(g["game_id"]),
         })
     # game-level four factors for finals
     gf = {}
@@ -463,6 +469,7 @@ def tonight(conn, sid, d: dt.date, teams, rec) -> dict:
             "home_win_prob": r3(g["home_win_prob"]), "poss": r1(g["poss"]),
             "watch": g["score"], "components": json.loads(g["components"]) if g["components"] else None,
             "tags": json.loads(g["tags"]) if g["tags"] else [],
+            "excitement": EXC.get(g["game_id"]),
         })
     games.sort(key=lambda x: (x["watch"] is None, -(x["watch"] or 0), x["tip"] or ""))
     return {"date": d.isoformat(), "model_version": MODEL_VERSION, "beta": True, "games": games}
@@ -533,6 +540,7 @@ def game_detail(conn, sid, g, teams, rec, div_ctx, players) -> dict | None:
            "venue": g["venue"], "neutral": g["neutral"], "conf_game": g["conf_game"],
            "crossover": g["crossover"], "home_win_prob": g["home_win_prob"], "poss": g["poss"],
            "watch": g["watch"], "components": g["components"], "tags": g["tags"],
+           "excitement": g.get("excitement"),
            "home": {**side(hid, h), "pts": h["pts"], "pred": h["pred"]},
            "away": {**side(aid, a), "pts": a["pts"], "pred": a["pred"]}}
     row = conn.execute("SELECT date FROM games WHERE game_id=?", (g["id"],)).fetchone()
@@ -667,6 +675,8 @@ def game_archive(conn, g, teams, rec) -> dict | None:
         return None
     pred = conn.execute("SELECT * FROM predictions WHERE game_id=? AND model_version=?",
                         (g["game_id"], MODEL_VERSION)).fetchone()
+    ws = conn.execute("SELECT score, components FROM watch_scores WHERE game_id=?",
+                      (g["game_id"],)).fetchone()
 
     def rating(tid):
         if not pred or not pred["ratings_date"]:
@@ -707,5 +717,8 @@ def game_archive(conn, g, teams, rec) -> dict | None:
             "conf_game": g["is_conference"], "crossover": g["crossover"],
             "home_win_prob": r3(pred["home_win_prob"]) if pred else None,
             "poss": r1(pred["poss"]) if pred else None, "ratings_date": pred["ratings_date"] if pred else None,
+            "watch": ws["score"] if ws else None,
+            "components": json.loads(ws["components"]) if ws and ws["components"] else None,
+            "excitement": EXC.get(g["game_id"]),
             "home": side(hid, aid, g["home_score"], pred["home_pts"] if pred else None),
             "away": side(aid, hid, g["away_score"], pred["away_pts"] if pred else None)}
