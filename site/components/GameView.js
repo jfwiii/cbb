@@ -8,7 +8,7 @@ const GOOD_LOW = { tov: true }; // for the offense, lower is better
 function Bars({ c }) {
   if (!c) return null;
   const B = ({ l, v, t }) => (<><span title={t}>{l}</span><span className="bt"><span className="bf" style={{ width: `${Math.round(100 * (v || 0))}%`, display: "block" }} /></span></>);
-  return <div className="bars" style={{ width: 200 }}><B l="Quality" v={c.close_good} t="Quality: how likely a close game is, weighted toward two good teams" /><B l="Style" v={c.style} /><B l="Stakes" v={c.stakes} /></div>;
+  return <div className="bars" style={{ width: 200 }}><B l="Quality" v={c.close_good} t="Quality: how likely a close game is, weighted toward two good teams" /><B l="Style" v={c.style} t="Style: how fast and high-scoring the game should be, from both teams' games so far, plus a little for a contrast of styles" /><B l="Stakes" v={c.stakes} /></div>;
 }
 
 function ExcitePanel({ e }) {

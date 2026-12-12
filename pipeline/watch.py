@@ -4,8 +4,15 @@
 
 C: closeness, 1 - 2|p - 0.5| from the pregame win probability.
 Q: quality, geometric mean of the two teams' AdjEM percentiles within the division.
-X: style extremes, the largest |z| among the matchup's style stats (0 at 1 sd, 1 at 3 sd),
-   plus 0.15 for a notable pairing (strength vs strength or a mismatch).
+X: style. 80% expected style: how fast and high-scoring the game should be, from each team's
+   average realized Style (pipeline/excitement.py) in its games so far this season (early on,
+   mostly last season's), plus the predicted possessions and total points; mapped to 0-1 with
+   a normal curve. 20% style contrast: the largest |z| among the matchup's style stats (0 at 1
+   sd, 1 at 3 sd), plus 0.15 for a strength-vs-strength pairing or a tempo tug-of-war.
+   Tuning pass, December 2026 (fit on 2025-26, tested on 2026-27): the expected part
+   predicts the game's realized Style at r 0.50; the old extremes-only X managed 0.06,
+   scoring slow games as high as fast ones and leaning toward blowouts (mismatch tags
+   averaged Drama in the low 30s). Mismatch tags still show but add nothing.
 S: stakes. Phase 2 measures the swing in conference regular-season title odds between a
    win and a loss (Monte Carlo of the remaining conference schedule); NCAA-bid and seeding
    stakes join in Phase 4 with the full season simulation. Nonconference games score 0.
@@ -22,11 +29,17 @@ import sqlite3
 
 import numpy as np
 
-from . import config
+from . import config, excitement
 from .ratings import MODEL_VERSION, load_fit, predict
 
 W_CQ, W_X, W_S, GAMMA = 0.35, 0.35, 0.30, 1.5
 PAIRING_BONUS = 0.15
+EXTREME_SHARE = 0.20     # share of X from style contrast; the rest is expected style
+# Expected realized style_raw = a*poss + b*total + c*(home team avg + away team avg) + d
+XS_COEF = (0.0154, 0.0040, 0.5946, -1.7287)
+XS_MU, XS_SD = -0.0232, 0.2926   # its mean and sd over 2025-26 games
+XS_PRIOR_GAMES = 4       # last season's average counts as this many games...
+XS_PRIOR_KEEP = 0.6      # ...after regressing it 40% toward average
 S_FULL_SWING = 0.25      # a 25-point swing in title odds scores S = 1
 SIMS = 4000
 FACTOR_NAME = {"efg": "shooting", "tov": "turnovers", "orb": "the glass", "ftr": "the line"}
@@ -136,10 +149,49 @@ def tags_for(a: int, b: int, prof: dict, names: dict) -> tuple[list[dict], bool]
     return tags, pairing
 
 
-def x_component(a: int, b: int, prof: dict, pairing: bool) -> float:
+def contrast_component(a: int, b: int, prof: dict, tags: list[dict]) -> float:
+    """Style contrast: the most extreme style stat in the game, plus a bonus for a
+    strength-vs-strength pairing or a tempo tug-of-war (not for mismatches)."""
     zmax = max((abs(z.get(t, 0.0)) for z in prof["z"].values() for t in (a, b)), default=0.0)
     x = min(1.0, max(0.0, (zmax - 1) / 2))
-    return min(1.0, x + (PAIRING_BONUS if pairing else 0.0))
+    contrast = any(t["kind"] == "strength" or t["name"] == "Tempo Tug-of-War" for t in tags)
+    return min(1.0, x + (PAIRING_BONUS if contrast else 0.0))
+
+
+class TeamStyle:
+    """Each team's average realized Style (game-level style_raw, pipeline/excitement.py) in
+    its games before a date, with last season's average as a prior."""
+
+    def __init__(self, conn: sqlite3.Connection, sid: int):
+        ref = excitement.Reference(conn)
+        self.ok = ref.n > 0
+        teams = {r[0]: (r[1], r[2], r[3]) for r in conn.execute(
+            "SELECT game_id, home_id, away_id, date FROM games WHERE season_id IN (?, ?)",
+            (sid, sid - 1))}
+        self.games = collections.defaultdict(list)          # team -> [(date, style_raw)]
+        prev = collections.defaultdict(list)
+        for s, store in ((sid, None), (sid - 1, prev)):
+            for gid, x in excitement._games(conn, "g.season_id=?", (s,)).items():
+                h, a, d = teams[gid]
+                v = ref.style_raw(x) if self.ok else 0.0
+                for t in (h, a):
+                    (store[t].append(v) if store is not None else self.games[t].append((d, v)))
+        self.prior = {t: sum(v) / len(v) for t, v in prev.items() if v}
+
+    def avg(self, team: int, before: str) -> float:
+        v = [s for d, s in self.games.get(team, ()) if d < before]
+        p = XS_PRIOR_KEEP * self.prior.get(team, 0.0)
+        return (sum(v) + XS_PRIOR_GAMES * p) / (len(v) + XS_PRIOR_GAMES)
+
+
+def expected_style(ts: TeamStyle, a: int, b: int, date: str, poss: float | None,
+                   total: float | None) -> float:
+    """Expected style on 0-1 (0.5 = an average game)."""
+    if poss is None or total is None:
+        return 0.5
+    ca, cb, cc, cd = XS_COEF
+    e = ca * poss + cb * total + cc * (ts.avg(a, date) + ts.avg(b, date)) + cd
+    return 0.5 * (1 + math.erf((e - XS_MU) / XS_SD / math.sqrt(2)))
 
 
 # --------------------------------------------------------------------------- #
@@ -225,6 +277,7 @@ def run(conn: sqlite3.Connection, sid: int, factor_result: dict, days_back: int 
         (today + dt.timedelta(days=days_ahead)).isoformat()
     names = dict(conn.execute("SELECT team_id, name FROM teams").fetchall())
     rng = np.random.default_rng(20261128)
+    ts = TeamStyle(conn, sid)
     now = dt.datetime.now(dt.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
     n = 0
     for div in config.DIVISIONS:
@@ -237,7 +290,8 @@ def run(conn: sqlite3.Connection, sid: int, factor_result: dict, days_back: int 
         if not prof:
             continue
         games = conn.execute(
-            """SELECT g.game_id, g.home_id, g.away_id, g.is_conference, p.home_win_prob
+            """SELECT g.game_id, g.date, g.home_id, g.away_id, g.is_conference, p.home_win_prob,
+                      p.poss, p.home_pts + p.away_pts total
                FROM games g
                JOIN team_seasons th ON th.team_id=g.home_id AND th.season_id=g.season_id
                JOIN team_seasons ta ON ta.team_id=g.away_id AND ta.season_id=g.season_id
@@ -253,13 +307,16 @@ def run(conn: sqlite3.Connection, sid: int, factor_result: dict, days_back: int 
             p = g["home_win_prob"]
             c = 1 - 2 * abs(p - 0.5)
             q = math.sqrt(prof["em_pct"].get(a, 0) * prof["em_pct"].get(b, 0))
-            tags, pairing = tags_for(a, b, prof, names)
-            x = x_component(a, b, prof, pairing)
+            tags, _ = tags_for(a, b, prof, names)
+            x_exp = expected_style(ts, a, b, g["date"], g["poss"], g["total"])
+            x_con = contrast_component(a, b, prof, tags)
+            x = (1 - EXTREME_SHARE) * x_exp + EXTREME_SHARE * x_con
             s_raw = stakes.get(g["game_id"], 0.0)
             s = min(1.0, s_raw / S_FULL_SWING)
             score = 100 * (W_CQ * c * q ** GAMMA + W_X * x + W_S * s)
             comps = {"close_good": round(c * q ** GAMMA, 3), "c": round(c, 3), "q": round(q, 3),
-                     "style": round(x, 3), "stakes": round(s, 3), "title_swing": round(s_raw, 3)}
+                     "style": round(x, 3), "style_exp": round(x_exp, 3), "style_contrast": round(x_con, 3),
+                     "stakes": round(s, 3), "title_swing": round(s_raw, 3)}
             conn.execute("INSERT OR REPLACE INTO watch_scores (game_id, score, components, tags, "
                          "computed_at) VALUES (?,?,?,?,?)",
                          (g["game_id"], round(score, 1), json.dumps(comps), json.dumps(tags), now))

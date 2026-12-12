@@ -46,7 +46,7 @@ function WatchCard({ g }) {
         {c ? (
           <div className="bars">
             <Bar label="Quality" v={c.close_good} title="Quality: how likely a close game is, weighted toward two good teams" />
-            <Bar label="Style" v={c.style} />
+            <Bar label="Style" v={c.style} title="Style: how fast and high-scoring the game should be, from both teams' games so far, plus a little for a contrast of styles" />
             <Bar label="Stakes" v={c.stakes} />
           </div>
         ) : null}
@@ -68,7 +68,7 @@ export default function Tonight() {
     <>
       <div className="sh">
         <div className="st">{date === todayET() ? "Today's Games" : "Games"}<BetaBadge /></div>
-        <div className="sd">Every D1, D2 and D3 game ranked by Watch Score: quality, a close game between good teams (35%); style extremes (35%); and stakes (30%). Finals add Excitement, how the game actually played: drama and style, 50/50.</div>
+        <div className="sd">Every D1, D2 and D3 game ranked by Watch Score: quality, a close game between good teams (35%); style, how fast and high-scoring it should be (35%); and stakes (30%). Finals add Excitement, how the game actually played: drama and style, 50/50.</div>
       </div>
       <div className="datenav">
         <button className="fb" onClick={() => go(addDays(date, -1))}>◀ Prev</button>
