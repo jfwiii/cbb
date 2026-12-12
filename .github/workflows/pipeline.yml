@@ -17,9 +17,9 @@ on:
   workflow_dispatch:
     inputs:
       mode:
-        description: "nightly = last 3 days + schedule; load = a date range; pbp = parse archived play-by-play"
+        description: "nightly = last 3 days + schedule; load = a date range; pbp = parse archived play-by-play; watch = rescore this season's Watch Scores"
         type: choice
-        options: [nightly, load, pbp]
+        options: [nightly, load, pbp, watch]
         default: nightly
       start:
         description: "load: first date (YYYY-MM-DD)"
@@ -167,6 +167,8 @@ jobs:
               gh release download "$tag" -p 'pbp-*.jsonl.gz' -D work/pbp-raw --clobber
             done
             python -m pipeline pbp-load --bundles work/pbp-raw
+          elif [ "$MODE" = "watch" ]; then
+            python -m pipeline watch-backfill
           elif [ "$MODE" = "load" ]; then
             python -m pipeline load --start "$START" --end "$END" --time-budget-min 150 $flags
           else

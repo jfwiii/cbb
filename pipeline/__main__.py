@@ -222,6 +222,18 @@ def cmd_publish(args) -> int:
     return 0
 
 
+def cmd_watch_backfill(args) -> int:
+    """Rescore the season's earlier Watch Scores as of each game's date, then publish."""
+    from . import watch
+    conn = db.connect(args.db)
+    sid = conn.execute("SELECT MAX(season_id) FROM games").fetchone()[0]
+    before = (config.today_et() - dt.timedelta(days=3)).isoformat()   # run() covers the rest
+    watch.backfill(conn, sid, before, log=log)
+    fr = analytics(conn)
+    print(publish(conn, Path(args.out), fr))
+    return 0
+
+
 def cmd_seed_teams(args) -> int:
     """Build data/teams.csv from every team on ncaa.com scoreboards in a date range."""
     f = Fetcher(cache_dir=Path(args.cache) if args.cache else None)
@@ -354,6 +366,10 @@ def main(argv=None) -> int:
     common(p)
     p.add_argument("--analytics", action="store_true", help="recompute ratings/factors/watch first")
     p.set_defaults(fn=cmd_publish)
+
+    p = sub.add_parser("watch-backfill", help="rescore this season's earlier Watch Scores, then publish")
+    common(p)
+    p.set_defaults(fn=cmd_watch_backfill)
 
     p = sub.add_parser("seed-teams", help="build data/teams.csv from scoreboards")
     common(p, needs_db=False)

@@ -197,9 +197,11 @@ def expected_style(ts: TeamStyle, a: int, b: int, date: str, poss: float | None,
 # --------------------------------------------------------------------------- #
 # Stakes: conference regular-season title odds swing
 # --------------------------------------------------------------------------- #
-def title_stakes(conn, sid: int, div: str, fit: dict, horizon: set[int], rng) -> dict[int, float]:
+def title_stakes(conn, sid: int, div: str, fit: dict, horizon: set[int], rng,
+                 asof: str | None = None) -> dict[int, float]:
     """{game_id: max over the two teams of |P(title | win) - P(title | loss)|} for upcoming
-    conference games in `horizon`."""
+    conference games in `horizon`. With `asof` (a date), the standings and schedule are taken
+    as they stood that morning: finals before it count, every game from it on is remaining."""
     members = collections.defaultdict(list)
     for r in conn.execute("SELECT team_id, conf_id FROM team_seasons WHERE season_id=? AND "
                           "division=? AND conf_id IS NOT NULL", (sid, div)):
@@ -209,14 +211,15 @@ def title_stakes(conn, sid: int, div: str, fit: dict, horizon: set[int], rng) ->
     wins = collections.Counter()
     remaining = collections.defaultdict(list)
     for g in conn.execute(
-            """SELECT game_id, home_id, away_id, status, home_score, away_score,
+            """SELECT game_id, date, home_id, away_id, status, home_score, away_score,
                       COALESCE(neutral,0) neutral FROM games
                WHERE season_id=? AND is_conference=1 AND status IN ('final','scheduled')""",
             (sid,)):
+        done = g["status"] == "final" and (asof is None or g["date"] < asof)
         c = conf_of.get(g["home_id"])
         if c is None or conf_of.get(g["away_id"]) != c:
             continue
-        if g["status"] == "final":
+        if done:
             if g["home_score"] is None or g["away_score"] is None:
                 continue
             wins[g["home_id" if g["home_score"] > g["away_score"] else "away_id"]] += 1
@@ -229,7 +232,7 @@ def title_stakes(conn, sid: int, div: str, fit: dict, horizon: set[int], rng) ->
             played[g["away_id"]] += 1
     finals_per_team = collections.Counter()
     for g in conn.execute("SELECT home_id, away_id FROM games WHERE season_id=? AND "
-                          "is_conference=1 AND status='final'", (sid,)):
+                          "is_conference=1 AND status='final' AND date < ?", (sid, asof or "9999")):
         finals_per_team[g["home_id"]] += 1
         finals_per_team[g["away_id"]] += 1
     out = {}
@@ -270,6 +273,53 @@ def title_stakes(conn, sid: int, div: str, fit: dict, horizon: set[int], rng) ->
 
 
 # --------------------------------------------------------------------------- #
+def _slate(conn, sid: int, div: str, lo: str, hi: str) -> list:
+    return conn.execute(
+        """SELECT g.game_id, g.date, g.home_id, g.away_id, g.is_conference, p.home_win_prob,
+                  p.poss, p.home_pts + p.away_pts total, p.ratings_date
+           FROM games g
+           JOIN team_seasons th ON th.team_id=g.home_id AND th.season_id=g.season_id
+           JOIN team_seasons ta ON ta.team_id=g.away_id AND ta.season_id=g.season_id
+           LEFT JOIN predictions p ON p.game_id=g.game_id AND p.model_version=?
+           WHERE g.season_id=? AND th.division=? AND ta.division=? AND g.date BETWEEN ? AND ?
+             AND g.status NOT IN ('missing','canceled')""",
+        (MODEL_VERSION, sid, div, div, lo, hi)).fetchall()
+
+
+def _score(conn, g, fit: dict, prof: dict, ts: TeamStyle, stakes: dict, names: dict,
+           now: str) -> bool:
+    """Score one game and store it. `prof` may lack style data (the first days of a season,
+    before enough games for adjusted factors): then there are no tags and no contrast."""
+    a, b = g["home_id"], g["away_id"]
+    if a not in fit["teams"] or b not in fit["teams"] or g["home_win_prob"] is None:
+        return False
+    p = g["home_win_prob"]
+    c = 1 - 2 * abs(p - 0.5)
+    q = math.sqrt(prof["em_pct"].get(a, 0) * prof["em_pct"].get(b, 0))
+    if prof.get("good"):
+        tags, _ = tags_for(a, b, prof, names)
+        x_con = contrast_component(a, b, prof, tags)
+    else:
+        tags, x_con = [], 0.0
+    x_exp = expected_style(ts, a, b, g["date"], g["poss"], g["total"])
+    x = (1 - EXTREME_SHARE) * x_exp + EXTREME_SHARE * x_con
+    s_raw = stakes.get(g["game_id"], 0.0)
+    s = min(1.0, s_raw / S_FULL_SWING)
+    score = 100 * (W_CQ * c * q ** GAMMA + W_X * x + W_S * s)
+    comps = {"close_good": round(c * q ** GAMMA, 3), "c": round(c, 3), "q": round(q, 3),
+             "style": round(x, 3), "style_exp": round(x_exp, 3), "style_contrast": round(x_con, 3),
+             "stakes": round(s, 3), "title_swing": round(s_raw, 3)}
+    conn.execute("INSERT OR REPLACE INTO watch_scores (game_id, score, components, tags, "
+                 "computed_at) VALUES (?,?,?,?,?)",
+                 (g["game_id"], round(score, 1), json.dumps(comps), json.dumps(tags), now))
+    return True
+
+
+def _profile(fit: dict, fac: dict) -> dict:
+    prof = style_profiles(fit, fac) if fac else {}
+    return prof or {"em_pct": _pct({t: fit["teams"][t]["adj_em"] for t in fit["teams"]})}
+
+
 def run(conn: sqlite3.Connection, sid: int, factor_result: dict, days_back: int = 3,
         days_ahead: int = 7, log=print) -> int:
     today = config.today_et()
@@ -289,38 +339,51 @@ def run(conn: sqlite3.Connection, sid: int, factor_result: dict, days_back: int 
         prof = style_profiles(fit, factor_result[div]["teams"])
         if not prof:
             continue
-        games = conn.execute(
-            """SELECT g.game_id, g.date, g.home_id, g.away_id, g.is_conference, p.home_win_prob,
-                      p.poss, p.home_pts + p.away_pts total
-               FROM games g
-               JOIN team_seasons th ON th.team_id=g.home_id AND th.season_id=g.season_id
-               JOIN team_seasons ta ON ta.team_id=g.away_id AND ta.season_id=g.season_id
-               LEFT JOIN predictions p ON p.game_id=g.game_id AND p.model_version=?
-               WHERE g.season_id=? AND th.division=? AND ta.division=? AND g.date BETWEEN ? AND ?
-                 AND g.status NOT IN ('missing','canceled')""",
-            (MODEL_VERSION, sid, div, div, lo, hi)).fetchall()
+        games = _slate(conn, sid, div, lo, hi)
         stakes = title_stakes(conn, sid, div, fit, {g["game_id"] for g in games}, rng)
-        for g in games:
-            a, b = g["home_id"], g["away_id"]
-            if a not in fit["teams"] or b not in fit["teams"] or g["home_win_prob"] is None:
-                continue
-            p = g["home_win_prob"]
-            c = 1 - 2 * abs(p - 0.5)
-            q = math.sqrt(prof["em_pct"].get(a, 0) * prof["em_pct"].get(b, 0))
-            tags, _ = tags_for(a, b, prof, names)
-            x_exp = expected_style(ts, a, b, g["date"], g["poss"], g["total"])
-            x_con = contrast_component(a, b, prof, tags)
-            x = (1 - EXTREME_SHARE) * x_exp + EXTREME_SHARE * x_con
-            s_raw = stakes.get(g["game_id"], 0.0)
-            s = min(1.0, s_raw / S_FULL_SWING)
-            score = 100 * (W_CQ * c * q ** GAMMA + W_X * x + W_S * s)
-            comps = {"close_good": round(c * q ** GAMMA, 3), "c": round(c, 3), "q": round(q, 3),
-                     "style": round(x, 3), "style_exp": round(x_exp, 3), "style_contrast": round(x_con, 3),
-                     "stakes": round(s, 3), "title_swing": round(s_raw, 3)}
-            conn.execute("INSERT OR REPLACE INTO watch_scores (game_id, score, components, tags, "
-                         "computed_at) VALUES (?,?,?,?,?)",
-                         (g["game_id"], round(score, 1), json.dumps(comps), json.dumps(tags), now))
-            n += 1
+        n += sum(_score(conn, g, fit, prof, ts, stakes, names, now) for g in games)
     conn.commit()
     log(f"watch scores: {n} games ({lo} .. {hi})")
+    return n
+
+
+def backfill(conn: sqlite3.Connection, sid: int, before: str, log=print) -> int:
+    """Rescore every game of a season dated before `before`, each as of its own date: the
+    ratings its prediction was frozen with, adjusted factors and team style from earlier
+    games only, and conference standings as they stood that morning. Used once after a
+    formula change, so the whole season's Watch Scores are on the same terms."""
+    from . import factors
+    names = dict(conn.execute("SELECT team_id, name FROM teams").fetchall())
+    rng = np.random.default_rng(20261128)
+    ts = TeamStyle(conn, sid)
+    now = dt.datetime.now(dt.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+    n = 0
+    for div in config.DIVISIONS:
+        rows = factors.team_games(conn, sid, div)
+        by_date = collections.defaultdict(list)
+        for g in _slate(conn, sid, div, "0000", before):
+            if g["date"] < before and g["ratings_date"]:
+                by_date[g["date"]].append(g)
+        fits = {}
+        for d in sorted(by_date):
+            sub = [r for r in rows if r["date"] < d]
+            teams = sorted({r["team"] for r in sub})
+            adj = factors.adjusted(sub, teams) if sub else {}
+            fac = {t: {"adjusted": adj[t]} for t in teams}
+            by_rd = collections.defaultdict(list)
+            for g in by_date[d]:
+                by_rd[g["ratings_date"]].append(g)
+            for rd, games in by_rd.items():
+                if rd not in fits:
+                    fits[rd] = load_fit(conn, sid, div, rd)
+                fit = fits[rd]
+                if not fit:
+                    continue
+                prof = _profile(fit, fac)
+                stakes = title_stakes(conn, sid, div, fit, {g["game_id"] for g in games}, rng,
+                                      asof=d)
+                n += sum(_score(conn, g, fit, prof, ts, stakes, names, now) for g in games)
+        log(f"watch backfill {sid} {div}: {len(by_date)} dates")
+    conn.commit()
+    log(f"watch backfill: {n} games before {before}")
     return n
