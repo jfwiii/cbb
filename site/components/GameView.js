@@ -280,7 +280,7 @@ export default function GameView({ id }) {
         return (
           <>
             <div className="lbl" style={{ marginBottom: 8 }}>
-              {g.date ? fmtDate(g.date, { weekday: "long", month: "short", day: "numeric" }) : ""} · {final ? "Final" : g.status === "live" ? "Live" : tipET(g.tip)}{!final && g.status !== "live" && g.tip_src === "school" ? <span title="Time from the home team's schedule page (ncaa.com lists a different time)" style={{ color: "var(--gold)" }}>*</span> : null}
+              {g.date ? fmtDate(g.date, { weekday: "long", month: "short", day: "numeric" }) : ""} · {final ? "Final" : g.status === "live" ? "Live" : tipET(g.tip, g.date)}{!final && g.status !== "live" && g.tip_src === "school" ? <span title="Time from the home team's schedule page (ncaa.com lists a different time)" style={{ color: "var(--gold)" }}>*</span> : null}
               {g.tv ? ` · ${g.tv}` : ""}{g.venue ? ` · ${g.venue}` : ""}{g.neutral ? " · neutral site" : ""}{g.conf_game ? " · conference game" : ""}
               <BetaBadge title="Watch Score and Excitement are new: still being checked against results" />
             </div>

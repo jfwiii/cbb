@@ -50,8 +50,31 @@ export function addDays(iso, n) {
 export function fmtDate(iso, opts = { weekday: "short", month: "short", day: "numeric" }) {
   return new Date(iso + "T12:00:00Z").toLocaleDateString("en-US", { timeZone: "UTC", ...opts });
 }
-export function tipET(utc) {
-  if (!utc) return "TBA";
+/** ncaa.com lists a tip it doesn't know yet as midnight ET at the start of the game's date. (A
+ *  real midnight-ET tip, like Hawaii's 7 PM home games, falls on the next day.) */
+export function tipTBA(utc, date) {
+  if (!utc) return true;
+  if (!date) return false;
+  const p = Object.fromEntries(new Intl.DateTimeFormat("en-CA", { timeZone: "America/New_York",
+    year: "numeric", month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit", hourCycle: "h23" })
+    .formatToParts(new Date(utc)).map((x) => [x.type, x.value]));
+  return `${p.year}-${p.month}-${p.day}` === date && p.hour === "00" && p.minute === "00";
+}
+
+/** Whether a game is probably being played right now, from its tip time alone (no live
+ *  feed): tipped, and less than a typical game length plus a margin for a late tip or
+ *  overtime has passed. */
+export const GAME_MINUTES = { d1: 135, d2: 120, d3: 120 };
+export function onNow(g, date, now = Date.now()) {
+  if (g.status === "final" || g.status === "postponed" || g.status === "canceled") return false;
+  if (tipTBA(g.tip, date)) return false;
+  const t = Date.parse(g.tip);
+  const div = [g.home?.div, g.away?.div].includes("d1") ? "d1" : "d2";
+  return now >= t && now < t + GAME_MINUTES[div] * 60000;
+}
+
+export function tipET(utc, date) {
+  if (!utc || tipTBA(utc, date)) return "TBA";
   return new Date(utc).toLocaleTimeString("en-US", { timeZone: "America/New_York", hour: "numeric", minute: "2-digit" }) + " ET";
 }
 

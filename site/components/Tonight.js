@@ -2,7 +2,7 @@
 import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
-import { addDays, fmtDate, pct0, tipET, todayET, useData } from "@/lib/data";
+import { addDays, fmtDate, onNow, pct0, tipET, todayET, useData } from "@/lib/data";
 import { BetaBadge, ConfName, DivPill, Excite, Loading, Tags, TeamLink } from "@/components/ui";
 
 function Bar({ label, v, title }) {
@@ -26,7 +26,7 @@ function Side({ s, other, final }) {
   );
 }
 
-function WatchCard({ g }) {
+function WatchCard({ g, date, live }) {
   const final = g.status === "final";
   const c = g.components;
   const fav = g.home_win_prob == null ? null : g.home_win_prob >= 0.5 ? ["home", g.home_win_prob] : ["away", 1 - g.home_win_prob];
@@ -39,7 +39,7 @@ function WatchCard({ g }) {
         <Tags tags={g.tags} max={3} />
       </div>
       <div className="wmeta">
-        <span>{final ? "FINAL" : g.status === "live" ? "LIVE" : tipET(g.tip)}{!final && g.status !== "live" && g.tip_src === "school" ? <span title="Time from the home team's schedule page (ncaa.com lists a different time)" style={{ color: "var(--gold)" }}>*</span> : null}{g.tv ? ` · ${g.tv}` : ""}{g.neutral ? " · neutral" : ""}</span>
+        <span>{live ? <span className="onnow" title="Probably on now, going by the tip time (no live scores)">● ON NOW · </span> : null}{final ? "FINAL" : g.status === "live" ? "LIVE" : tipET(g.tip, date)}{!final && g.status !== "live" && g.tip_src === "school" ? <span title="Time from the home team's schedule page (ncaa.com lists a different time)" style={{ color: "var(--gold)" }}>*</span> : null}{g.tv ? ` · ${g.tv}` : ""}{g.neutral ? " · neutral" : ""}</span>
         {fav ? <span className="muted">{(fav[0] === "home" ? g.home : g.away).name} {pct0(fav[1])}{g.poss ? ` · ${Math.round(g.poss)} poss` : ""}</span> : g.crossover ? <span className="muted">Crossover · records only</span> : null}
         {final && g.excitement ? <span><Excite e={g.excitement} label /> <span className="muted" style={{ whiteSpace: "nowrap" }}>· Drama {g.excitement.drama} · Style {g.excitement.style}</span></span> : null}
         <Link href={`/game/?id=${g.id}`} className="tlink" style={{ color: "var(--gold)" }}>{final ? "Result ›" : "Matchup ›"}</Link>
@@ -61,7 +61,14 @@ export default function Tonight() {
   const date = params.get("date") || todayET();
   const [div, setDiv] = useState("all");
   const [minScore, setMin] = useState(0);
+  const [now, setNow] = useState(() => Date.now());
+  useEffect(() => { const i = setInterval(() => setNow(Date.now()), 60000); return () => clearInterval(i); }, []);
+  const isToday = date === todayET();
+  const [live, setLive] = useState(false);
   const state = useData(`tonight/${date}.json`);
+  // After midnight ET, last night's late games can still be on: read yesterday's slate too.
+  const etHour = Number(new Date(now).toLocaleString("en-US", { timeZone: "America/New_York", hour: "numeric", hour12: false })) % 24;
+  const prev = useData(isToday && live && etHour < 4 ? `tonight/${addDays(date, -1)}.json` : null);
   const go = (d) => router.push(d === todayET() ? "/" : `/?date=${d}`);
 
   return (
@@ -76,6 +83,7 @@ export default function Tonight() {
         <button className="fb" onClick={() => go(addDays(date, 1))}>Next ▶</button>
         {date !== todayET() ? <button className="fb" onClick={() => go(todayET())}>Today</button> : null}
         <span className="spacer" />
+        {isToday ? <button className={`fb ${live ? "on" : ""}`} onClick={() => setLive(!live)} title="Games probably being played right now, going by tip times">● On now</button> : null}
         <div className="fbtns">
           {["all", "d1", "d2", "d3"].map((d) => (
             <button key={d} className={`fb ${div === d ? "on" : ""}`} onClick={() => setDiv(d)}>{d === "all" ? "ALL" : d.toUpperCase()}</button>
@@ -87,13 +95,13 @@ export default function Tonight() {
         </label>
       </div>
       <Loading state={state.error ? { ...state, error: { message: "No slate published for this date yet (the slate covers 3 days back to 7 days ahead)" } } : state}>
-        {(data) => <Slate data={data} div={div} minScore={minScore} />}
+        {(data) => <Slate data={data} prev={prev.data} div={div} minScore={minScore} live={isToday && live} now={now} />}
       </Loading>
     </>
   );
 }
 
-function Slate({ data, div, minScore }) {
+function Slate({ data, prev, div, minScore, live, now }) {
   const [conf, setConf] = useState("");
   const [region, setRegion] = useState("");
   useEffect(() => { setConf(""); setRegion(""); }, [div]);
@@ -106,10 +114,15 @@ function Slate({ data, div, minScore }) {
     return [...m.entries()].sort((a, b) => a[1].localeCompare(b[1]));
   }, [sides, region]);
   const match = (s) => s.div === div && (!region || s.region === region) && (!conf || s.conf === conf);
-  const games = useMemo(() => data.games.filter((g) =>
+  const all = useMemo(() => {
+    const tag = (d) => d ? d.games.map((g) => ({ ...g, _date: d.date, _live: onNow(g, d.date, now) })) : [];
+    return [...tag(prev), ...tag(data)];
+  }, [data, prev, now]);
+  const games = useMemo(() => all.filter((g) =>
+    (!live || g._live) && (live || g._date === data.date) &&
     (div === "all" || g.home.div === div || g.away.div === div) &&
     (div === "all" || (!region && !conf) || match(g.home) || match(g.away)) &&
-    (minScore === 0 || (g.watch ?? -1) >= minScore)), [data, div, minScore, region, conf]);
+    (minScore === 0 || (g.watch ?? -1) >= minScore)), [all, data, live, div, minScore, region, conf]);
   return (
     <>
       {div !== "all" && (confs.length || regions.length) ? (
@@ -125,7 +138,8 @@ function Slate({ data, div, minScore }) {
           <span className="lbl">{games.length} game{games.length === 1 ? "" : "s"}</span>
         </div>
       ) : null}
-      {games.length ? <div className="cards">{games.map((g) => <WatchCard key={g.id} g={g} />)}</div> : <div className="disc">No games match.</div>}
+      {live ? <div className="lbl" style={{ marginBottom: 8 }}>{games.length ? `${games.length} game${games.length === 1 ? "" : "s"} probably on now` : "Nothing on right now"}, going by tip times; no live scores.</div> : null}
+      {games.length ? <div className="cards">{games.map((g) => <WatchCard key={g.id} g={g} date={g._date} live={g._live} />)}</div> : live ? null : <div className="disc">No games match.</div>}
     </>
   );
 }

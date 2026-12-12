@@ -110,6 +110,7 @@ tbody tr:nth-child(even) td.sticky { background: #161f2e; } tbody tr:nth-child(o
   border: 1px solid var(--bdr); padding: 12px 16px; }
 .wcard:hover { border-color: rgba(255,255,255,.16); }
 .wscore { font-family: 'Bebas Neue', sans-serif; font-size: 34px; line-height: 1; color: var(--gold); text-align: center; }
+.onnow { color: var(--orange); font-weight: 500; }
 .exc { color: var(--purp); white-space: nowrap; }
 .exc-score { color: var(--purp); }
 .bars .bf.exc-bf { background: var(--purp); }

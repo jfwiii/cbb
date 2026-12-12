@@ -425,6 +425,7 @@ Items raised during the build and deliberately left for later. Each has its evid
 - **Tip times beyond Sidearm.** The school-page check reads Sidearm sites (about 80% of D2/D3 home teams); add PrestoSports and other platforms.
 - **2024-25 play-by-play.** Parse the older feed's "lineup change" events (lineups) if a backtest needs that season.
 - **D3 regions.** Add once a trustworthy region list is available (D3 regions are assigned school by school).
+- **Live scoreboard.** Today's Games has an "On now" filter that guesses from tip times (tipped, and under 2¼ hours ago for D1, 2 hours for D2/D3); it can't show scores or catch an early finish. Real live scores could come from ESPN's public scoreboard API read in the browser: good D1 coverage, partial D2/D3, and its cross-origin access needs confirming first. ncaa.com can't be read from the browser, so using it would mean running a live feed ourselves.
 
 ## Open questions
 

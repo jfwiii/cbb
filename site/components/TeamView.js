@@ -85,7 +85,7 @@ function GameList({ games }) {
         <tr key={g.id}>
           <td className="tl">{fmtDate(g.date, { month: "short", day: "numeric" })}</td>
           <td className="tl">{g.site === "A" ? "@" : g.site === "N" ? "vs" : ""} <TeamLink slug={g.opp.slug} name={g.opp.name} />{g.opp.rk ? <span className="rk">#{g.opp.rk}</span> : null}</td>
-          <td>{g.status === "final" ? `${g.pts > g.opp_pts ? "W" : "L"} ${g.pts}-${g.opp_pts}` : tipET(g.tip)}</td>
+          <td>{g.status === "final" ? `${g.pts > g.opp_pts ? "W" : "L"} ${g.pts}-${g.opp_pts}` : tipET(g.tip, g.date)}</td>
           <td>{g.status === "final" ? "" : g.win_prob != null ? pct0(g.win_prob) : ""}</td>
           <td>{g.status === "final" ? <Excite e={g.excitement} /> : g.watch != null ? <span title="Watch Score" style={{ color: "var(--gold)" }}>★ {Math.round(g.watch)}</span> : ""}</td>
           <td><Link href={`/game/?id=${g.id}`} className="tlink muted" title={g.status === "final" ? "Result and box score" : "Matchup page"}>›</Link></td>
@@ -254,7 +254,7 @@ function Schedule({ d }) {
               <tr key={g.id} title={g.crossover ? "Crossover / non-NCAA opponent: counts toward the record only" : undefined}>
                 <td className="tl"><Link href={`/game/?id=${g.id}`} className="tlink">{fmtDate(g.date, { month: "short", day: "numeric" })}</Link></td>
                 <td className="tl">{g.site === "A" ? "@ " : g.site === "N" ? "vs " : ""}<TeamLink slug={g.opp.slug} name={g.opp.name} />{g.opp.rk ? <span className="rk">#{g.opp.rk}</span> : null}{g.opp.div && g.opp.div !== d.team.div ? <> <DivPill div={g.opp.div} /></> : null}{g.conf_game ? <span className="rk">conf</span> : null}</td>
-                <td>{g.status === "final" ? <span style={{ color: g.pts > g.opp_pts ? "var(--gold)" : undefined }}>{g.pts > g.opp_pts ? "W" : "L"} {g.pts}-{g.opp_pts}</span> : tipET(g.tip)}</td>
+                <td>{g.status === "final" ? <span style={{ color: g.pts > g.opp_pts ? "var(--gold)" : undefined }}>{g.pts > g.opp_pts ? "W" : "L"} {g.pts}-{g.opp_pts}</span> : tipET(g.tip, g.date)}</td>
                 <td>{signed(g.pred_margin)}</td>
                 <td>{g.win_prob != null ? pct0(g.win_prob) : "—"}</td>
                 <td>{g.watch != null ? Math.round(g.watch) : "—"}</td>
