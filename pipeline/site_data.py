@@ -299,7 +299,39 @@ def build(conn: sqlite3.Connection, site: Path, sid: int, factor_result: dict) -
             _w(site / f"game/{g['game_id']}.json", gd)
             n_arch += 1
     files.append(f"game/<id>.json ({n_arch} archived results)")
+    files += excitement_archive(conn, site, sid, teams)
     return files
+
+
+def excitement_archive(conn, site: Path, sid: int, teams: dict) -> list[str]:
+    """excitement/{div}.json: every final this season with an Excitement score, for the
+    archive page (best games, and how well the pregame Watch Score picked them). A game
+    appears in each division one of its teams plays in."""
+    ws = {r[0]: r[1] for r in conn.execute(
+        "SELECT w.game_id, w.score FROM watch_scores w JOIN games g ON g.game_id=w.game_id "
+        "WHERE g.season_id=?", (sid,))}
+    by_div = collections.defaultdict(list)
+    for g in conn.execute("SELECT game_id, date, home_id, away_id, home_score, away_score, num_ot, "
+                          "neutral, is_conference FROM games WHERE season_id=? AND status='final' "
+                          "ORDER BY date, game_id", (sid,)):
+        e = EXC.get(g["game_id"])
+        if not e:
+            continue
+        def side(tid, pts):
+            tm = teams.get(tid, {})
+            return {"slug": tm.get("slug"), "name": tm.get("name"), "div": tm.get("division"),
+                    "conf": tm.get("conf_id"), "conf_short": tm.get("conf_short"), "pts": pts}
+        row = {"id": g["game_id"], "date": g["date"], "ot": g["num_ot"] or 0,
+               "neutral": g["neutral"], "conf_game": g["is_conference"],
+               "away": side(g["away_id"], g["away_score"]), "home": side(g["home_id"], g["home_score"]),
+               "exc": e["excitement"], "drama": e["drama"], "style": e["style"],
+               "lc": e["lead_changes"], "run": e["max_run"], "watch": ws.get(g["game_id"])}
+        for dv in {row["home"]["div"], row["away"]["div"]} & {"d1", "d2", "d3"}:
+            by_div[dv].append(row)
+    for dv in ("d1", "d2", "d3"):
+        _w(site / f"excitement/{dv}.json", {"season": sid, "asof": config.today_et().isoformat(),
+                                             "games": by_div.get(dv, [])})
+    return ["excitement/{div}.json (" + ", ".join(f"{d} {len(v)}" for d, v in sorted(by_div.items())) + ")"]
 
 
 SHOOT_HB = {"rim_pct": True, "mid_pct": True, "three_pct": True, "trans_efg": True,

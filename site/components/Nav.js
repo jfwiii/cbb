@@ -3,7 +3,7 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useEffect, useState } from "react";
 
-const SECTIONS = [["ratings", "Ratings"], ["factors", "Four Factors"], ["conferences", "Conferences"], ["players", "Players"]];
+const SECTIONS = [["ratings", "Ratings"], ["factors", "Four Factors"], ["conferences", "Conferences"], ["players", "Players"], ["excitement", "Best Games"]];
 
 /** One heading per section; the D1/D2/D3 picker on each page does the segmenting. The last
  *  division you looked at is remembered, so the nav takes you back to it. */
@@ -17,7 +17,7 @@ export default function Nav() {
       else { const v = localStorage.getItem("cbb-div"); if (v) setDiv(v); }
     } catch (e) { /* storage unavailable */ }
   }, [path]);
-  const section = path.match(/^\/d[123]\/(ratings|factors|conferences|conf|players)/)?.[1];
+  const section = path.match(/^\/d[123]\/(ratings|factors|conferences|conf|players|excitement)/)?.[1];
   const active = (k) => section === k || (k === "conferences" && section === "conf");
   return (
     <nav className="site">
