@@ -267,8 +267,9 @@ def ingest_game(conn, client: NcaaClient, d: dt.date, gid: str, g: dict, divs: l
                events=excluded.events""",
             (game_id, "ncaa", f"release:pbp-{sid}/pbp-{d.isoformat()}.jsonl.gz", now_utc(),
              len(raw), hashlib.sha256(raw).hexdigest(), summ["events"]))
-    elif ps is not None and ps != 200:
-        st.errors.append(f"{d} game {gid}: play-by-play HTTP {ps}")
+    # One game's missing play-by-play isn't a run error: ncaa.com lacks some feeds for good
+    # (they answer 502 on every try). It shows in game_quality ("no play-by-play") and in the
+    # run's HTTP counts; a run of failures still errors above.
 
     # --- validation -----------------------------------------------------------------
     issues = []
