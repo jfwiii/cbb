@@ -32,7 +32,7 @@ export default function PlayersView({ div }) {
   const state = useData(`players/${div}.json`);
   return (
     <>
-      <div className="sh"><div className="st">{div.toUpperCase()} Players<BetaBadge /></div>
+      <div className="sh"><div className="st">{div.toUpperCase()} Players<BetaBadge title="BPM and the play-by-play stats are new this season" /></div>
         <div className="sd">Minimum 40% of team minutes for inclusion.</div></div>
       <Loading state={state}>{(d) => <Board div={div} d={d} />}</Loading>
     </>

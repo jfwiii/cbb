@@ -1,7 +1,7 @@
 "use client";
 import Link from "next/link";
 import { pct0, signed, useData } from "@/lib/data";
-import { BetaBadge, CsvButton, DivTabs, Loading, TeamLink, Th } from "@/components/ui";
+import { CsvButton, DivTabs, Loading, TeamLink, Th } from "@/components/ui";
 
 export const confLabel = (c) => (c || "").toUpperCase().replace(/-/g, " ");
 
@@ -9,7 +9,7 @@ export default function ConferencesView({ div }) {
   const state = useData(`conferences/${div}.json`);
   return (
     <>
-      <div className="sh"><div className="st">{div.toUpperCase()} Conferences<BetaBadge /></div>
+      <div className="sh"><div className="st">{div.toUpperCase()} Conferences</div>
         <div className="sd">Conferences ranked by their members' average margin (AdjEM). Favorite = highest regular-season title odds from 10,000 simulations of the remaining conference schedule.</div></div>
       <Loading state={state}>{(d) => (
         <>

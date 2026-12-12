@@ -2,7 +2,7 @@
 import Link from "next/link";
 import { useState } from "react";
 import { f1, pct0, signed, useData } from "@/lib/data";
-import { BetaBadge, CsvButton, Loading, TeamLink, Th } from "@/components/ui";
+import { CsvButton, Loading, TeamLink, Th } from "@/components/ui";
 import { confLabel } from "@/components/ConferencesView";
 
 export default function ConferenceView({ div, conf }) {
@@ -13,7 +13,7 @@ export default function ConferenceView({ div, conf }) {
       <>
         <div className="sh">
           <div className="lbl"><Link href={`/${div}/conferences/`} className="tlink">{div.toUpperCase()} conferences</Link></div>
-          <div className="st">{d.name || confLabel(d.conf)}{d.short && d.short !== d.name ? <span className="town" style={{ fontSize: 13 }}>{d.short}</span> : null}<BetaBadge /></div>
+          <div className="st">{d.name || confLabel(d.conf)}{d.short && d.short !== d.name ? <span className="town" style={{ fontSize: 13 }}>{d.short}</span> : null}</div>
           <div className="sd">Average margin {signed(d.avg_em)}. Projections and title odds from {d.sims.toLocaleString()} simulations of the {d.remaining_games} remaining conference games; ties share the title.</div>
         </div>
         <div className="fbtns" style={{ marginBottom: 14 }}>

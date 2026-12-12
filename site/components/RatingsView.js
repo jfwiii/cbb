@@ -1,7 +1,7 @@
 "use client";
 import { useMemo, useState } from "react";
 import { f1, f3, fmtDate, pctColor, SHADE, signed, useData } from "@/lib/data";
-import { BetaBadge, ConfName, CsvButton, DivTabs, Loading, Sparkline, TeamLink, Th, ValRank } from "@/components/ui";
+import { ConfName, CsvButton, DivTabs, Loading, Sparkline, TeamLink, Th, ValRank } from "@/components/ui";
 
 const SHORT = { AdjEM: "Margin", AdjO: "Off", AdjD: "Def", AdjT: "Tempo" };
 const COLS = [
@@ -29,7 +29,7 @@ export default function RatingsView({ div }) {
   return (
     <>
       <div className="sh">
-        <div className="st">{div.toUpperCase()} Ratings<BetaBadge /></div>
+        <div className="st">{div.toUpperCase()} Ratings</div>
         <div className="sd">
           Opponent- and venue-adjusted efficiency, fitted separately for each division. Margin (AdjEM) is points per 100
           possessions better than an average {div.toUpperCase()} team on a neutral court; Off, Def and Tempo are

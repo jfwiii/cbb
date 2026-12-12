@@ -2,7 +2,7 @@
 import { useMemo, useState } from "react";
 import Link from "next/link";
 import { f1, fmtDate, pct0, signed, tipET, useData } from "@/lib/data";
-import { BetaBadge, CsvButton, DivPill, Excite, Loading, PercentileChip, Sparkline, TeamLink, Th, ValRank, excTitle } from "@/components/ui";
+import { CsvButton, DivPill, Excite, Loading, PercentileChip, Sparkline, TeamLink, Th, ValRank, excTitle } from "@/components/ui";
 import { FACTORS } from "@/components/FactorsView";
 import PlayerTable from "@/components/PlayerTable";
 import { ScatterChart } from "@/components/charts";
@@ -42,7 +42,6 @@ function Header({ d }) {
         <DivPill div={t.div} />
         {t.conf ? <a className="conf tlink" href={`/${t.div}/conf/${t.conf}/`} title={t.conf_short}>{t.conf_name || t.conf.toUpperCase()}</a> : null}
         {t.town ? <span className="conf muted">{t.town}</span> : null}
-        <BetaBadge />
       </div>
       <div className="strip">
         <div className="stat"><div className="k">Record</div><div className="v">{d.record.w}-{d.record.l}<span className="rk">{d.record.cw}-{d.record.cl} conf</span></div></div>

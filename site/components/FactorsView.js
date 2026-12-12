@@ -1,7 +1,7 @@
 "use client";
 import { useMemo, useState } from "react";
 import { f1, pctColor, SHADE, useData } from "@/lib/data";
-import { BetaBadge, CsvButton, DivTabs, Loading, TeamLink, Th } from "@/components/ui";
+import { CsvButton, DivTabs, Loading, TeamLink, Th } from "@/components/ui";
 
 export const FACTORS = [["efg", "eFG%"], ["tov", "TOV%"], ["orb", "ORB%"], ["ftr", "FTr"]];
 const SPLITS = [["season", "Season"], ["last10", "Last 10"], ["conference", "Conference"]];
@@ -11,7 +11,7 @@ export default function FactorsView({ div }) {
   return (
     <>
       <div className="sh">
-        <div className="st">{div.toUpperCase()} Four Factors<BetaBadge /></div>
+        <div className="st">{div.toUpperCase()} Four Factors</div>
         <div className="sd">
           Shooting, turnovers, offensive rebounding and free throws, on offense and (as opponent values) on defense.
           Cells are shaded by percentile within the division, colored by what's good (a low TOV% shades orange);

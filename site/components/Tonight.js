@@ -67,7 +67,7 @@ export default function Tonight() {
   return (
     <>
       <div className="sh">
-        <div className="st">{date === todayET() ? "Today's Games" : "Games"}<BetaBadge /></div>
+        <div className="st">{date === todayET() ? "Today's Games" : "Games"}<BetaBadge title="Watch Score and Excitement are new: still being checked against results" /></div>
         <div className="sd">Every D1, D2 and D3 game ranked by Watch Score: quality, a close game between good teams (35%); style, how fast and high-scoring it should be (35%); and stakes (30%). Finals add Excitement, how the game actually played: drama and style, 50/50.</div>
       </div>
       <div className="datenav">

@@ -76,8 +76,8 @@ export function Loading({ state, children }) {
   return children(state.data);
 }
 
-export function BetaBadge() {
-  return <span className="beta" title="Ratings use default settings; tuning comes in Phase 3">BETA</span>;
+export function BetaBadge({ title = "New this season: still being checked against results" }) {
+  return <span className="beta" title={title}>BETA</span>;
 }
 
 export function DivTabs({ div, base }) {
