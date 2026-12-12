@@ -41,6 +41,14 @@ on:
         description: "Delete this season's data first (e.g. 2025 = 2024-25), then run"
         type: string
         default: ""
+      restore_from:
+        description: "Start from this db-backups asset (e.g. cbb-2026-12-11.sqlite.gz) instead of db-latest"
+        type: string
+        default: ""
+      fresh_db:
+        description: "Start from an empty database if db-latest can't be downloaded (bootstrap only)"
+        type: boolean
+        default: false
 
 permissions:
   contents: write   # push gh-pages, create/upload Release assets
@@ -117,11 +125,28 @@ jobs:
       - name: Download database
         if: steps.gate.outputs.run == 'true'
         run: |
+          # A failed download must never turn into a fresh database: on Dec 12 a transient
+          # network error did, and the near-empty result replaced db-latest and the site.
           mkdir -p work
-          if gh release download db-latest -p cbb.sqlite.gz -D work; then
-            gunzip -f work/cbb.sqlite.gz; ls -lh work/cbb.sqlite
+          if [ -n "${{ inputs.restore_from }}" ]; then
+            tag=db-backups; asset="${{ inputs.restore_from }}"
           else
-            echo "No database release yet: starting a fresh database."
+            tag=db-latest; asset=cbb.sqlite.gz
+          fi
+          for i in 1 2 3 4 5; do
+            rm -f "work/$asset"
+            gh release download "$tag" -p "$asset" -D work && break
+            echo "download attempt $i failed"; sleep $((i * 15))
+          done
+          if [ -f "work/$asset" ]; then
+            gunzip -c "work/$asset" > work/cbb.sqlite && rm -f "work/$asset"
+            ls -lh work/cbb.sqlite
+            echo "DB_START_BYTES=$(stat -c %s work/cbb.sqlite)" >> "$GITHUB_ENV"
+          elif [ "${{ inputs.fresh_db }}" = "true" ]; then
+            echo "No database downloaded: starting a fresh database (fresh_db is set)."
+          else
+            echo "::error::could not download $tag/$asset; refusing to start from an empty database"
+            exit 1
           fi
 
       - name: Purge a season
@@ -165,8 +190,22 @@ jobs:
             gh release upload "$tag" "$dir"*.jsonl.gz --clobber
           done
 
-      - name: Upload database
+      - name: Check database size
+        id: sizecheck
         if: always() && steps.ingest.outcome == 'success' && hashFiles('work/cbb.sqlite') != ''
+        # Refuse to upload or publish a database that shrank sharply (data loss), unless
+        # this run purged a season on purpose.
+        run: |
+          now=$(stat -c %s work/cbb.sqlite)
+          echo "database: ${DB_START_BYTES:-none} -> $now bytes"
+          if [ -n "$DB_START_BYTES" ] && [ -z "${{ inputs.purge_season }}" ] \
+             && [ "$now" -lt $((DB_START_BYTES * 8 / 10)) ]; then
+            echo "::error::database shrank from $DB_START_BYTES to $now bytes; not uploading or publishing"
+            exit 1
+          fi
+
+      - name: Upload database
+        if: always() && steps.ingest.outcome == 'success' && steps.sizecheck.outcome == 'success'
         run: |
           gzip -kf work/cbb.sqlite
           gh release view db-latest >/dev/null 2>&1 || gh release create db-latest --latest=false \
@@ -180,7 +219,7 @@ jobs:
             | while read -r old; do gh release delete-asset db-backups "$old" -y; done
 
       - name: Publish JSON + CSV to gh-pages
-        if: always() && steps.ingest.outcome == 'success' && hashFiles('work/site/index.json') != ''
+        if: always() && steps.ingest.outcome == 'success' && steps.sizecheck.outcome == 'success' && hashFiles('work/site/index.json') != ''
         # Still one commit (force-pushed, so history doesn't grow), but fetch the current
         # snapshot first: git then uploads only files whose content changed.
         run: |
