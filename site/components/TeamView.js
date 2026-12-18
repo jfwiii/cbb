@@ -1,7 +1,7 @@
 "use client";
 import { useMemo, useState } from "react";
 import Link from "next/link";
-import { f1, fmtDate, pct0, signed, tipET, useData } from "@/lib/data";
+import { f1, fmtDate, pct0, signed, tipET, todayET, useData } from "@/lib/data";
 import { CsvButton, DivPill, Excite, Loading, PercentileChip, Sparkline, TeamLink, Th, ValRank, excTitle } from "@/components/ui";
 import { FACTORS } from "@/components/FactorsView";
 import PlayerTable from "@/components/PlayerTable";
@@ -232,14 +232,25 @@ function FactorsTab({ d }) {
   );
 }
 
+const SCHED_VIEWS = [["all", "All"], ["past", "Past"], ["future", "Future"]];
+
 function Schedule({ d }) {
-  const rows = d.schedule;
+  const [view, setView] = useState("all");
+  const today = todayET();
+  // Past: finished, or dated before today (postponed and canceled games included)
+  const past = (g) => g.status === "final" || g.date < today;
+  const rows = d.schedule.filter((g) => view === "all" || (view === "past") === past(g));
   const csv = () => rows.map((g) => [g.date, g.site, g.opp.name, g.status, g.pts, g.opp_pts, g.pred_margin, g.margin, g.win_prob,
     g.factors?.off.efg, g.factors?.off.tov, g.factors?.off.orb, g.factors?.off.ftr, g.factors?.def.efg, g.factors?.def.tov, g.factors?.def.orb, g.factors?.def.ftr]);
   return (
     <>
-      <div className="tbl-ctrl"><span className="spacer" />
-        <CsvButton filename={`${d.team.slug}-schedule.csv`} header={["Date", "Site", "Opp", "Status", "PTS", "Opp PTS", "Pred margin", "Margin", "Win %", "eFG%", "TOV%", "ORB%", "FTr", "Opp eFG%", "Opp TOV%", "Opp ORB%", "Opp FTr"]} rows={csv} />
+      <div className="tbl-ctrl">
+        <div className="fbtns">
+          {SCHED_VIEWS.map(([k, l]) => <button key={k} className={`fb ${view === k ? "on" : ""}`} onClick={() => setView(k)}>{l}</button>)}
+        </div>
+        <span className="lbl">{rows.length} game{rows.length === 1 ? "" : "s"}</span>
+        <span className="spacer" />
+        <CsvButton filename={`${d.team.slug}-schedule${view === "all" ? "" : "-" + view}.csv`} header={["Date", "Site", "Opp", "Status", "PTS", "Opp PTS", "Pred margin", "Margin", "Win %", "eFG%", "TOV%", "ORB%", "FTr", "Opp eFG%", "Opp TOV%", "Opp ORB%", "Opp FTr"]} rows={csv} />
       </div>
       <div className="tw"><table>
         <thead><tr>
