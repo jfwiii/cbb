@@ -1,7 +1,7 @@
 "use client";
 import { useState } from "react";
 import { f1, fmtDate, pct0, pctColor, SHADE, signed, tipET, useData } from "@/lib/data";
-import { BetaBadge, ConfName, DivPill, Loading, Tags, TeamLink, Th, excTitle } from "@/components/ui";
+import { ConfName, DivPill, Loading, Stat, Tags, TeamLink, Th, excTitle } from "@/components/ui";
 
 const GOOD_LOW = { tov: true }; // for the offense, lower is better
 
@@ -52,8 +52,8 @@ function Block({ b, g, showActual }) {
       <h3>{off.name} offense <span className="muted">vs.</span> {def.name} defense</h3>
       <div className="tw" style={{ border: "none" }}><table className="ff">
         <thead><tr>
-          <th className="tl">Factor</th><th>{off.name} off</th><th>Pctl</th><th></th><th>{def.name} def</th><th>Pctl</th>
-          <th className="eff">Projected</th><th>Div avg</th>{final ? <th className="eff">Actual</th> : null}
+          <th className="tl">Factor</th><th>{off.name} off</th><th><Stat s="Pctl" /></th><th></th><th>{def.name} def</th><th><Stat s="Pctl" /></th>
+          <th className="eff">Projected</th><th>Division avg</th>{final ? <th className="eff">Actual</th> : null}
         </tr></thead>
         <tbody>
           {b.rows.map((r) => {
@@ -61,7 +61,7 @@ function Block({ b, g, showActual }) {
             const hot = b.matchup_to_watch === r.k;
             return (
               <tr key={r.k} style={hot ? { outline: "1px solid rgba(251,191,36,.5)" } : undefined} title={hot ? "The matchup to watch: widest percentile gap" : undefined}>
-                <td className="tl">{hot ? "★ " : ""}{r.label}</td>
+                <td className="tl">{hot ? "★ " : ""}<Stat s={r.label} /></td>
                 <td style={{ backgroundColor: r.off[2] != null ? pctColor(r.off[2], SHADE) : undefined }}>{f1(r.off[0])}</td>
                 <td className="muted">{r.off[2] != null ? Math.round(r.off[2]) : "—"}</td>
                 <td style={{ textAlign: "center", color: "var(--gold)" }} title="Edge: the side that ranks better here">{edge}</td>
@@ -94,8 +94,8 @@ function TeamTotals({ g }) {
   return (
     <div className="panel" style={{ marginBottom: 14 }}>
       <h3>Team totals</h3>
-      <div className="tw" style={{ border: "none" }}><table>
-        <thead><tr><th className="tl">Team</th><th>PTS</th><th>FG</th><th>3P</th><th>FT</th><th>OREB</th><th>DREB</th><th>AST</th><th>STL</th><th>BLK</th><th>TOV</th><th>PF</th><th title="Possessions">Poss</th><th title="Points per 100 possessions">ORtg</th></tr></thead>
+      <div className="tw" style={{ border: "none" }}><table className="wraph">
+        <thead><tr><th className="tl">Team</th><th><Stat s="PTS" /></th><th><Stat s="FG" /></th><th><Stat s="3P" /></th><th><Stat s="FT" /></th><th><Stat s="OREB" /></th><th><Stat s="DREB" /></th><th><Stat s="AST" /></th><th><Stat s="STL" /></th><th><Stat s="BLK" /></th><th><Stat s="TOV" /></th><th><Stat s="PF" /></th><th title="Possessions"><Stat s="Poss" /></th><th title="Points per 100 possessions"><Stat s="ORtg" /></th></tr></thead>
         <tbody>{rows.map((s) => { const b = s.actual.box; return (
           <tr key={s.slug}><td className="name">{s.name}</td><td className="eff">{b.pts}</td>
             <td>{pctStr(b.fgm, b.fga)}</td><td>{pctStr(b.tpm, b.tpa)}</td><td>{pctStr(b.ftm, b.fta)}</td>
@@ -134,7 +134,7 @@ function FactorsActual({ g }) {
     <div className="panel" style={{ marginBottom: 14 }}>
       <h3>Four factors</h3>
       <div className="tw" style={{ border: "none" }}><table>
-        <thead><tr><th className="tl">Offense</th>{K.map(([, l]) => <th key={l}>{l}</th>)}</tr></thead>
+        <thead><tr><th className="tl">Offense</th>{K.map(([, l]) => <th key={l}><Stat s={l} /></th>)}</tr></thead>
         <tbody>{[g.away, g.home].filter((s) => s.actual).map((s) => (
           <tr key={s.slug}><td className="name">{s.name}</td>{K.map(([k]) => <td key={k} className="eff">{f1(s.actual[k])}</td>)}</tr>))}
         </tbody>
@@ -145,7 +145,7 @@ function FactorsActual({ g }) {
     <div className="panel" style={{ marginBottom: 14 }}>
       <h3>Four factors: actual vs. projected</h3>
       <div className="tw" style={{ border: "none" }}><table>
-        <thead><tr><th className="tl">Offense</th>{K.map(([, l]) => <th key={l}>{l}</th>)}</tr></thead>
+        <thead><tr><th className="tl">Offense</th>{K.map(([, l]) => <th key={l}><Stat s={l} /></th>)}</tr></thead>
         <tbody>{g.blocks.map((b) => {
           const s = g[b.off];
           const proj = Object.fromEntries(b.rows.map((r) => [r.k, r.proj]));
@@ -170,9 +170,9 @@ function BoxScore({ s }) {
   return (
     <div className="panel" style={{ marginBottom: 14 }}>
       <h3>{s.full_name || s.name}</h3>
-      <div className="tw" style={{ border: "none" }}><table>
-        <thead><tr><th className="tl">Player</th><th>MIN</th><th>PTS</th><th>FG</th><th>3P</th><th>FT</th><th>OREB</th><th>DREB</th><th>AST</th><th>STL</th><th>BLK</th><th>TOV</th><th>PF</th>
-          <th title="Effective field goal %">eFG%</th><th title="True shooting %">TS%</th><th title="Share of team possessions used while on the floor">Usg%</th><th title="Offensive rating (Oliver): points produced per 100 possessions used">ORtg</th></tr></thead>
+      <div className="tw" style={{ border: "none" }}><table className="wraph">
+        <thead><tr><th className="tl">Player</th><th><Stat s="MIN" /></th><th><Stat s="PTS" /></th><th><Stat s="FG" /></th><th><Stat s="3P" /></th><th><Stat s="FT" /></th><th><Stat s="OREB" /></th><th><Stat s="DREB" /></th><th><Stat s="AST" /></th><th><Stat s="STL" /></th><th><Stat s="BLK" /></th><th><Stat s="TOV" /></th><th><Stat s="PF" /></th>
+          <th title="Effective field goal %"><Stat s="eFG%" /></th><th title="True shooting %"><Stat s="TS%" /></th><th title="Share of team possessions used while on the floor"><Stat s="Usg%" /></th><th title="Offensive rating (Oliver): points produced per 100 possessions used"><Stat s="ORtg" /></th></tr></thead>
         <tbody>
           {s.box.map((p, i) => (
             <tr key={p.name + i} style={i > 0 && p.starter !== s.box[i - 1].starter ? { borderTop: "1px solid var(--bdr)" } : undefined}>
@@ -281,8 +281,7 @@ export default function GameView({ id }) {
           <>
             <div className="lbl" style={{ marginBottom: 8 }}>
               {g.date ? fmtDate(g.date, { weekday: "long", month: "short", day: "numeric" }) : ""} · {final ? "Final" : g.status === "live" ? "Live" : tipET(g.tip, g.date)}{!final && g.status !== "live" && g.tip_src === "school" ? <span title="Time from the home team's schedule page (ncaa.com lists a different time)" style={{ color: "var(--gold)" }}>*</span> : null}
-              {g.tv ? ` · ${g.tv}` : ""}{g.venue ? ` · ${g.venue}` : ""}{g.neutral ? " · neutral site" : ""}{g.conf_game ? " · conference game" : ""}
-              <BetaBadge title="Watch Score and Excitement are new: still being checked against results" />
+              {g.tv && !final ? ` · ${g.tv}` : ""}{g.venue ? ` · ${g.venue}` : ""}{g.neutral ? " · neutral site" : ""}{g.conf_game ? " · conference game" : ""}
             </div>
             <div style={{ display: "flex", gap: 24, flexWrap: "wrap", alignItems: "flex-start", marginBottom: 12 }}>
               <TeamHead s={g.away} final={final} other={g.home} />

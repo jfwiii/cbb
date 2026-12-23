@@ -2,7 +2,7 @@
 import Link from "next/link";
 import { useState } from "react";
 import { f1, pct0, signed, useData } from "@/lib/data";
-import { CsvButton, Loading, TeamLink, Th } from "@/components/ui";
+import { CsvButton, Loading, Stat, TeamLink, Th } from "@/components/ui";
 import { confLabel } from "@/components/ConferencesView";
 
 export default function ConferenceView({ div, conf }) {
@@ -51,10 +51,10 @@ function ConfFactors({ d }) {
   if (!rows.length) return <div className="disc">No conference games played yet.</div>;
   const K = [["eff", "Eff"], ["efg", "eFG%"], ["tov", "TOV%"], ["orb", "ORB%"], ["ftr", "FTr"]];
   return (
-    <div className="tw"><table className="ff">
+    <div className="tw"><table className="ff wraph">
       <thead>
         <tr><th className="tl grp-hd" colSpan={2}></th><th colSpan={5} className="grp-hd grp-off">Offense (conference games)</th><th colSpan={5} className="grp-hd grp-def gsep">Defense (conference games)</th></tr>
-        <tr><Th k="Team" left /><Th k="G" />{K.map(([k, l]) => <Th key={"o" + k} k={l} label={l} />)}{K.map(([k, l], i) => <Th key={"d" + k} k={l} label={`Opp ${l}`} cls={i === 0 ? "gsep" : ""} />)}</tr>
+        <tr><Th k="Team" left /><Th k="G" />{K.map(([k, l]) => <Th key={"o" + k} k={l} label={<Stat s={l} />} />)}{K.map(([k, l], i) => <Th key={"d" + k} k={l} label={<Stat s={l} pre="Opp " />} cls={i === 0 ? "gsep" : ""} />)}</tr>
       </thead>
       <tbody>{rows.map((s) => (
         <tr key={s.slug}>

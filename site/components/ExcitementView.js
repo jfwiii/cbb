@@ -84,8 +84,8 @@ function Archive({ d, div }) {
           {th("drama", "Drama", "How much the result was in doubt: total movement of the in-game win probability")}
           {th("style", "Style", "Pace, scoring, threes, dunks and transition")}
           {th("watch", "Watch", "Pregame Watch Score")}
-          {th("lc", "Lead chg", "Lead changes")}
-          {th("run", "Run", "Longest run of unanswered points")}
+          {th("lc", "Lead changes", "Lead changes")}
+          {th("run", "Longest run", "Longest run of unanswered points")}
         </tr></thead>
         <tbody>
           {rows.slice(0, shown).map((g) => {

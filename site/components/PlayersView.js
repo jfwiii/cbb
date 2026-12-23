@@ -1,7 +1,7 @@
 "use client";
 import { useMemo, useState } from "react";
 import { f1, useData } from "@/lib/data";
-import { BetaBadge, CsvButton, DivTabs, Loading, TeamLink, Th } from "@/components/ui";
+import { CsvButton, DivTabs, Loading, Stat, TeamLink, Th } from "@/components/ui";
 import { confLabel } from "@/components/ConferencesView";
 import { ScatterChart } from "@/components/charts";
 
@@ -65,7 +65,7 @@ export default function PlayersView({ div }) {
   const state = useData(`players/${div}.json`);
   return (
     <>
-      <div className="sh"><div className="st">{div.toUpperCase()} Players<BetaBadge title="BPM and the play-by-play stats are new this season" /></div>
+      <div className="sh"><div className="st">{div.toUpperCase()} Players</div>
       </div>
       <Loading state={state}>{(d) => <Board div={div} d={d} />}</Loading>
     </>
@@ -123,11 +123,11 @@ function Board({ div, d }) {
           {Object.entries(SHOT_MODES).map(([v, [l]]) => <option key={v} value={v}>{l}</option>)}</select>
         <span className="lbl">{SHOT_MODES[shotMode][1]}{shotMode !== "off" ? " Gray = below the minimum." : ""}</span>
       </div>
-      <div className="tw"><table>
+      <div className="tw"><table className="wraph">
         <thead><tr>
           <Th k="Player" left onClick={() => click("name")} sorted={sort[0] === "name"} dir={sort[1]} />
           <Th k="Team" left /><Th k="Cls" left /><Th k="Pos" left /><Th k="G" />
-          {COLS.map(([k, l, g]) => <Th key={k} k={g || l} label={l} onClick={() => click(k)} sorted={sort[0] === k} dir={sort[1]} />)}
+          {COLS.map(([k, l, g]) => <Th key={k} k={g || l} label={<Stat s={l} />} onClick={() => click(k)} sorted={sort[0] === k} dir={sort[1]} />)}
         </tr></thead>
         <tbody>{rows.map((p, i) => (
           <tr key={p.name + p.slug + i}>

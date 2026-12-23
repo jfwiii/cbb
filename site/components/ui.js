@@ -39,6 +39,24 @@ export function PercentileChip({ p }) {
 }
 
 /** Column header with glossary hover text. */
+/** Full names for stat abbreviations, shown where the screen has room. */
+export const LONG = {
+  "eFG%": "Effective FG%", "TS%": "True Shooting %", "TOV%": "Turnover %", "ORB%": "Offensive Reb %", "DRB%": "Defensive Reb %",
+  "FTr": "Free Throw Rate", "3PAr": "3‑Point Attempt Rate", "3P%": "3‑Point %", "2P%": "2‑Point %", "FT%": "Free Throw %",
+  "AST%": "Assist %", "BLK%": "Block %", "STL%": "Steal %", "Usg%": "Usage %", "Min%": "Minutes %", "Eff": "Efficiency",
+  "Mid%": "Mid-range %", "FC/40": "Fouls / 40", "FD/40": "Fouls Drawn / 40", "PPG": "Points / Game", "RPG": "Rebounds / Game", "APG": "Assists / Game",
+  "ORtg": "Off Rating", "DRtg": "Def Rating", "On ORtg": "On-court Off Rating", "On DRtg": "On-court Def Rating", "On net": "On-court Net Rating",
+  "PTS": "Points", "MIN": "Minutes", "FG": "Field Goals", "3P": "3‑Pointers", "FT": "Free Throws", "OREB": "Off Reb", "DREB": "Def Reb",
+  "AST": "Assists", "STL": "Steals", "BLK": "Blocks", "TOV": "Turnovers", "PF": "Fouls", "Poss": "Possessions",
+  "Rk": "Rank", "Pctl": "Percentile", "Pred": "Predicted", "Exc": "Excitement",
+};
+
+/** A stat name: spelled out on wide screens, abbreviated on narrow ones. */
+export function Stat({ s, pre = "" }) {
+  if (!LONG[s]) return <>{pre}{s}</>;
+  return <><span className="long-lbl">{pre}{LONG[s]}</span><span className="short-lbl">{pre}{s}</span></>;
+}
+
 export function Th({ k, label, onClick, sorted, dir, left, title, cls }) {
   const g = useGlossary();
   const def = title || (g[k] ? `${g[k].name}: ${g[k].def}` : undefined);

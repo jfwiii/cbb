@@ -10,6 +10,7 @@
 """
 from __future__ import annotations
 
+import bisect
 import collections
 import datetime as dt
 import json
@@ -62,12 +63,57 @@ GOOD_DEF = {"efg": False, "tov": True, "orb": False, "ftr": False, "eff": False}
 
 
 EXC: dict[int, dict] = {}      # post-game Excitement for this build's season, by game
+GBOX: dict[int, dict] = {}     # post-game efficiency and possessions, with percentiles
+
+
+def game_box_stats(conn: sqlite3.Connection, sid: int) -> dict[int, dict]:
+    """{game_id: {"poss", "poss_pct", "home": [ORtg, pct], "away": [ORtg, pct]}} for finals.
+    ORtg is points per 100 game possessions (both teams' estimates averaged); percentiles
+    are within the team's division this season: ORtg among all team-games, and tempo
+    (possessions per 40 minutes, so overtime doesn't count as pace) among all games."""
+    rows = conn.execute(
+        """SELECT g.game_id, hb.pts hp, ab.pts ap, hb.poss hpo, ab.poss apo, hb.minutes mins,
+                  hs.division hdiv, as_.division adiv
+           FROM games g
+           JOIN team_game_box hb ON hb.game_id=g.game_id AND hb.team_id=g.home_id
+           JOIN team_game_box ab ON ab.game_id=g.game_id AND ab.team_id=g.away_id
+           LEFT JOIN team_seasons hs ON hs.team_id=g.home_id AND hs.season_id=g.season_id
+           LEFT JOIN team_seasons as_ ON as_.team_id=g.away_id AND as_.season_id=g.season_id
+           WHERE g.season_id=? AND g.status='final'""", (sid,)).fetchall()
+    eff = collections.defaultdict(list)
+    pace = collections.defaultdict(list)
+    per = {}
+    for r in rows:
+        poss = ((r["hpo"] or 0) + (r["apo"] or 0)) / 2
+        if poss <= 0 or r["hp"] is None or r["ap"] is None:
+            continue
+        p40 = poss * 40 / (r["mins"] or 40)
+        he, ae = 100 * r["hp"] / poss, 100 * r["ap"] / poss
+        per[r["game_id"]] = (poss, p40, he, ae, r["hdiv"], r["adiv"])
+        eff[r["hdiv"]].append(he)
+        eff[r["adiv"]].append(ae)
+        pace[r["hdiv"]].append(p40)
+    for d in list(eff):
+        eff[d].sort()
+    for d in list(pace):
+        pace[d].sort()
+
+    def pct(vals, v):
+        if not vals:
+            return None
+        lo, hi = bisect.bisect_left(vals, v), bisect.bisect_right(vals, v)
+        return round(100 * (lo + hi) / 2 / len(vals))
+    return {gid: {"poss": r1(poss), "poss_pct": pct(pace[hd], p40),
+                  "home": [r1(he), pct(eff[hd], he)], "away": [r1(ae), pct(eff[ad], ae)]}
+            for gid, (poss, p40, he, ae, hd, ad) in per.items()}
 
 
 def build(conn: sqlite3.Connection, site: Path, sid: int, factor_result: dict) -> list[str]:
     files = []
     EXC.clear()
     EXC.update(excitement.scores(conn, sid))
+    GBOX.clear()
+    GBOX.update(game_box_stats(conn, sid))
     today = config.today_et()
     teams = {r["team_id"]: dict(r) for r in conn.execute(
         """SELECT t.team_id, t.slug, t.name, t.full_name, t.nickname, t.color, t.kind,
@@ -502,6 +548,7 @@ def tonight(conn, sid, d: dt.date, teams, rec) -> dict:
             "watch": g["score"], "components": json.loads(g["components"]) if g["components"] else None,
             "tags": json.loads(g["tags"]) if g["tags"] else [],
             "excitement": EXC.get(g["game_id"]),
+            "box": GBOX.get(g["game_id"]) if g["status"] == "final" else None,
         })
     games.sort(key=lambda x: (x["watch"] is None, -(x["watch"] or 0), x["tip"] or ""))
     return {"date": d.isoformat(), "model_version": MODEL_VERSION, "beta": True, "games": games}

@@ -188,7 +188,7 @@ The home page is Tonight, the Watch Score slate, for most of the season and the 
 
 | Route | Page | What's on it |
 | --- | --- | --- |
-| `/` | Today's Games (called Tonight elsewhere in this document) | Date navigation with previous and next arrows like watchingbaseball.com. Games ranked by Watch Score with division filter, tags and TV source. Final scores and Excitement after the games. |
+| `/` | Today's Games (called Tonight elsewhere in this document) | Date navigation with previous and next arrows like watchingbaseball.com. Games ranked by Watch Score with division filter, tags and TV source. Final scores and Excitement after the games. Each game is one card: status (tip time and TV until it's final), teams and tags; for finals a Postgame block (Excitement, Drama, Style; each team's ORtg and the possessions, with percentiles within the division this season); and a Pregame block (Watch Score, Quality, Style, Stakes; projected winner, win probability, possessions). One link per card: Result after the game, Matchup before. The blocks stack under the teams on small screens. |
 | `/{div}/excitement/` | Best Games | The Excitement archive: every final this season with Excitement, Drama, Style, lead changes, longest run and the pregame Watch Score; period, conference and team filters; a panel showing average Excitement by Watch Score band and their correlation. Data: `excitement/{div}.json`. |
 | `/[div]/ratings` (d1, d2, d3) | Ratings | KenPom-style table: Rk, Team, Conf, W-L, AdjEM, AdjO, AdjD, AdjT, Luck, SOS, NCSOS, each with its rank, plus a 30-day trend sparkline. Conference multi-select filter, sortable columns, percentile shading, an as-of date picker reading `ratings_daily`. |
 | `/[div]/factors` | Four Factors | Every team's four factors on offense and defense, with percentile chips; season / last 10 / conference-only and adjusted / raw toggles |
@@ -219,6 +219,8 @@ Pages are dense and numbers-first, in the tournament.jfwiii.net style: dark, as 
 - **Labels:** D1 / D2 / D3 as small pills; conference short names link to conference pages.
 - **Definitions:** every column header shows its definition on hover or tap, all pulled from one glossary file so the wording never drifts.
 - **Honesty about samples:** rank ranges appear on hover, and a team page notes when it has fewer than 5 in-division games. Text stays full brightness for every team; small samples are not greyed out (changed 2026-11-28 at the owner's request).
+- **Stat names:** spelled out where the screen has room (Effective FG%, Turnover %, Offensive Reb %, Free Throw Rate, 3-Point Attempt Rate); abbreviated under 1020px and in the densest tables.
+- **Beta badge:** only on Best Games.
 - **Mobile:** sticky team or player column with horizontal scroll on wide tables; Tonight becomes a stack of cards.
 
 ### Stat names

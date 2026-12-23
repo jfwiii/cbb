@@ -1,7 +1,7 @@
 "use client";
 import { useMemo, useState } from "react";
 import { f1, pctColor, SHADE } from "@/lib/data";
-import { CsvButton, Th } from "@/components/ui";
+import { CsvButton, Stat, Th } from "@/components/ui";
 import { ShotDiet } from "@/components/charts";
 
 const ADV = [
@@ -178,11 +178,11 @@ export default function PlayerTable({ players, team, usageRef }) {
         <span className="spacer" />
         <CsvButton filename={`${team.slug}-players-${view.toLowerCase().replace(/ /g, "")}.csv`} header={["Player", "Cls", "Pos", "G", ...cols.map(([, l]) => l)]} rows={csv} />
       </div>
-      <div className="tw"><table className={view === "Advanced" ? "dense" : undefined}>
+      <div className="tw"><table className={view === "Advanced" ? "dense" : "wraph"}>
         <thead><tr>
           <Th k="Player" left onClick={() => click("name")} sorted={sort[0] === "name"} dir={sort[1]} />
           <Th k="Cls" left /><Th k="Pos" left /><Th k="G" />
-          {cols.map(([k, l, gk]) => <Th key={k} k={gk || l} label={l} onClick={() => click(k)} sorted={sort[0] === k} dir={sort[1]} />)}
+          {cols.map(([k, l, gk]) => <Th key={k} k={gk || l} label={view === "Advanced" ? l : <Stat s={l} />} onClick={() => click(k)} sorted={sort[0] === k} dir={sort[1]} />)}
         </tr></thead>
         <tbody>
           {rotation.map((p) => <Row key={p.name} p={p} />)}

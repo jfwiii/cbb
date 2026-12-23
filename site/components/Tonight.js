@@ -3,54 +3,79 @@ import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { addDays, fmtDate, onNow, pct0, tipET, todayET, useData } from "@/lib/data";
-import { BetaBadge, ConfName, DivPill, Excite, Loading, Tags, TeamLink } from "@/components/ui";
+import { ConfName, DivPill, Loading, Tags, TeamLink } from "@/components/ui";
 
-function Bar({ label, v, title }) {
+const n100 = (v) => (v == null ? "—" : Math.round(100 * v));
+const val = (v) => (v == null ? "—" : v);
+
+function TeamLine({ s, won }) {
   return (
-    <>
-      <span title={title}>{label}</span>
-      <span className="bt"><span className="bf" style={{ width: `${Math.round(100 * (v || 0))}%`, display: "block" }} /></span>
-    </>
+    <div className="gteam">
+      <DivPill div={s.div} />
+      <span className={`tm ${won ? "win" : ""}`}><TeamLink slug={s.slug} name={s.name} /></span>
+      <span className="meta">{s.rk ? `#${s.rk} · ` : ""}{s.w}-{s.l}{s.conf ? <> · <ConfName short={s.conf_short} name={s.conf_name} mid={s.conf_mid} conf={s.conf} /></> : ""}{s.town ? <span className="gtown">{s.town}</span> : null}</span>
+    </div>
   );
 }
 
-function Side({ s, other, final }) {
-  const won = final && s.pts != null && other.pts != null && s.pts > other.pts;
+// Every block is five rows of the same height (heading, column labels, away, home, third
+// line), so the numbers line up with the teams when the blocks sit side by side.
+function Postgame({ g }) {
+  const e = g.excitement, b = g.box;
+  const eff = (k) => b?.[k] || [];
+  const rate = (k) => ({ className: "v", title: b ? `${g[k].name}: points per 100 possessions` : undefined });
+  const pctTitle = "Percentile within the division this season: ORtg among all team-games, possessions as pace per 40 minutes";
   return (
-    <div className="row">
-      <DivPill div={s.div} />
-      <span className={`tm ${won ? "win" : ""}`}><TeamLink slug={s.slug} name={s.name} /></span>
-      <span className="meta">{s.rk ? `#${s.rk} · ` : ""}{s.w}-{s.l}{s.conf ? <> · <ConfName short={s.conf_short} name={s.conf_name} mid={s.conf_mid} conf={s.conf} /></> : ""}{s.town ? <span className="town">{s.town}</span> : null}</span>
-      <span className={`pts ${won ? "win" : ""}`}>{final ? s.pts : s.pred != null ? <span className="muted">{Math.round(s.pred)}</span> : ""}</span>
+    <div className="gblk gpost">
+      <span className="hd">Postgame</span><span className="hd lnk"><Link href={`/game/?id=${g.id}`}>Result ›</Link></span>
+      <span className="sub c2">Aesthetics</span><span className="sub c2 l2">Ratings</span><span className="sub v" title={pctTitle}>Pct</span>
+      <span title="How the game actually played: half Drama, half Style">Excitement</span><span className="v exc">{val(e?.excitement)}</span>
+      <span className="l2">ORtg</span><span {...rate("away")}>{val(eff("away")[0]?.toFixed(1))}</span><span className="v dim" title={pctTitle}>{val(eff("away")[1])}</span>
+      <span title="How much the win probability swung">Drama</span><span className="v">{val(e?.drama)}</span>
+      <span className="l2">ORtg</span><span {...rate("home")}>{val(eff("home")[0]?.toFixed(1))}</span><span className="v dim" title={pctTitle}>{val(eff("home")[1])}</span>
+      <span title="Pace, efficiency, threes, dunks and transition">Style</span><span className="v">{val(e?.style)}</span>
+      <span className="l2" title="Possessions per team">Poss</span><span className="v">{val(b?.poss?.toFixed(1))}</span><span className="v dim" title={pctTitle}>{val(b?.poss_pct)}</span>
+    </div>
+  );
+}
+
+function Pregame({ g, final }) {
+  const c = g.components || {};
+  const fav = g.home_win_prob == null ? null : g.home_win_prob >= 0.5 ? [g.home, g.home_win_prob] : [g.away, 1 - g.home_win_prob];
+  return (
+    <div className="gblk gpre">
+      <span className="hd">Pregame</span><span className="hd lnk">{final ? null : <Link href={`/game/?id=${g.id}`}>Matchup ›</Link>}</span>
+      <span className="sub">Watch Score</span><span className="v watch">{g.watch == null ? "—" : Math.round(g.watch)}</span><span className="sub proj">Projection</span>
+      <span title="How likely a close game is, weighted toward two good teams">Quality</span><span className="v">{n100(c.close_good)}</span>
+      <span className="proj" title={fav?.[0].name}>{fav ? fav[0].name : g.crossover ? "Crossover" : "—"}</span>
+      <span title="How fast and high-scoring the game should be, plus a little for a contrast of styles">Style</span><span className="v">{n100(c.style)}</span>
+      <span className="proj">{fav ? pct0(fav[1]) : g.crossover ? "records only" : ""}</span>
+      <span title="What the game means for the conference title race">Stakes</span><span className="v">{n100(c.stakes)}</span>
+      <span className="proj">{g.poss ? `${Math.round(g.poss)} poss` : ""}</span>
     </div>
   );
 }
 
 function WatchCard({ g, date, live }) {
   const final = g.status === "final";
-  const c = g.components;
-  const fav = g.home_win_prob == null ? null : g.home_win_prob >= 0.5 ? ["home", g.home_win_prob] : ["away", 1 - g.home_win_prob];
+  const won = (s, o) => final && s.pts != null && o.pts != null && s.pts > o.pts;
+  const pts = (s, o) => final ? <span className={`gpts ${won(s, o) ? "win" : ""}`}>{s.pts}</span>
+    : <span className="gpts muted" title="Projected score">{s.pred != null ? Math.round(s.pred) : ""}</span>;
+  const when = final ? "FINAL" : g.status === "live" ? "LIVE" : ["postponed", "canceled"].includes(g.status) ? g.status.toUpperCase() : tipET(g.tip, date);
   return (
-    <div className="wcard">
-      <div className={`wscore ${g.watch == null ? "na" : ""}`} title="Watch Score">{g.watch == null ? "—" : Math.round(g.watch)}</div>
-      <div className="wteams">
-        <Side s={g.away} other={g.home} final={final} />
-        <Side s={g.home} other={g.away} final={final} />
-        <Tags tags={g.tags} max={3} />
+    <div className="gcard">
+      <div className="gblk gmain">
+        <div className="gwhen">{when}
+          {!final && g.status !== "live" && g.tip_src === "school" ? <span title="Time from the home team's schedule page (ncaa.com lists a different time)" style={{ color: "var(--gold)" }}>*</span> : null}
+          {!final && g.tv ? ` · ${g.tv}` : ""}
+          {live ? <span className="onnow" title="Probably on now, going by the tip time (no live scores)"> · ● ON NOW</span> : null}</div>
+        <div className="gnote">{g.neutral ? "(neutral)" : ""}</div>
+        {pts(g.away, g.home)}<TeamLine s={g.away} won={won(g.away, g.home)} />
+        {pts(g.home, g.away)}<TeamLine s={g.home} won={won(g.home, g.away)} />
+        <span /><Tags tags={g.tags} max={3} />
       </div>
-      <div className="wmeta">
-        <span>{live ? <span className="onnow" title="Probably on now, going by the tip time (no live scores)">● ON NOW · </span> : null}{final ? "FINAL" : g.status === "live" ? "LIVE" : tipET(g.tip, date)}{!final && g.status !== "live" && g.tip_src === "school" ? <span title="Time from the home team's schedule page (ncaa.com lists a different time)" style={{ color: "var(--gold)" }}>*</span> : null}{g.tv ? ` · ${g.tv}` : ""}{g.neutral ? " · neutral" : ""}</span>
-        {fav ? <span className="muted">{(fav[0] === "home" ? g.home : g.away).name} {pct0(fav[1])}{g.poss ? ` · ${Math.round(g.poss)} poss` : ""}</span> : g.crossover ? <span className="muted">Crossover · records only</span> : null}
-        {final && g.excitement ? <span><Excite e={g.excitement} label /> <span className="muted" style={{ whiteSpace: "nowrap" }}>· Drama {g.excitement.drama} · Style {g.excitement.style}</span></span> : null}
-        <Link href={`/game/?id=${g.id}`} className="tlink" style={{ color: "var(--gold)" }}>{final ? "Result ›" : "Matchup ›"}</Link>
-        {c ? (
-          <div className="bars">
-            <Bar label="Quality" v={c.close_good} title="Quality: how likely a close game is, weighted toward two good teams" />
-            <Bar label="Style" v={c.style} title="Style: how fast and high-scoring the game should be, from both teams' games so far, plus a little for a contrast of styles" />
-            <Bar label="Stakes" v={c.stakes} />
-          </div>
-        ) : null}
-      </div>
+      {final ? <Postgame g={g} /> : null}
+      <Pregame g={g} final={final} />
     </div>
   );
 }
@@ -74,8 +99,8 @@ export default function Tonight() {
   return (
     <>
       <div className="sh">
-        <div className="st">{date === todayET() ? "Today's Games" : "Games"}<BetaBadge title="Watch Score and Excitement are new: still being checked against results" /></div>
-        <div className="sd">Every D1, D2 and D3 game ranked by Watch Score: quality, a close game between good teams (35%); style, how fast and high-scoring it should be (35%); and stakes (30%). Finals add Excitement, how the game actually played: drama and style, 50/50.</div>
+        <div className="st">{date === todayET() ? "Today's Games" : "Games"}</div>
+        <div className="sd">Ranked by Watch Score (<Link href="/methodology/">methodology</Link>)</div>
       </div>
       <div className="datenav">
         <button className="fb" onClick={() => go(addDays(date, -1))}>◀ Prev</button>

@@ -1,7 +1,7 @@
 "use client";
 import { useMemo, useState } from "react";
 import { f1, pctColor, SHADE, useData } from "@/lib/data";
-import { CsvButton, DivTabs, Loading, TeamLink, Th } from "@/components/ui";
+import { CsvButton, DivTabs, Loading, Stat, TeamLink, Th } from "@/components/ui";
 
 export const FACTORS = [["efg", "eFG%"], ["tov", "TOV%"], ["orb", "ORB%"], ["ftr", "FTr"]];
 const SPLITS = [["season", "Season"], ["last10", "Last 10"], ["conference", "Conference"]];
@@ -14,7 +14,7 @@ export default function FactorsView({ div }) {
         <div className="st">{div.toUpperCase()} Four Factors</div>
         <div className="sd">
           Shooting, turnovers, offensive rebounding and free throws, on offense and (as opponent values) on defense.
-          Cells are shaded by percentile within the division, colored by what's good (a low TOV% shades orange);
+          Cells are shaded by percentile within the division, colored by what's good (a low turnover % shades orange);
           hover for the rank. Adjusted values remove opponent and venue; splits use in-division games.
         </div>
       </div>
@@ -55,7 +55,7 @@ function Table({ div, data }) {
   const cellCls = (side, f, i) => `${f === "eff" ? "eff" : ""} ${side === "def" && i === 0 ? "gsep" : ""}`;
   const head = (side) => cols.map(([f, label], i) => (
     <Th key={side + f} k={f === "eff" ? (side === "off" ? "AdjO" : "AdjD") : label}
-        label={f === "eff" ? effLabel(side) : (side === "def" ? `Opp ${label}` : label)}
+        label={f === "eff" ? effLabel(side) : <Stat s={label} pre={side === "def" ? "Opp " : ""} />}
         cls={cellCls(side, f, i)}
         onClick={() => click(`${side}.${f}`)} sorted={sort[0] === `${side}.${f}`} dir={sort[1]} />
   ));
@@ -78,7 +78,7 @@ function Table({ div, data }) {
           header={["Team", "Conf", "G", ...["Off", "Def"].flatMap((s) => cols.map(([, l]) => `${s} ${l}`))]} rows={csv} />
       </div>
       <div className="tw">
-        <table className="ff">
+        <table className="ff wraph">
           <thead>
             <tr>
               <th className="tl grp-hd" colSpan={3}></th>
@@ -115,7 +115,7 @@ function Table({ div, data }) {
         </table>
       </div>
       <div className="legend">
-        Opponent columns are shaded by what's good for the defense (a low Opp eFG% is orange).
+        Opponent columns are shaded by what's good for the defense (a low opponent effective FG% is orange).
       </div>
     </>
   );

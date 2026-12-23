@@ -1,4 +1,6 @@
 "use client";
+import { useEffect, useRef, useState } from "react";
+import { fmtDate, signed } from "@/lib/data";
 // Small SVG charts shared by team and player pages (same look as the usage chart).
 
 const AX = { fill: "var(--t3)", fontSize: 12, fontFamily: "DM Mono" };
@@ -79,6 +81,55 @@ export function ScatterChart({ points, xLabel, yLabel, xStep = 10, yStep = 10, x
           fontFamily="Outfit" fill={p.tone === "hi" ? "var(--gold)" : "var(--t1)"}>{p.label}</text>;
       })}
     </svg>
+  );
+}
+
+/** Rating over time, drawn at the panel's real width. `trend` is [[date, margin, rank], ...]. */
+export function TrendChart({ trend, height = 280 }) {
+  const box = useRef(null);
+  const [W, setW] = useState(600);
+  const [hover, setHover] = useState(null);
+  useEffect(() => {
+    const el = box.current;
+    if (!el) return undefined;
+    const ro = new ResizeObserver(([e]) => setW(Math.max(240, Math.round(e.contentRect.width))));
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, []);
+  const pts = (trend || []).filter((x) => x[1] != null).map(([date, em, rk]) => ({ date, em, rk, t: Date.parse(date) }));
+  if (pts.length < 2) return <div className="muted">Not enough ratings yet for a trend.</div>;
+  const H = height, L = 40, R = 16, T = 14, B = 26;
+  const lo = Math.min(...pts.map((p) => p.em)), hi = Math.max(...pts.map((p) => p.em));
+  const step = [1, 2, 5, 10, 20].find((v) => (hi - lo) / v <= 5) || 20;
+  const y0 = Math.floor(lo / step) * step, y1 = Math.max(Math.ceil(hi / step) * step, y0 + step);
+  const t0 = pts[0].t, t1 = pts[pts.length - 1].t;
+  const X = (t) => L + ((t - t0) / (t1 - t0 || 1)) * (W - L - R);
+  const Y = (v) => H - B - ((v - y0) / (y1 - y0)) * (H - T - B);
+  const n = Math.min(pts.length, W < 420 ? 3 : 5);
+  const xt = [...new Set(Array.from({ length: n }, (_, i) => Math.round((i * (pts.length - 1)) / (n - 1))))].map((i) => pts[i]);
+  const move = (e) => {
+    const x = e.clientX - e.currentTarget.getBoundingClientRect().left;
+    setHover(pts.reduce((a, p) => (Math.abs(X(p.t) - x) < Math.abs(X(a.t) - x) ? p : a)));
+  };
+  const cur = hover || pts[pts.length - 1];
+  return (
+    <div ref={box}>
+      <div className="lbl" style={{ marginBottom: 4 }}>{fmtDate(cur.date, { month: "short", day: "numeric" })} · Margin {signed(cur.em)}{cur.rk ? ` · #${cur.rk}` : ""}</div>
+      <svg width={W} height={H} style={{ display: "block", maxWidth: "100%", touchAction: "pan-y" }} role="img"
+        aria-label={`Margin from ${signed(pts[0].em)} on ${pts[0].date} to ${signed(pts[pts.length - 1].em)} on ${pts[pts.length - 1].date}`}
+        onPointerMove={move} onPointerDown={move} onPointerLeave={() => setHover(null)}>
+        {ticks(y0, y1, step).map((v) => (
+          <g key={v}>
+            <line x1={L} x2={W - R} y1={Y(v)} y2={Y(v)} stroke="#22324a" />
+            <text x={L - 8} y={Y(v) + 4} textAnchor="end" {...AX} fontSize={11}>{v > 0 ? `+${v}` : v}</text>
+          </g>
+        ))}
+        {xt.map((p, i) => <text key={p.date} x={X(p.t)} y={H - 6} textAnchor={i === 0 ? "start" : i === xt.length - 1 ? "end" : "middle"} {...AX} fontSize={11}>{fmtDate(p.date, { month: "short", day: "numeric" })}</text>)}
+        {hover ? <line x1={X(cur.t)} x2={X(cur.t)} y1={T} y2={H - B} stroke="var(--t3)" /> : null}
+        <polyline points={pts.map((p) => `${X(p.t)},${Y(p.em)}`).join(" ")} fill="none" stroke="var(--gold)" strokeWidth="2" strokeLinejoin="round" strokeLinecap="round" />
+        <circle cx={X(cur.t)} cy={Y(cur.em)} r="4.5" fill="var(--gold)" stroke="var(--panel)" strokeWidth="2" />
+      </svg>
+    </div>
   );
 }
 

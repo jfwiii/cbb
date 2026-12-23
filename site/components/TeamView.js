@@ -2,10 +2,10 @@
 import { useMemo, useState } from "react";
 import Link from "next/link";
 import { f1, fmtDate, pct0, signed, tipET, todayET, useData } from "@/lib/data";
-import { CsvButton, DivPill, Excite, Loading, PercentileChip, Sparkline, TeamLink, Th, ValRank, excTitle } from "@/components/ui";
+import { CsvButton, DivPill, Excite, Loading, PercentileChip, Stat, TeamLink, Th, ValRank, excTitle } from "@/components/ui";
 import { FACTORS } from "@/components/FactorsView";
 import PlayerTable from "@/components/PlayerTable";
-import { ScatterChart } from "@/components/charts";
+import { ScatterChart, TrendChart } from "@/components/charts";
 
 const TABS = ["Overview", "Four Factors", "Players", "Schedule"];
 
@@ -65,8 +65,7 @@ function Overview({ d }) {
     <div className="panels">
       <div className="panel">
         <h3>Rating trend</h3>
-        <Sparkline values={d.trend.map((x) => x[1])} w={420} h={80} />
-        <div className="lbl" style={{ marginTop: 6 }}>Margin by date · now {signed(d.ratings.em)} (#{d.ratings.rk})</div>
+        <TrendChart trend={d.trend} />
       </div>
       <div className="panel">
         <h3>Last 5</h3>
@@ -78,6 +77,17 @@ function Overview({ d }) {
   );
 }
 
+/** The score (or tip time) as the link to the game's page. */
+function GameLink({ g }) {
+  const final = g.status === "final";
+  return (
+    <Link href={`/game/?id=${g.id}`} className="glink" title={final ? "Result and box score" : "Matchup page"}
+      style={{ color: final && g.pts > g.opp_pts ? "var(--gold)" : undefined }}>
+      {final ? `${g.pts > g.opp_pts ? "W" : "L"} ${g.pts}-${g.opp_pts}` : tipET(g.tip, g.date)}
+    </Link>
+  );
+}
+
 function GameList({ games }) {
   return (
     <table><tbody>
@@ -85,10 +95,9 @@ function GameList({ games }) {
         <tr key={g.id}>
           <td className="tl">{fmtDate(g.date, { month: "short", day: "numeric" })}</td>
           <td className="tl">{g.site === "A" ? "@" : g.site === "N" ? "vs" : ""} <TeamLink slug={g.opp.slug} name={g.opp.name} />{g.opp.rk ? <span className="rk">#{g.opp.rk}</span> : null}</td>
-          <td>{g.status === "final" ? `${g.pts > g.opp_pts ? "W" : "L"} ${g.pts}-${g.opp_pts}` : tipET(g.tip, g.date)}</td>
+          <td><GameLink g={g} /></td>
           <td>{g.status === "final" ? "" : g.win_prob != null ? pct0(g.win_prob) : ""}</td>
           <td>{g.status === "final" ? <Excite e={g.excitement} /> : g.watch != null ? <span title="Watch Score" style={{ color: "var(--gold)" }}>★ {Math.round(g.watch)}</span> : ""}</td>
-          <td><Link href={`/game/?id=${g.id}`} className="tlink muted" title={g.status === "final" ? "Result and box score" : "Matchup page"}>›</Link></td>
         </tr>
       ))}
     </tbody></table>
@@ -130,7 +139,7 @@ function ShootingPanels({ s, div, team }) {
     <div className="panel">
       <h3>{title}</h3>
       <table>
-        <thead><tr><Th k="Stat" left /><Th k="Share" title="Share of field goal attempts" /><Th k="FG%" title={side === "def" ? "Opponents' FG% (eFG% for transition)" : "FG% (eFG% for transition)"} /><Th k="Rk" /><Th k="Pctl" /></tr></thead>
+        <thead><tr><Th k="Stat" left /><Th k="Share" title="Share of field goal attempts" /><Th k="FG%" title={side === "def" ? "Opponents' FG% (eFG% for transition)" : "FG% (eFG% for transition)"} /><Th k="Rk" label={<Stat s="Rk" />} /><Th k="Pctl" label={<Stat s="Pctl" />} /></tr></thead>
         <tbody>
           {SHOT_ROWS.map(([label, sk, pk, sg, pg]) => {
             const [sv] = s[side][sk] || [];
@@ -172,11 +181,11 @@ function FactorsTab({ d }) {
     <div className="panel">
       <h3>{title}</h3>
       <table>
-        <thead><tr><Th k="Stat" left /><Th k="Value" /><Th k="Rk" /><Th k="Pctl" /></tr></thead>
+        <thead><tr><Th k="Stat" left /><Th k="Value" /><Th k="Rk" label={<Stat s="Rk" />} /><Th k="Pctl" label={<Stat s="Pctl" />} /></tr></thead>
         <tbody>
           {rows.map(([k, label]) => {
             const [v, rk, p] = cell(side, k);
-            const name = side === "def" && k !== "eff" ? `Opp ${label}` : label;
+            const name = <Stat s={label} pre={side === "def" && k !== "eff" ? "Opp " : ""} />;
             return <tr key={k}><td className="tl">{name}</td><td>{f1(v)}</td><td className="muted">{rk ?? "—"}</td><td><PercentileChip p={p} /></td></tr>;
           })}
         </tbody>
@@ -208,7 +217,7 @@ function FactorsTab({ d }) {
             if (v == null) return null;
             const w = (Math.abs(v) / maxAbs) * 50;
             return [
-              <span key={side + k + "l"}>{side === "off" ? "Off" : "Def"} {CONTRIB_LABEL[k]}</span>,
+              <span key={side + k + "l"}><Stat s={CONTRIB_LABEL[k]} pre={side === "off" ? "" : "Opp "} /></span>,
               <span key={side + k + "b"} className="cbar">
                 <span className="axis" />
                 <span className="seg" style={{ left: v >= 0 ? "50%" : `${50 - w}%`, width: `${w}%`, background: v >= 0 ? "var(--orange)" : "var(--blue)" }} />
@@ -224,7 +233,7 @@ function FactorsTab({ d }) {
       <div className="strip" style={{ marginTop: 14 }}>
         {strip.map(([k, l]) => {
           const [v, rk, p] = ex[k] || [];
-          return <div key={k} className="stat"><div className="k">{l}</div><div className="v">{f1(v)}{rk ? <span className="rk">{rk}</span> : null}</div>{p != null ? <PercentileChip p={p} /> : null}</div>;
+          return <div key={k} className="stat"><div className="k"><Stat s={l} /></div><div className="v">{f1(v)}{rk ? <span className="rk">{rk}</span> : null}</div>{p != null ? <PercentileChip p={p} /> : null}</div>;
         })}
       </div>
       <ShootingPanels s={d.shooting} div={d.team.div} team={d.team} />
@@ -252,20 +261,21 @@ function Schedule({ d }) {
         <span className="spacer" />
         <CsvButton filename={`${d.team.slug}-schedule${view === "all" ? "" : "-" + view}.csv`} header={["Date", "Site", "Opp", "Status", "PTS", "Opp PTS", "Pred margin", "Margin", "Win %", "eFG%", "TOV%", "ORB%", "FTr", "Opp eFG%", "Opp TOV%", "Opp ORB%", "Opp FTr"]} rows={csv} />
       </div>
-      <div className="tw"><table>
+      <div className="tw"><table className="wraph">
         <thead><tr>
-          <Th k="Date" left /><Th k="Opponent" left /><Th k="Result" /><Th k="Pred" title="Predicted margin (pregame)" /><Th k="Win %" />
-          <Th k="Watch" /><Th k="Exc" title="Excitement (finals): drama and style, 0-100; hover a value for the breakdown" /><Th k="eFG%" /><Th k="TOV%" /><Th k="ORB%" /><Th k="FTr" />
-          <Th k="Opp eFG%" label="Opp eFG" /><Th k="Opp TOV%" label="Opp TOV" /><Th k="Opp ORB%" label="Opp ORB" /><Th k="Opp FTr" label="Opp FTr" />
+          <Th k="Date" left /><Th k="Opponent" left /><Th k="Result" /><Th k="Pred" label={<Stat s="Pred" />} title="Predicted margin (pregame)" /><Th k="Win %" />
+          <Th k="Watch" /><Th k="Exc" label={<Stat s="Exc" />} title="Excitement (finals): drama and style, 0-100; hover a value for the breakdown" />
+          {FACTORS.map(([k, l]) => <Th key={k} k={l} label={<Stat s={l} />} />)}
+          {FACTORS.map(([k, l]) => <Th key={"d" + k} k={l} label={<Stat s={l} pre="Opp " />} />)}
         </tr></thead>
         <tbody>
           {rows.map((g) => {
             const fx = g.factors;
             return (
               <tr key={g.id} title={g.crossover ? "Crossover / non-NCAA opponent: counts toward the record only" : undefined}>
-                <td className="tl"><Link href={`/game/?id=${g.id}`} className="tlink">{fmtDate(g.date, { month: "short", day: "numeric" })}</Link></td>
+                <td className="tl">{fmtDate(g.date, { month: "short", day: "numeric" })}</td>
                 <td className="tl">{g.site === "A" ? "@ " : g.site === "N" ? "vs " : ""}<TeamLink slug={g.opp.slug} name={g.opp.name} />{g.opp.rk ? <span className="rk">#{g.opp.rk}</span> : null}{g.opp.div && g.opp.div !== d.team.div ? <> <DivPill div={g.opp.div} /></> : null}{g.conf_game ? <span className="rk">conf</span> : null}</td>
-                <td>{g.status === "final" ? <span style={{ color: g.pts > g.opp_pts ? "var(--gold)" : undefined }}>{g.pts > g.opp_pts ? "W" : "L"} {g.pts}-{g.opp_pts}</span> : tipET(g.tip, g.date)}</td>
+                <td><GameLink g={g} /></td>
                 <td>{signed(g.pred_margin)}</td>
                 <td>{g.win_prob != null ? pct0(g.win_prob) : "—"}</td>
                 <td>{g.watch != null ? Math.round(g.watch) : "—"}</td>
