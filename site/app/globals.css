@@ -124,7 +124,7 @@ tbody tr:nth-child(even) td.sticky { background: #161f2e; } tbody tr:nth-child(o
 .gblk .sub { color: var(--t3); } .gblk .c2 { grid-column: span 2; }
 .gblk .v { text-align: right; color: var(--t1); } .gblk .v.dim, .gblk .sub.v { color: var(--t3); }
 .gblk .v.exc { color: var(--purp); font-weight: 600; } .gblk .v.watch { color: var(--gold); font-weight: 600; }
-.gblk .proj { text-align: right; overflow: hidden; text-overflow: ellipsis; }
+.gblk .proj { padding-left: 14px; overflow: hidden; text-overflow: ellipsis; }
 .gwhen, .gnote { grid-column: 1 / -1; } .gwhen { color: var(--t1); font-weight: 500; } .gnote { color: var(--t3); }
 .gpts { font-size: 15px; font-weight: 600; text-align: right; }
 .gcard .win { color: var(--gold); }
