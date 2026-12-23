@@ -98,6 +98,17 @@ export function BetaBadge({ title = "New this season: still being checked agains
   return <span className="beta" title={title}>BETA</span>;
 }
 
+/** Team Ratings / Four Factors: swaps the whole page, so it looks unlike the filter buttons. */
+export function ViewToggle({ div, view }) {
+  return (
+    <div className="vtog" role="group" aria-label="View">
+      {[["ratings", "Ratings"], ["factors", "Four Factors"]].map(([k, l]) => (
+        <Link key={k} href={`/${div}/${k}/`} className={k === view ? "on" : ""} aria-current={k === view ? "page" : undefined}>{l}</Link>
+      ))}
+    </div>
+  );
+}
+
 export function DivTabs({ div, base }) {
   return (
     <div className="fbtns">

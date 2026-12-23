@@ -1,7 +1,7 @@
 "use client";
 import { useMemo, useState } from "react";
 import { f1, pctColor, SHADE, useData } from "@/lib/data";
-import { CsvButton, DivTabs, Loading, Stat, TeamLink, Th } from "@/components/ui";
+import { CsvButton, DivTabs, Loading, Stat, TeamLink, Th, ViewToggle } from "@/components/ui";
 
 export const FACTORS = [["efg", "eFG%"], ["tov", "TOV%"], ["orb", "ORB%"], ["ftr", "FTr"]];
 const SPLITS = [["season", "Season"], ["last10", "Last 10"], ["conference", "Conference"]];
@@ -64,6 +64,7 @@ function Table({ div, data }) {
     <>
       <div className="tbl-ctrl">
         <DivTabs div={div} base="factors" />
+        <ViewToggle div={div} view="factors" />
         <div className="fbtns">
           {SPLITS.map(([k, l]) => <button key={k} className={`fb ${split === k ? "on" : ""}`} onClick={() => setSplit(k)}>{l}</button>)}
         </div>
