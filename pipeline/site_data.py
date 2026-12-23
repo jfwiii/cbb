@@ -431,6 +431,7 @@ def team_json(conn, site, sid, div, t, teams, rec, conf_rec, cur, frow, ft, fr, 
             (g["home_score"] - g["away_score"]) * (1 if home else -1)
         sched.append({
             "id": g["game_id"], "date": g["date"], "tip": g["tipoff_utc"], "status": g["status"],
+            "nid": g["source_game_id"] if g["source"] == "ncaa" else None, "home": home,   # for live scores
             "site": "N" if g["neutral"] else ("H" if home else "A"),
             "opp": {"slug": o.get("slug"), "name": o.get("name"), "div": o.get("division"),
                     "rk": orow["rank_em"] if orow else None},
@@ -624,7 +625,7 @@ def game_detail(conn, sid, g, teams, rec, div_ctx, players) -> dict | None:
                               "t": r1(v["adj_t"]), "t_rk": v["rank_t"], "n": len(ctx["cur"])}
         return out
 
-    out = {"id": g["id"], "date": None, "tip": g["tip"], "tip_src": g.get("tip_src"),
+    out = {"id": g["id"], "nid": g["nid"], "date": None, "tip": g["tip"], "tip_src": g.get("tip_src"),
            "status": g["status"], "tv": g["tv"],
            "venue": g["venue"], "neutral": g["neutral"], "conf_game": g["conf_game"],
            "crossover": g["crossover"], "home_win_prob": g["home_win_prob"], "poss": g["poss"],

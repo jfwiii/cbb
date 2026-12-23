@@ -1,6 +1,6 @@
 "use client";
-import { useEffect, useState } from "react";
-import { tipTBA } from "@/lib/data";
+import { useEffect, useMemo, useState } from "react";
+import { addDays, pct0, tipTBA, todayET } from "@/lib/data";
 
 const URL_ = process.env.NEXT_PUBLIC_LIVE_URL || "/api/live";
 const MIN = 60000, POLL = MIN, IDLE = 15 * MIN, STUCK = 5 * 60 * MIN, EARLY = 10 * MIN;
@@ -80,4 +80,28 @@ export function liveLine(feed, g, date, now) {
     if (known) wp = p;
   }
   return { state, away, home, label, wp, close };
+}
+
+/** "Ohio 78% to win": the live favorite, or "" without a projection. */
+export function liveOdds(g, L) {
+  if (L?.wp == null) return "";
+  const p = Math.max(L.wp, 1 - L.wp);
+  return `${(L.wp >= 0.5 ? g.home : g.away).name} ${p > 0.99 ? ">99%" : pct0(p)} to win`;
+}
+
+/** Whether the feed can cover a game dated `date`: today, or last night until 6 AM ET. */
+export function feedCovers(date, now = Date.now()) {
+  const h = Number(new Date(now).toLocaleString("en-US", { timeZone: "America/New_York", hour: "numeric", hourCycle: "h23" })) % 24;
+  return date === todayET() || (h < 6 && date === addDays(todayET(), -1));
+}
+
+/** {game id: live line} for a list of games, for pages about one game or team. Reads the feed
+ *  only when one of them is today's. Each game: {id, nid, date, tip, status, home, away}. */
+export function useLiveLines(games) {
+  const [now, setNow] = useState(() => Date.now());
+  useEffect(() => { const i = setInterval(() => setNow(Date.now()), MIN); return () => clearInterval(i); }, []);
+  const mine = useMemo(() => (games || []).filter((g) => feedCovers(g.date, now)).map((g) => ({ ...g, _date: g.date })), [games, now]);
+  const feed = useLive(mine, now);
+  return useMemo(() => Object.fromEntries(mine.map((g) => [g.id, liveLine(feed, g, g.date, now)])
+    .filter(([, L]) => L && L.state !== "pre")), [mine, feed, now]);
 }

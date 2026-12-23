@@ -3,7 +3,7 @@ import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { addDays, fmtDate, onNow, pct0, tipET, todayET, useData } from "@/lib/data";
-import { liveLine, useLive } from "@/lib/live";
+import { feedCovers, liveLine, liveOdds, useLive } from "@/lib/live";
 import { ConfName, DivPill, Loading, Tags, TeamLink } from "@/components/ui";
 
 const n100 = (v) => (v == null ? "—" : Math.round(100 * v));
@@ -55,13 +55,6 @@ function Pregame({ g, final }) {
       <span className="proj">{g.poss ? `${Math.round(g.poss)} poss` : ""}</span>
     </div>
   );
-}
-
-/** "Ohio 78% to win": the live favorite. */
-function liveOdds(g, L) {
-  if (L.wp == null) return "";
-  const p = Math.max(L.wp, 1 - L.wp);
-  return `${(L.wp >= 0.5 ? g.home : g.away).name} ${p > 0.99 ? ">99%" : pct0(p)} to win`;
 }
 
 /** Games worth switching to right now, best Watch Score first. */
@@ -125,7 +118,7 @@ export default function Tonight() {
   // After midnight ET, last night's late games can still be on: read yesterday's slate too.
   const etHour = Number(new Date(now).toLocaleString("en-US", { timeZone: "America/New_York", hour: "numeric", hour12: false })) % 24;
   const prev = useData(isToday && etHour < 4 ? `tonight/${addDays(date, -1)}.json` : null);
-  const current = isToday || (etHour < 6 && date === addDays(todayET(), -1));
+  const current = feedCovers(date, now);
   const feed = useLive(useMemo(() => (current ? [prev.data, state.data].flatMap((d) => (d?.games || []).map((g) => ({ ...g, _date: d.date }))) : []),
     [current, prev.data, state.data]), now);
   const go = (d) => router.push(d === todayET() ? "/" : `/?date=${d}`);

@@ -3,6 +3,7 @@ import { useMemo, useState } from "react";
 import Link from "next/link";
 import { f1, fmtDate, odds, pct0, signed, tipET, todayET, useData } from "@/lib/data";
 import { CsvButton, DivPill, Excite, Loading, PercentileChip, Stat, TeamLink, Th, ValRank, excTitle } from "@/components/ui";
+import { useLiveLines } from "@/lib/live";
 import { FACTORS } from "@/components/FactorsView";
 import PlayerTable from "@/components/PlayerTable";
 import { ScatterChart, TrendChart, WinsChart } from "@/components/charts";
@@ -12,11 +13,13 @@ const TABS = ["Overview", "Four Factors", "Players", "Schedule"];
 export default function TeamView({ slug }) {
   const state = useData(`teams/${slug}.json`);
   const [tab, setTab] = useState("Four Factors");
+  const live = useLiveSchedule(state.data);
   return (
-    <Loading state={state}>
+    <Loading state={live ? { ...state, data: live } : state}>
       {(d) => (
         <>
           <Header d={d} />
+          <LiveGame d={d} />
           <div className="fbtns" style={{ margin: "6px 0 16px" }}>
             {TABS.map((t) => <button key={t} className={`fb ${tab === t ? "on" : ""}`} onClick={() => setTab(t)}>{t}</button>)}
           </div>
@@ -27,6 +30,41 @@ export default function TeamView({ slug }) {
         </>
       )}
     </Loading>
+  );
+}
+
+/** The team's data with today's live game attached to its schedule row as `live`, from the
+ *  team's side: {state, label, us, them, wp, close}. */
+function useLiveSchedule(d) {
+  const name = d?.team.name;
+  const games = useMemo(() => (d?.schedule || []).filter((g) => g.nid && g.home != null).map((g) => {
+    const m = g.pred_margin, us = { name, pred: m == null ? null : m }, opp = { name: g.opp.name, pred: m == null ? null : 0 };
+    return { id: g.id, nid: g.nid, date: g.date, tip: g.tip, status: g.status, home: g.home ? us : opp, away: g.home ? opp : us };
+  }), [d, name]);
+  const lines = useLiveLines(games);
+  return useMemo(() => {
+    if (!d || !Object.keys(lines).length) return d;
+    return { ...d, schedule: d.schedule.map((g) => {
+      const L = lines[g.id];
+      return L ? { ...g, live: { ...L, us: g.home ? L.home : L.away, them: g.home ? L.away : L.home, wp: L.wp == null ? null : g.home ? L.wp : 1 - L.wp } } : g;
+    }) };
+  }, [d, lines]);
+}
+
+const over = (g) => g.status === "final" || g.live?.state === "final";
+const winPct = (p) => (p > 0.99 && p < 1 ? ">99%" : p < 0.01 && p > 0 ? "<1%" : pct0(p));
+
+/** Today's game while it's on (or just over), above the tabs. */
+function LiveGame({ d }) {
+  const g = d.schedule.find((x) => x.live);
+  if (!g) return null;
+  const L = g.live, on = L.state === "live";
+  return (
+    <Link href={`/game/?id=${g.id}`} className={`livegame ${L.close ? "close" : ""}`}>
+      <span className={on ? "onnow" : ""}>{on ? "● " : ""}{L.label}</span>
+      <span>{d.team.name} <b>{L.us}</b> {g.site === "A" ? "@" : g.site === "N" ? "vs" : "·"} {g.opp.name} <b>{L.them}</b></span>
+      <span className="muted">{[on ? g.tv : "", on && L.wp != null ? `${d.team.name} ${winPct(L.wp)} to win` : "", L.close ? "close and late" : ""].filter(Boolean).join(" · ")}</span>
+    </Link>
   );
 }
 
@@ -60,8 +98,8 @@ function Header({ d }) {
 }
 
 function Overview({ d }) {
-  const finals = d.schedule.filter((g) => g.status === "final");
-  const next = d.schedule.filter((g) => g.status === "scheduled").slice(0, 3);
+  const finals = d.schedule.filter(over);
+  const next = d.schedule.filter((g) => g.status === "scheduled" && !over(g)).slice(0, 3);
   return (
     <div className="panels">
       <div className="panel">
@@ -103,11 +141,12 @@ function Projection({ p, team }) {
 
 /** The score (or tip time) as the link to the game's page. */
 function GameLink({ g }) {
-  const final = g.status === "final";
+  const final = over(g), L = g.live;
+  const us = L ? L.us : g.pts, them = L ? L.them : g.opp_pts;
   return (
-    <Link href={`/game/?id=${g.id}`} className="glink" title={final ? "Result and box score" : "Matchup page"}
-      style={{ color: final && g.pts > g.opp_pts ? "var(--gold)" : undefined }}>
-      {final ? `${g.pts > g.opp_pts ? "W" : "L"} ${g.pts}-${g.opp_pts}` : tipET(g.tip, g.date)}
+    <Link href={`/game/?id=${g.id}`} className="glink" title={L ? "Game page" : final ? "Result and box score" : "Matchup page"}
+      style={{ color: final && us > them ? "var(--gold)" : undefined }}>
+      {final ? `${us > them ? "W" : "L"} ${us}-${them}` : L ? <><span className="onnow">● {L.label}</span> {us}-{them}</> : tipET(g.tip, g.date)}
     </Link>
   );
 }
@@ -120,8 +159,8 @@ function GameList({ games }) {
           <td className="tl">{fmtDate(g.date, { month: "short", day: "numeric" })}</td>
           <td className="tl">{g.site === "A" ? "@" : g.site === "N" ? "vs" : ""} <TeamLink slug={g.opp.slug} name={g.opp.name} />{g.opp.rk ? <span className="rk">#{g.opp.rk}</span> : null}</td>
           <td><GameLink g={g} /></td>
-          <td>{g.status === "final" ? "" : g.win_prob != null ? pct0(g.win_prob) : ""}</td>
-          <td>{g.status === "final" ? <Excite e={g.excitement} /> : g.watch != null ? <span title="Watch Score" style={{ color: "var(--gold)" }}>★ {Math.round(g.watch)}</span> : ""}</td>
+          <td>{over(g) ? "" : g.live?.wp != null ? winPct(g.live.wp) : g.win_prob != null ? pct0(g.win_prob) : ""}</td>
+          <td>{over(g) ? <Excite e={g.excitement} /> : g.watch != null ? <span title="Watch Score" style={{ color: "var(--gold)" }}>★ {Math.round(g.watch)}</span> : ""}</td>
         </tr>
       ))}
     </tbody></table>
@@ -271,7 +310,7 @@ function Schedule({ d }) {
   const [view, setView] = useState("all");
   const today = todayET();
   // Past: finished, or dated before today (postponed and canceled games included)
-  const past = (g) => g.status === "final" || g.date < today;
+  const past = (g) => over(g) || g.date < today;
   const rows = d.schedule.filter((g) => view === "all" || (view === "past") === past(g));
   const csv = () => rows.map((g) => [g.date, g.site, g.opp.name, g.status, g.pts, g.opp_pts, g.pred_margin, g.margin, g.win_prob,
     g.factors?.off.efg, g.factors?.off.tov, g.factors?.off.orb, g.factors?.off.ftr, g.factors?.def.efg, g.factors?.def.tov, g.factors?.def.orb, g.factors?.def.ftr]);

@@ -144,6 +144,8 @@ tbody tr:nth-child(even) td.sticky { background: #161f2e; } tbody tr:nth-child(o
 .gmain .tags { margin-top: 0; flex-wrap: nowrap; overflow: hidden; }
 .gcard.gclose { border-color: var(--orange); } .gcard { scroll-margin-top: 12px; }
 .switchnow { border: 1px solid var(--orange); background: rgba(251,146,60,.08); padding: 10px 14px; margin-bottom: 12px; font-size: 13px; }
+.livegame { display: flex; flex-wrap: wrap; gap: 4px 16px; align-items: baseline; border: 1px solid var(--bdr); background: var(--panel); padding: 9px 14px; margin: 10px 0; font-size: 14px; }
+.livegame.close { border-color: var(--orange); } .livegame:hover { border-color: var(--t3); } .livegame > span:first-child { font-family: 'DM Mono', monospace; font-size: 12px; }
 .sw-h { font-family: 'Bebas Neue', sans-serif; font-size: 18px; letter-spacing: .6px; color: var(--orange); }
 .switchnow a { display: flex; flex-wrap: wrap; gap: 2px 14px; padding: 5px 0; align-items: baseline; }
 .switchnow a:hover .sw-t { text-decoration: underline; }
@@ -181,6 +183,7 @@ tbody tr:nth-child(even) td.sticky { background: #161f2e; } tbody tr:nth-child(o
   header.site, nav.site, main, footer.site { padding-left: 16px; padding-right: 16px; }
   .panels { grid-template-columns: 1fr; }
   .datenav .day { min-width: 0; font-size: 22px; }
+  .glink .onnow { display: block; }
   nav.site { padding-left: 6px; padding-right: 6px; justify-content: space-between; }
   .tab { padding: 12px clamp(4px, 2.4vw, 18px); font-size: clamp(9.5px, 2.9vw, 11.5px); letter-spacing: .6px; }
 }

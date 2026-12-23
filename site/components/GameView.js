@@ -1,5 +1,6 @@
 "use client";
-import { useState } from "react";
+import { useMemo, useState } from "react";
+import { liveOdds, useLiveLines } from "@/lib/live";
 import { f1, fmtDate, pct0, pctColor, SHADE, signed, tipET, useData } from "@/lib/data";
 import { ConfName, DivPill, Loading, Stat, Tags, TeamLink, Th, excTitle } from "@/components/ui";
 
@@ -28,8 +29,8 @@ function ExcitePanel({ e }) {
   );
 }
 
-function TeamHead({ s, final, other }) {
-  const won = final && s.pts > other.pts;
+function TeamHead({ s, final, other, live, ours, theirs }) {
+  const won = live ? live.state === "final" && ours > theirs : final && s.pts > other.pts;
   const rt = s.ratings || s.pregame_rating;
   return (
     <div style={{ flex: "1 1 300px", minWidth: 260 }}>
@@ -41,7 +42,7 @@ function TeamHead({ s, final, other }) {
       {s.nickname ? <div className="lbl" style={{ letterSpacing: 0.4, marginTop: 2 }}>{s.nickname}</div> : null}
       {rt ? <div className="lbl" style={{ letterSpacing: 0.4 }}>{s.ratings ? "" : `Pregame #${rt.rk} · `}<span title="Adjusted efficiency margin, offensive efficiency, defensive efficiency and tempo">Margin {signed(rt.em)} · Off {f1(rt.o)} · Def {f1(rt.d)} · Tempo {f1(rt.t)}</span></div> : null}
       <div style={{ fontFamily: "'DM Mono',monospace", fontSize: 30, marginTop: 6 }}>
-        {final ? s.pts : s.pred != null ? <span className="muted">{Math.round(s.pred)}</span> : ""}
+        {live ? ours : final ? s.pts : s.pred != null ? <span className="muted">{Math.round(s.pred)}</span> : ""}
       </div>
     </div>
   );
@@ -276,29 +277,33 @@ function Body({ g, final }) {
 
 export default function GameView({ id }) {
   const state = useData(`game/${id}.json`);
+  const lines = useLiveLines(useMemo(() => (state.data ? [state.data] : []), [state.data]));
   return (
     <Loading state={state.error ? { ...state, error: { message: "No page for this game yet: matchup pages cover games up to 7 days ahead, and results once they're final" } } : state}>
       {(g) => {
         const final = g.status === "final";
+        const L = lines[g.id];
         const fav = g.home_win_prob == null ? null : g.home_win_prob >= 0.5 ? [g.home, g.home_win_prob] : [g.away, 1 - g.home_win_prob];
         return (
           <>
             <div className="lbl" style={{ marginBottom: 8 }}>
-              {g.date ? fmtDate(g.date, { weekday: "long", month: "short", day: "numeric" }) : ""} · {final ? "Final" : g.status === "live" ? "Live" : tipET(g.tip, g.date)}{!final && g.status !== "live" && g.tip_src === "school" ? <span title="Time from the home team's schedule page (ncaa.com lists a different time)" style={{ color: "var(--gold)" }}>*</span> : null}
+              {g.date ? fmtDate(g.date, { weekday: "long", month: "short", day: "numeric" }) : ""} · {final ? "Final" : L ? (L.state === "final" ? L.label : <span className="onnow">● {L.label}</span>) : g.status === "live" ? "Live" : tipET(g.tip, g.date)}{!final && !L && g.status !== "live" && g.tip_src === "school" ? <span title="Time from the home team's schedule page (ncaa.com lists a different time)" style={{ color: "var(--gold)" }}>*</span> : null}
               {g.tv && !final ? ` · ${g.tv}` : ""}{g.venue ? ` · ${g.venue}` : ""}{g.neutral ? " · neutral site" : ""}{g.conf_game ? " · conference game" : ""}
             </div>
             <div style={{ display: "flex", gap: 24, flexWrap: "wrap", alignItems: "flex-start", marginBottom: 12 }}>
-              <TeamHead s={g.away} final={final} other={g.home} />
+              <TeamHead s={g.away} final={final} other={g.home} live={L} ours={L?.away} theirs={L?.home} />
               <div style={{ fontFamily: "'Bebas Neue',sans-serif", fontSize: 30, color: "var(--t3)", alignSelf: "center" }}>{g.neutral ? "vs" : "@"}</div>
-              <TeamHead s={g.home} final={final} other={g.away} />
+              <TeamHead s={g.home} final={final} other={g.away} live={L} ours={L?.home} theirs={L?.away} />
               {g.archived && !fav && !g.excitement ? null : <div className="panel" style={{ flex: "0 1 360px", minWidth: 260 }}>
                 {final && g.excitement ? <ExcitePanel e={g.excitement} /> : null}
                 {g.watch != null ? <div style={{ display: "flex", gap: 12, alignItems: "center" }}>
                   <div style={{ textAlign: "center", minWidth: final ? 76 : undefined }}><div className="wscore">{Math.round(g.watch)}</div>{final ? <div className="lbl" style={{ fontSize: 9 }}>Watch</div> : null}</div><Bars c={g.components} /></div> : g.archived ? null : <div className="muted">No Watch Score (crossover game)</div>}
-                {fav ? <div className="lbl" style={g.archived ? undefined : { marginTop: 8 }}>{final ? "Pregame: " : ""}{fav[0].full_name || fav[0].name} {pct0(fav[1])} · {f1(g.poss)} possessions</div> : null}
+                {fav ? <div className="lbl" style={g.archived ? undefined : { marginTop: 8 }}>{final || L ? "Pregame: " : ""}{fav[0].full_name || fav[0].name} {pct0(fav[1])} · {f1(g.poss)} possessions{L && g.home.pred != null ? ` · projected ${Math.round(g.away.pred)}-${Math.round(g.home.pred)}` : ""}</div> : null}
                 <Tags tags={g.tags} detail />
               </div>}
             </div>
+            {L?.state === "live" && (L.close || L.wp != null) ? <div className={L.close ? "switchnow" : "disc"} title="From the score, time left and the pregame spread">{L.close ? <span className="sw-h">Close and late </span> : null}{liveOdds(g, L)}</div> : null}
+            {L?.state === "final" ? <div className="disc">Final. The box score and Excitement arrive with the overnight update.</div> : null}
             <Body g={g} final={final} />
           </>
         );
