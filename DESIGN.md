@@ -219,7 +219,7 @@ Pages are dense and numbers-first, in the tournament.jfwiii.net style: dark, as 
 - **Labels:** D1 / D2 / D3 as small pills; conference short names link to conference pages.
 - **Definitions:** every column header shows its definition on hover or tap, all pulled from one glossary file so the wording never drifts.
 - **Honesty about samples:** rank ranges appear on hover, and a team page notes when it has fewer than 5 in-division games. Text stays full brightness for every team; small samples are not greyed out (changed 2026-11-28 at the owner's request).
-- **Stat names:** spelled out where the screen has room (Effective FG%, Turnover %, Offensive Reb %, Free Throw Rate, 3-Point Attempt Rate); abbreviated under 1020px, on the Players leaderboards (to keep one header row) and in the densest tables.
+- **Stat names:** spelled out where the screen has room (Effective FG%, Turnover %, Offensive Reb %, Free Throw Rate, 3-Point Attempt Rate); abbreviated under 1020px, on the Players leaderboards and team schedules (to keep one header row) and in the densest tables.
 - **Beta badge:** only on Best Games.
 - **Mobile:** sticky team or player column with horizontal scroll on wide tables; Tonight becomes a stack of cards.
 

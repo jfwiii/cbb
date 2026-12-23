@@ -77,14 +77,61 @@ def ingest_date(conn: sqlite3.Connection, client: NcaaClient, d: dt.date, st: Ru
     # Games we had on this date that no scoreboard lists any more (dropped / moved
     # without a new date) are marked missing, so they don't linger as 'scheduled'.
     if complete:
-        q = "UPDATE games SET status='missing', updated_at=? WHERE date=? AND source='ncaa' " \
+        q = "UPDATE games SET status='missing', updated_at=? WHERE listed_date=? AND source='ncaa' " \
             "AND status IN ('scheduled','live')"
         args = [now_utc(), d.isoformat()]
         if seen_ids:
             q += f" AND source_game_id NOT IN ({','.join('?' * len(seen_ids))})"
             args += seen_ids
         conn.execute(q, args)
+    fix_dates(conn, d)
     conn.commit()
+
+
+def fix_dates(conn: sqlite3.Connection, listed: dt.date | None = None) -> int:
+    """Put late-night games on the evening they belong to. ncaa.com files a game under the
+    Eastern calendar date of its tip, so a 7 PM tip in Honolulu (midnight ET) or 9:30 PM in
+    Las Vegas (12:30 AM ET) lands on the next day's scoreboard. ncaa.com also uses midnight
+    in the home team's zone for a time it doesn't know, so an exact 12:00 AM ET counts as a
+    real tip only when that is evening for the home team, or ESPN has the finished game (it
+    lists D1 finals with true times). enrich_espn handles neutral sites by ESPN's date.
+    Returns the number of games moved."""
+    from .names import team_towns
+    from .tips import zone_for
+    towns = None
+    moved = 0
+    q = ("SELECT game_id, date, listed_date, tipoff_utc, home_id, status, espn_id FROM games "
+         "WHERE source='ncaa' AND listed_date IS NOT NULL")
+    args = ()
+    if listed:
+        q, args = q + " AND listed_date=?", (listed.isoformat(),)
+    for g in conn.execute(q, args).fetchall():
+        tip = small_hours(g["tipoff_utc"], g["listed_date"])
+        if tip is None:
+            date = g["listed_date"]
+        else:
+            if towns is None:
+                towns = team_towns(conn)
+            zone = zone_for(towns.get(g["home_id"])) or ""
+            west = zone in ("Pacific/Honolulu", "America/Anchorage", "America/Los_Angeles",
+                            "America/Denver", "America/Phoenix")
+            if (0, 0) < tip < (1, 0) or (tip == (0, 0) and (
+                    west or (g["status"] == "final" and g["espn_id"]))):
+                date = (dt.date.fromisoformat(g["listed_date"]) - dt.timedelta(days=1)).isoformat()
+            else:
+                date = g["date"]        # unknown time, or already placed by ESPN's date
+        if date != g["date"]:
+            conn.execute("UPDATE games SET date=? WHERE game_id=?", (date, g["game_id"]))
+            moved += 1
+    return moved
+
+
+def small_hours(tip_utc: str | None, day: str) -> tuple[int, int] | None:
+    """(hour, minute) ET of a tip before 4 AM on the given ET date, else None."""
+    if not tip_utc:
+        return None
+    t = dt.datetime.fromisoformat(tip_utc.replace("Z", "+00:00")).astimezone(config.ET)
+    return (t.hour, t.minute) if t.date().isoformat() == day and t.hour < 4 else None
 
 
 def ingest_game(conn, client: NcaaClient, d: dt.date, gid: str, g: dict, divs: list,
@@ -113,17 +160,20 @@ def ingest_game(conn, client: NcaaClient, d: dt.date, gid: str, g: dict, divs: l
         hs = as_ = None
     game_type = "ncaa" if g.get("bracketId") else "regular"
     conn.execute(
-        """INSERT INTO games (season_id, date, tipoff_utc, home_id, away_id, game_type, status,
+        """INSERT INTO games (season_id, date, listed_date, tipoff_utc, home_id, away_id, game_type, status,
              home_score, away_score, broadcast, listed_in, source, source_game_id, updated_at)
-           VALUES (?,?,?,?,?,?,?,?,?,?,?,'ncaa',?,?)
+           VALUES (?,?,?,?,?,?,?,?,?,?,?,?,'ncaa',?,?)
            ON CONFLICT(source, source_game_id) DO UPDATE SET
-             season_id=excluded.season_id, date=excluded.date, tipoff_utc=excluded.tipoff_utc,
+             season_id=excluded.season_id,
+             date=CASE WHEN games.listed_date=excluded.listed_date THEN games.date
+                       ELSE excluded.date END,
+             listed_date=excluded.listed_date, tipoff_utc=excluded.tipoff_utc,
              home_id=excluded.home_id, away_id=excluded.away_id, game_type=excluded.game_type,
              status=excluded.status, home_score=excluded.home_score,
              away_score=excluded.away_score,
              broadcast=COALESCE(excluded.broadcast, games.broadcast),
              listed_in=excluded.listed_in, updated_at=excluded.updated_at""",
-        (sid, d.isoformat(), tipoff_utc(g), ids["home"], ids["away"], game_type, status,
+        (sid, d.isoformat(), d.isoformat(), tipoff_utc(g), ids["home"], ids["away"], game_type, status,
          hs, as_, (g.get("network") or None), "|".join(sorted(divs)), gid, now_utc()))
     game_id = conn.execute("SELECT game_id FROM games WHERE source='ncaa' AND source_game_id=?",
                            (gid,)).fetchone()[0]
@@ -476,6 +526,11 @@ def enrich_espn(conn: sqlite3.Connection, f: Fetcher, d: dt.date, st: RunState) 
         conn.execute("UPDATE games SET espn_id=?, neutral=?, broadcast=COALESCE(broadcast, ?) "
                      "WHERE game_id=?",
                      (ev["espn_id"], int(ev["neutral"]), ev["broadcast"], game["game_id"]))
+        # A late tip at a neutral site (Las Vegas, Maui): ESPN's schedule date is the evening
+        # it's played, ncaa.com's is the next day.
+        if (game["listed_date"] == (d + dt.timedelta(days=1)).isoformat()
+                and small_hours(game["tipoff_utc"], game["listed_date"])):
+            conn.execute("UPDATE games SET date=? WHERE game_id=?", (d.isoformat(), game["game_id"]))
     conn.commit()
 
 

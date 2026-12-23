@@ -51,7 +51,8 @@ CREATE TABLE IF NOT EXISTS team_aliases (
 CREATE TABLE IF NOT EXISTS games (
   game_id INTEGER PRIMARY KEY,
   season_id INTEGER NOT NULL,
-  date TEXT NOT NULL,                     -- scoreboard date (ET)
+  date TEXT NOT NULL,                     -- night the game belongs to (ET; see ingest.fix_dates)
+  listed_date TEXT,                       -- ncaa.com scoreboard date (ET calendar day of the tip)
   tipoff_utc TEXT,
   home_id INTEGER NOT NULL REFERENCES teams(team_id),
   away_id INTEGER NOT NULL REFERENCES teams(team_id),
@@ -252,6 +253,9 @@ def _migrate(conn: sqlite3.Connection) -> None:
         conn.execute("DROP TABLE predictions")
     if "teams" in tables and "nickname" not in _columns(conn, "teams"):
         conn.execute("ALTER TABLE teams ADD COLUMN nickname TEXT")
+    if "games" in tables and "listed_date" not in _columns(conn, "games"):
+        conn.execute("ALTER TABLE games ADD COLUMN listed_date TEXT")
+        conn.execute("UPDATE games SET listed_date=date WHERE source='ncaa'")
     if "pbp_game" in tables and "wp_swing" not in _columns(conn, "pbp_game"):
         conn.execute("ALTER TABLE pbp_game ADD COLUMN wp_swing REAL")
         for c in ("lead_changes", "runs", "max_run", "dunks"):

@@ -261,12 +261,12 @@ function Schedule({ d }) {
         <span className="spacer" />
         <CsvButton filename={`${d.team.slug}-schedule${view === "all" ? "" : "-" + view}.csv`} header={["Date", "Site", "Opp", "Status", "PTS", "Opp PTS", "Pred margin", "Margin", "Win %", "eFG%", "TOV%", "ORB%", "FTr", "Opp eFG%", "Opp TOV%", "Opp ORB%", "Opp FTr"]} rows={csv} />
       </div>
-      <div className="tw"><table className="wraph">
+      <div className="tw"><table>
         <thead><tr>
-          <Th k="Date" left /><Th k="Opponent" left /><Th k="Result" /><Th k="Pred" label={<Stat s="Pred" />} title="Predicted margin (pregame)" /><Th k="Win %" />
-          <Th k="Watch" /><Th k="Exc" label={<Stat s="Exc" />} title="Excitement (finals): drama and style, 0-100; hover a value for the breakdown" />
-          {FACTORS.map(([k, l]) => <Th key={k} k={l} label={<Stat s={l} />} />)}
-          {FACTORS.map(([k, l]) => <Th key={"d" + k} k={l} label={<Stat s={l} pre="Opp " />} />)}
+          <Th k="Date" left /><Th k="Opponent" left /><Th k="Result" /><Th k="Pred" title="Predicted margin (pregame)" /><Th k="Win %" />
+          <Th k="Watch" /><Th k="Exc" title="Excitement (finals): drama and style, 0-100; hover a value for the breakdown" />
+          {FACTORS.map(([k, l]) => <Th key={k} k={l} />)}
+          {FACTORS.map(([k, l]) => <Th key={"d" + k} k={l} label={`Opp ${l}`} />)}
         </tr></thead>
         <tbody>
           {rows.map((g) => {

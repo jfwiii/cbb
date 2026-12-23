@@ -50,15 +50,16 @@ export function addDays(iso, n) {
 export function fmtDate(iso, opts = { weekday: "short", month: "short", day: "numeric" }) {
   return new Date(iso + "T12:00:00Z").toLocaleDateString("en-US", { timeZone: "UTC", ...opts });
 }
-/** ncaa.com lists a tip it doesn't know yet as midnight ET at the start of the game's date. (A
- *  real midnight-ET tip, like Hawaii's 7 PM home games, falls on the next day.) */
+/** ncaa.com lists a tip it doesn't know yet as midnight in the home team's zone (12-5 AM ET) at
+ *  the start of the game's date. The pipeline dates real late-night games, like Hawaii's 7 PM
+ *  home tips, to the evening before, so their ET tip falls on the day after the game's date. */
 export function tipTBA(utc, date) {
   if (!utc) return true;
   if (!date) return false;
   const p = Object.fromEntries(new Intl.DateTimeFormat("en-CA", { timeZone: "America/New_York",
     year: "numeric", month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit", hourCycle: "h23" })
     .formatToParts(new Date(utc)).map((x) => [x.type, x.value]));
-  return `${p.year}-${p.month}-${p.day}` === date && p.hour === "00" && p.minute === "00";
+  return `${p.year}-${p.month}-${p.day}` === date && Number(p.hour) < 6;
 }
 
 /** Whether a game is probably being played right now, from its tip time alone (no live

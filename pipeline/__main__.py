@@ -11,7 +11,7 @@ from pathlib import Path
 
 from . import config, crosswalk, db
 from .fetch import Fetcher
-from .ingest import (RunState, coverage, enrich_espn, finalize, ingest_date, now_utc, repair_jerseys,
+from .ingest import (RunState, coverage, enrich_espn, finalize, fix_dates, ingest_date, now_utc, repair_jerseys,
                      write_pbp_bundles)
 from .ncaa import NcaaClient, conf_seo, team_key
 from .publish import publish
@@ -143,6 +143,10 @@ def cmd_nightly(args) -> int:
     w0, w1 = today - dt.timedelta(days=config.REFETCH_DAYS), today
     ahead = today + dt.timedelta(days=config.SCHEDULE_AHEAD_DAYS)
 
+    moved = fix_dates(conn)       # late-night tips stored before this rule existed
+    conn.commit()
+    if moved:
+        log(f"late-night games moved to the evening they were played: {moved}")
     for d in daterange(w0, w1):
         log(f"results {d}")
         ingest_date(conn, client, d, st, details=True)
