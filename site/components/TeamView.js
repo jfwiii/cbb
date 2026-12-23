@@ -1,11 +1,11 @@
 "use client";
 import { useMemo, useState } from "react";
 import Link from "next/link";
-import { f1, fmtDate, pct0, signed, tipET, todayET, useData } from "@/lib/data";
+import { f1, fmtDate, odds, pct0, signed, tipET, todayET, useData } from "@/lib/data";
 import { CsvButton, DivPill, Excite, Loading, PercentileChip, Stat, TeamLink, Th, ValRank, excTitle } from "@/components/ui";
 import { FACTORS } from "@/components/FactorsView";
 import PlayerTable from "@/components/PlayerTable";
-import { ScatterChart, TrendChart } from "@/components/charts";
+import { ScatterChart, TrendChart, WinsChart } from "@/components/charts";
 
 const TABS = ["Overview", "Four Factors", "Players", "Schedule"];
 
@@ -45,6 +45,7 @@ function Header({ d }) {
       </div>
       <div className="strip">
         <div className="stat"><div className="k">Record</div><div className="v">{d.record.w}-{d.record.l}<span className="rk">{d.record.cw}-{d.record.cl} conf</span></div></div>
+        {d.projection?.left ? <div className="stat" title={`Projected final regular-season record. 80% range: ${d.projection.lo}-${d.projection.games - d.projection.lo} to ${d.projection.hi}-${d.projection.games - d.projection.hi}`}><div className="k">Projected</div><div className="v">{Math.round(d.projection.proj_w)}-{d.projection.games - Math.round(d.projection.proj_w)}<span className="rk">{Math.round(d.projection.cproj_w)}-{Math.round(d.projection.cproj_w + d.projection.cproj_l) - Math.round(d.projection.cproj_w)} conf</span></div></div> : null}
         <div className="stat" title={`80% rank range ${r.rk_lo}–${r.rk_hi} of ${r.n_teams}`}><div className="k">Rank</div><div className="v">{r.rk}<span className="rk">of {r.n_teams}</span></div></div>
         <div className="stat" title="Adjusted efficiency margin (AdjEM): points per 100 possessions better than an average team, neutral court"><div className="k">Margin</div><div className="v">{signed(r.em)}<span className="rk">±{f1(r.se)}</span></div></div>
         <S k="Off" v={r.o} rk={r.o_rk} title="Adjusted offensive efficiency (AdjO): points scored per 100 possessions vs. an average defense" />
@@ -73,6 +74,29 @@ function Overview({ d }) {
         <h3 style={{ marginTop: 14 }}>Next 3</h3>
         {next.length ? <GameList games={next} /> : <div className="muted">No scheduled games in the data yet.</div>}
       </div>
+      <Projection p={d.projection} team={d.team} />
+    </div>
+  );
+}
+
+/** Where the full-season simulation has this team finishing. */
+function Projection({ p, team }) {
+  if (!p?.left) return null;
+  const rec = (w) => `${w}-${p.games - w}`;
+  const S = ({ k, v }) => <div className="stat"><div className="k">{k}</div><div className="v">{v}</div></div>;
+  return (
+    <div className="panel" style={{ gridColumn: "1 / -1" }}>
+      <h3>Season projection <span className="lbl">10,000 simulations of the {p.left} regular-season games left</span></h3>
+      <div className="strip" style={{ margin: "4px 0 12px" }}>
+        <S k="Average record" v={`${f1(p.proj_w)}-${f1(p.proj_l)}`} />
+        <S k="80% range" v={p.lo === p.hi ? rec(p.lo) : `${rec(p.lo)} to ${rec(p.hi)}`} />
+        {p.title != null ? <>
+          <S k="Conference record" v={`${f1(p.cproj_w)}-${f1(p.cproj_l)}`} />
+          <S k={`${team.conf_short || "Conference"} title`} v={odds(p.title)} />
+          <S k="Top-4 finish" v={odds(p.top4)} />
+        </> : null}
+      </div>
+      <WinsChart dist={p.dist} games={p.games} lo={p.lo} hi={p.hi} />
     </div>
   );
 }
@@ -264,7 +288,7 @@ function Schedule({ d }) {
       <div className="tw"><table>
         <thead><tr>
           <Th k="Date" left /><Th k="Opponent" left /><Th k="Result" /><Th k="Pred" title="Predicted margin (pregame)" /><Th k="Win %" />
-          <Th k="Watch" /><Th k="Exc" title="Excitement (finals): drama and style, 0-100; hover a value for the breakdown" />
+          <Th k="Watch" /><Th k="Exc" title="Excitement (finals), 0-100: drama, style, team quality and stakes; hover a value for the breakdown" />
           {FACTORS.map(([k, l]) => <Th key={k} k={l} />)}
           {FACTORS.map(([k, l]) => <Th key={"d" + k} k={l} label={`Opp ${l}`} />)}
         </tr></thead>
@@ -279,7 +303,7 @@ function Schedule({ d }) {
                 <td>{signed(g.pred_margin)}</td>
                 <td>{g.win_prob != null ? pct0(g.win_prob) : "—"}</td>
                 <td>{g.watch != null ? Math.round(g.watch) : "—"}</td>
-                <td>{g.excitement ? <span className="exc" title={excTitle(g.excitement)}>{g.excitement.excitement}</span> : "—"}</td>
+                <td>{g.excitement?.excitement != null ? <span className="exc" title={excTitle(g.excitement)}>{g.excitement.excitement}</span> : "—"}</td>
                 {["efg", "tov", "orb", "ftr"].map((k) => <td key={k}>{fx ? f1(fx.off[k]) : "—"}</td>)}
                 {["efg", "tov", "orb", "ftr"].map((k) => <td key={"d" + k}>{fx ? f1(fx.def[k]) : "—"}</td>)}
               </tr>

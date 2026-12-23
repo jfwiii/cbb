@@ -154,7 +154,9 @@ Oliver's 40/25/20/15 weights are only approximate. Instead, each division-season
 
 **Small samples:** the uncertainty band and rank range carry the small-sample warning; values are not greyed out. Player leaderboards default to at least 40% of team minutes, plus shooting minimums when sorting by a shooting percentage (per team game: 1.5 3PA, FTA or rim attempts; 1 mid-range attempt; 3 FGA for eFG% and TS%). Both are on by default and can be switched off; values below a shooting minimum are greyed. An NCAA option uses the official qualifiers (also Sports Reference's): per game played, 2.5 3PM for 3P%, 2.5 FTM for FT%, 5 FGM for eFG%, 10 PTS for TS%, and 75% of team games; Rim% and Mid% have no official standard and keep the site minimums.
 
-**Conference ratings:** each conference is ranked by its members' average AdjEM. A 10,000-run simulation of the remaining conference schedule gives projected standings, title odds and seed odds.
+**Conference ratings:** each conference is ranked by its members' average AdjEM. Projected standings and title odds come from the season simulation.
+
+**Season simulation** (`pipeline/season_sim.py`): 10,000 runs of every remaining scheduled game, by division, every night. It gives each team a projected regular-season record with an 80% range and the chance of each win total, its projected conference record, title odds (ties share) and top-4 odds. Each run draws a strength offset for every team (standard deviation 3 points) that carries through all its games, while each game keeps its pregame win probability; without it the ranges were too narrow in the 2025-26 check (`reports/phase4/season-sim.md`). Games against another division use the historical win rate for that pairing and venue. Conference tournaments and the NCAA tournament aren't included until tournament mode.
 
 ## Watch Score
 
@@ -180,7 +182,9 @@ Each component runs from 0 to 1. Weights and γ live in a config file so they ca
 
 **Display.** Each game shows its score, three small component bars, its tags, the TV or stream source, and tip time in ET. A division filter (All / D1 / D2 / D3) and a minimum-score slider sit above the list.
 
-**Feedback loop (Phase 5).** A post-game Excitement rating from PBP (lead changes, final-5-minute margin, overtime) goes into an archive, like watchingbaseball.com's. It makes it possible to check whether the pregame score picked the right games and adjust the weights.
+**Excitement.** After the final, `100 * (0.35 * Drama * Q^1.5 + 0.35 * Style + 0.30 * S)`: the Watch Score formula with realized Drama (win-probability movement) for C and realized Style for X. Q and S are the pregame values stored with the Watch Score, which is frozen once a game's day arrives. Games without a Watch Score (between divisions) get Drama and Style only. Because Q and S are shared, the Best Games panel reports the correlation with Excitement and, separately, with Drama + Style alone, the part the Watch Score had to predict.
+
+**Feedback loop (Phase 5).** The Excitement rating goes into an archive, like watchingbaseball.com's. It makes it possible to check whether the pregame score picked the right games and adjust the weights.
 
 ## Site map and pages
 
@@ -189,7 +193,7 @@ The home page is Tonight, the Watch Score slate, for most of the season and the 
 | Route | Page | What's on it |
 | --- | --- | --- |
 | `/` | Today's Games (called Tonight elsewhere in this document) | Date navigation with previous and next arrows like watchingbaseball.com. Games ranked by Watch Score with division filter, tags and TV source. Final scores and Excitement after the games. Each game is one card: status (tip time and TV until it's final), teams and tags; for finals a Postgame block (Excitement, Drama, Style; each team's ORtg and the possessions, with percentiles within the division this season); and a Pregame block (Watch Score, Quality, Style, Stakes; projected winner, win probability, possessions). One link per card: Result after the game, Matchup before. The blocks stack under the teams on small screens. |
-| `/{div}/excitement/` | Best Games | The Excitement archive: every final this season with Excitement, Drama, Style, lead changes, longest run and the pregame Watch Score; period, conference and team filters; a panel showing average Excitement by Watch Score band and their correlation. Data: `excitement/{div}.json`. |
+| `/{div}/excitement/` | Best Games | The Excitement archive: every final this season with Excitement, Drama, Style, team quality, Stakes, lead changes, longest run and the pregame Watch Score; period, conference and team filters; a panel showing average Excitement by Watch Score band, with correlations for all of Excitement and for Drama + Style alone. Data: `excitement/{div}.json`. |
 | `/[div]/ratings` (d1, d2, d3) | Ratings | KenPom-style table: Rk, Team, Conf, W-L, AdjEM, AdjO, AdjD, AdjT, Luck, SOS, NCSOS, each with its rank, plus a 30-day trend sparkline. Conference multi-select filter, sortable columns, percentile shading, an as-of date picker reading `ratings_daily`. |
 | `/[div]/factors` | Four Factors | Every team's four factors on offense and defense, with percentile chips; season / last 10 / conference-only and adjusted / raw toggles |
 | `/[div]/players` | Players | Division leaderboard (40%-of-minutes and shooting minimums on by default, each can be switched off), filterable by conference, class and position |

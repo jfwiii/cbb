@@ -231,7 +231,7 @@ def cmd_watch_backfill(args) -> int:
     from . import watch
     conn = db.connect(args.db)
     sid = conn.execute("SELECT MAX(season_id) FROM games").fetchone()[0]
-    before = (config.today_et() - dt.timedelta(days=3)).isoformat()   # run() covers the rest
+    before = config.today_et().isoformat()          # run() scores today's games and later
     watch.backfill(conn, sid, before, log=log)
     fr = analytics(conn)
     print(publish(conn, Path(args.out), fr))

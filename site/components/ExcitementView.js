@@ -23,7 +23,7 @@ export default function ExcitementView({ div }) {
     <>
       <div className="sh">
         <div className="st">{div.toUpperCase()} Best Games<BetaBadge title="Watch Score and Excitement are new: still being checked against results" /></div>
-        <div className="sd">Every final ranked by Excitement: 50% drama (how much the result was in doubt, from the in-game win probability) and 50% style (pace, scoring, threes, dunks, transition). Both are percentiles against all 2025–26 games. Watch is the pregame Watch Score, for how well it picked them.</div>
+        <div className="sd">Every final ranked by Excitement: the <Link href="/methodology/" className="tlink">Watch Score</Link> formula with what actually happened. Drama (how much the result was in doubt) replaces expected closeness, and Style is how the game was played. Team quality and Stakes are the pregame values.</div>
       </div>
       <Loading state={state}>{(d) => <Archive d={d} div={div} />}</Loading>
     </>
@@ -72,17 +72,19 @@ function Archive({ d, div }) {
         ) : null}
         <input className="tsearch" placeholder="Team…" value={q} onChange={(e) => { setQ(e.target.value); setShown(PAGE); }} style={{ width: 130 }} />
         <span className="spacer" />
-        <CsvButton filename={`${div}-excitement.csv`} header={["Date", "Away", "Away PTS", "Home", "Home PTS", "OT", "Excitement", "Drama", "Style", "Watch", "Lead changes", "Longest run"]}
-          rows={() => rows.map((g) => [g.date, g.away.name, g.away.pts, g.home.name, g.home.pts, g.ot, g.exc, g.drama, g.style, g.watch, g.lc, g.run])} />
+        <CsvButton filename={`${div}-excitement.csv`} header={["Date", "Away", "Away PTS", "Home", "Home PTS", "OT", "Excitement", "Drama", "Style", "Team quality", "Stakes", "Watch", "Lead changes", "Longest run"]}
+          rows={() => rows.map((g) => [g.date, g.away.name, g.away.pts, g.home.name, g.home.pts, g.ot, g.exc, g.drama, g.style, g.q, g.stakes, g.watch, g.lc, g.run])} />
       </div>
       <Picks rows={rows} />
       <div className="tw"><table>
         <thead><tr>
           {th("date", "Date")}
           <Th k="Game" left />
-          {th("exc", "Excitement", "Excitement: 50% drama, 50% style, 0-100")}
+          {th("exc", "Excitement", "Excitement, 0-100: 35% drama between good teams, 35% style, 30% stakes")}
           {th("drama", "Drama", "How much the result was in doubt: total movement of the in-game win probability")}
           {th("style", "Style", "Pace, scoring, threes, dunks and transition")}
+          {th("q", "Teams", "Team quality, from the pregame ratings")}
+          {th("stakes", "Stakes", "Pregame Stakes: how much the game could move the conference title odds")}
           {th("watch", "Watch", "Pregame Watch Score")}
           {th("lc", "Lead changes", "Lead changes")}
           {th("run", "Longest run", "Longest run of unanswered points")}
@@ -99,9 +101,11 @@ function Archive({ d, div }) {
                   {g.home.div !== div ? <><DivPill div={g.home.div} /> </> : null}<span style={{ color: aw ? undefined : "var(--gold)" }}><TeamLink slug={g.home.slug} name={g.home.name} /> {g.home.pts}</span>
                   {g.ot ? <span className="rk">{g.ot > 1 ? `${g.ot}OT` : "OT"}</span> : null}{g.conf_game ? <span className="rk">conf</span> : null}
                 </td>
-                <td><span className="exc" title={excTitle({ excitement: g.exc, drama: g.drama, style: g.style, lead_changes: g.lc, max_run: g.run })}>{g.exc}</span></td>
+                <td><span className="exc" title={excTitle({ excitement: g.exc, drama: g.drama, style: g.style, q: g.q, stakes: g.stakes, lead_changes: g.lc, max_run: g.run })}>{g.exc ?? "—"}</span></td>
                 <td>{g.drama}</td>
                 <td>{g.style}</td>
+                <td>{g.q ?? "—"}</td>
+                <td>{g.stakes ?? "—"}</td>
                 <td>{g.watch != null ? Math.round(g.watch) : "—"}</td>
                 <td>{g.lc ?? "—"}</td>
                 <td>{g.run ? `${g.run}-0` : "—"}</td>
@@ -118,31 +122,38 @@ function Archive({ d, div }) {
   );
 }
 
-/** How well the pregame Watch Score picked these games. */
+/** How well the pregame Watch Score picked these games. Excitement shares team quality and
+ *  Stakes with the Watch Score, so the panel also shows the half it had to predict. */
 function Picks({ rows }) {
-  const scored = rows.filter((g) => g.watch != null);
+  const scored = rows.filter((g) => g.watch != null && g.exc != null);
   if (scored.length < 20) return null;
+  const played = (g) => (g.drama + g.style) / 2;
   const r = corr(scored.map((g) => g.watch), scored.map((g) => g.exc));
+  const rp = corr(scored.map((g) => g.watch), scored.map(played));
+  const mean = (b, f) => (b.length ? b.reduce((s, g) => s + f(g), 0) / b.length : null);
+  const cut = scored.map((g) => g.exc).sort((a, b) => b - a)[Math.floor(scored.length / 10)];
   const bands = BANDS.map(([lo, hi]) => {
     const b = scored.filter((g) => g.watch >= lo && g.watch < hi);
-    return { lo, hi, n: b.length, avg: b.length ? b.reduce((s, g) => s + g.exc, 0) / b.length : null, top: b.length ? b.filter((g) => g.exc >= 75).length / b.length : null };
+    return { lo, hi, n: b.length, avg: mean(b, (g) => g.exc), played: mean(b, played), top: mean(b, (g) => (g.exc >= cut ? 1 : 0)) };
   });
   const best = Math.max(...bands.map((b) => b.avg ?? 0));
+  const c2 = (x) => (x == null ? "—" : x.toFixed(2));
   return (
     <div className="panel" style={{ marginBottom: 16 }}>
-      <h3>How well the Watch Score picked <span className="lbl">{scored.length} games with a pregame score · correlation {r == null ? "—" : r.toFixed(2)}</span></h3>
-      <div className="bars" style={{ gridTemplateColumns: "max-content minmax(48px, 1fr) max-content", gap: "8px 12px", maxWidth: 520 }}>
+      <h3>How well the Watch Score picked <span className="lbl">{scored.length} games with a pregame score</span></h3>
+      <div className="bars" style={{ gridTemplateColumns: "max-content minmax(48px, 1fr) max-content", gap: "8px 12px", maxWidth: 560 }}>
         {bands.map((b) => (
           <span key={b.lo} style={{ display: "contents" }}>
             <span>Watch {b.lo}{b.hi > 100 ? "+" : `–${b.hi}`}</span>
             <span className="bt"><span className="bf exc-bf" style={{ width: `${b.avg == null ? 0 : (100 * b.avg) / Math.max(best, 1)}%`, display: "block" }} /></span>
             <span style={{ lineHeight: 1.25 }}>
-              {b.avg == null ? "—" : <>Excitement <b>{Math.round(b.avg)}</b></>}
-              <br /><span className="muted" style={{ fontSize: "0.85em", whiteSpace: "nowrap" }}>{b.n ? `${b.n} games · ${Math.round(100 * b.top)}% at 75+` : ""}</span>
+              {b.avg == null ? "—" : <>Excitement <b>{Math.round(b.avg)}</b><br /><span className="muted" style={{ fontSize: "0.85em" }}>Drama + Style {Math.round(b.played)}</span></>}
+              <br /><span className="muted" style={{ fontSize: "0.85em", whiteSpace: "nowrap" }}>{b.n ? `${b.n} games · ${Math.round(100 * b.top)}% in top 10%` : ""}</span>
             </span>
           </span>
         ))}
       </div>
+      <div className="sd" style={{ marginTop: 10 }}>Correlation with Excitement: <b>{c2(r)}</b>. With only what the Watch Score had to predict (the average of Drama and Style): <b>{c2(rp)}</b>. The first runs higher partly because both scores use the same team quality and Stakes.</div>
     </div>
   );
 }

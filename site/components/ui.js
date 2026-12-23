@@ -108,15 +108,16 @@ export function DivTabs({ div, base }) {
   );
 }
 
-/** Post-game Excitement (0-100): Drama + Style, with the breakdown on hover. */
+/** Post-game Excitement (0-100): the Watch Score formula on what happened, with the breakdown on hover. */
 export function excTitle(e) {
-  return `Excitement ${e.excitement}: Drama ${e.drama} (how much the result was in doubt) · Style ${e.style} (pace, scoring, threes, dunks, transition)` +
+  return `${e.excitement == null ? "No Excitement rating (no pregame Watch Score)" : `Excitement ${e.excitement}`}: Drama ${e.drama} (how much the result was in doubt) · Style ${e.style} (pace, scoring, threes, dunks, transition)` +
+    (e.q != null ? ` · Team quality ${e.q} and Stakes ${e.stakes} (both pregame)` : "") +
     (e.lead_changes != null ? ` · ${e.lead_changes} lead change${e.lead_changes === 1 ? "" : "s"}` : "") +
     (e.max_run ? ` · longest run ${e.max_run}-0` : "");
 }
 
 export function Excite({ e, label }) {
-  if (!e) return null;
+  if (e?.excitement == null) return null;
   return <span className="exc" title={excTitle(e)}>{label ? "Excitement " : "⚡"}{e.excitement}</span>;
 }
 

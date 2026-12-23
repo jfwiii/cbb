@@ -1,0 +1,146 @@
+"""Full-season simulation: every remaining scheduled game, 10,000 times (DESIGN.md,
+"Season simulation").
+
+Each run draws a strength offset for every team and then plays out its division's schedule,
+so one run's surprise team is a surprise in all its games. The offset is taken out of the
+single-game noise: every game keeps exactly its pregame win probability, and only the spread
+of season totals widens. TAU (points) was set on 2025-26 (reports/phase4/season-sim.md): with
+exact ratings (TAU 0) the 80% range held 67-69% of real records from late December; with
+TAU 3 it held 78-80%, in all three divisions.
+
+Games against another division aren't on the rating scale; they use how often the higher
+division has won such games in this database, by venue.
+"""
+from __future__ import annotations
+
+import collections
+import math
+from statistics import NormalDist
+
+import numpy as np
+
+from .ratings import predict
+
+SIMS = 10_000
+TAU = 3.0
+LEVEL = {"d1": 0, "d2": 1, "d3": 2}
+_z = NormalDist().inv_cdf
+
+
+def crossover_rates(conn) -> dict:
+    """{(higher level, lower level, venue of the higher team): its win rate}."""
+    n = collections.defaultdict(lambda: [0, 0])
+    for g in conn.execute(
+            """SELECT g.home_score hs, g.away_score s, COALESCE(g.neutral,0) n,
+                      h.division hd, a.division ad FROM games g
+               LEFT JOIN team_seasons h ON h.team_id=g.home_id AND h.season_id=g.season_id
+               LEFT JOIN team_seasons a ON a.team_id=g.away_id AND a.season_id=g.season_id
+               WHERE g.status='final' AND g.home_score<>g.away_score"""):
+        hl, al = LEVEL.get(g["hd"], 3), LEVEL.get(g["ad"], 3)
+        if hl == al:
+            continue
+        home_high = hl < al
+        k = (min(hl, al), max(hl, al), "N" if g["n"] else "H" if home_high else "A")
+        n[k][0] += (g["hs"] > g["s"]) == home_high
+        n[k][1] += 1
+    return {k: (w + 2) / (t + 3) for k, (w, t) in n.items()}
+
+
+def home_prob(g, fit: dict, rates: dict) -> tuple[float, bool]:
+    """(home win probability, whether it comes from the ratings)."""
+    hl, al = LEVEL.get(g["hd"], 3), LEVEL.get(g["ad"], 3)
+    if hl == al:
+        p = predict(fit, g["home_id"], g["away_id"], bool(g["neutral"]), bool(g["is_conference"]))
+        return (p["home_win_prob"], True) if p else (0.5, False)
+    k = (min(hl, al), max(hl, al), "N" if g["neutral"] else "H" if hl < al else "A")
+    r = rates.get(k, 0.75)
+    return (r if hl < al else 1 - r), False
+
+
+def simulate(conn, sid: int, div: str, fit: dict, today: str, rates: dict, rng,
+             sims: int = SIMS) -> dict[int, dict]:
+    """{team_id: projection} for a division, from the standings and schedule as they are now.
+
+    proj_w / proj_l: mean final regular-season record; lo / hi: 80% range of final wins;
+    dist: [[wins, share], ...]; c*: conference record; title: share of the regular-season
+    title (ties split it); top4: chance of a top-4 finish (ties broken at random)."""
+    teams, conf = {}, {}
+    for r in conn.execute("SELECT team_id, conf_id FROM team_seasons WHERE season_id=? AND "
+                          "division=?", (sid, div)):
+        teams[r["team_id"]] = len(teams)
+        if r["conf_id"] and "independent" not in r["conf_id"]:
+            conf[r["team_id"]] = r["conf_id"]
+    n = len(teams)
+    W, L, CW, CL, left, cleft = (np.zeros(n, dtype=int) for _ in range(6))
+    todo = []
+    for g in conn.execute(
+            """SELECT g.game_id, g.date, g.home_id, g.away_id, g.status, g.home_score, g.away_score,
+                      COALESCE(g.neutral,0) neutral, g.is_conference, g.game_type,
+                      h.division hd, a.division ad FROM games g
+               LEFT JOIN team_seasons h ON h.team_id=g.home_id AND h.season_id=g.season_id
+               LEFT JOIN team_seasons a ON a.team_id=g.away_id AND a.season_id=g.season_id
+               WHERE g.season_id=? AND (h.division=? OR a.division=?)
+                 AND g.status IN ('final','scheduled','live')""", (sid, div, div)):
+        h, a = teams.get(g["home_id"]), teams.get(g["away_id"])
+        is_conf = bool(g["is_conference"]) and conf.get(g["home_id"]) is not None \
+            and conf.get(g["home_id"]) == conf.get(g["away_id"])
+        if g["status"] == "final":
+            if g["home_score"] is None or g["away_score"] is None or g["home_score"] == g["away_score"]:
+                continue
+            won = g["home_score"] > g["away_score"]
+            for t, w in ((h, won), (a, not won)):
+                if t is not None:
+                    (W if w else L)[t] += 1
+                    if is_conf:
+                        (CW if w else CL)[t] += 1
+        elif g["date"] >= today and g["game_type"] != "ncaa":
+            todo.append((g, h, a, is_conf))
+            for t in (h, a):
+                if t is not None:
+                    left[t] += 1
+                    cleft[t] += is_conf
+    sigma = fit["sigma"]
+    noise = math.sqrt(max(sigma ** 2 - 2 * TAU ** 2, 1.0))
+    offset = rng.normal(0, TAU, (n, sims)).astype(np.float32)
+    w = np.repeat(W[:, None], sims, axis=1).astype(np.int16)
+    cw = np.repeat(CW[:, None], sims, axis=1).astype(np.int16)
+    for g, h, a, is_conf in todo:
+        p, rated = home_prob(g, fit, rates)
+        if rated and h is not None and a is not None:
+            m = sigma * _z(min(max(p, 1e-6), 1 - 1e-6))
+            hw = m + offset[h] - offset[a] + rng.normal(0, noise, sims) > 0
+        else:
+            hw = rng.random(sims) < p
+        for t, won in ((h, hw), (a, ~hw)):
+            if t is not None:
+                w[t] += won
+                if is_conf:
+                    cw[t] += won
+
+    title, top4 = np.zeros(n), np.zeros(n)
+    groups = collections.defaultdict(list)
+    for t, c in conf.items():
+        groups[c].append(teams[t])
+    for ix in groups.values():
+        ix = np.array(ix)
+        pct = cw[ix] / np.maximum(CW + CL + cleft, 1)[ix][:, None]
+        best = pct >= pct.max(axis=0) - 1e-9
+        title[ix] = (best / best.sum(axis=0)).mean(axis=1)
+        order = np.argsort(-(pct + rng.random(pct.shape) * 1e-6), axis=0)
+        place = np.empty_like(order)
+        np.put_along_axis(place, order, np.arange(len(ix))[:, None], axis=0)
+        top4[ix] = (place < 4).mean(axis=1)
+
+    out = {}
+    for t, i in teams.items():
+        games, cgames = int(W[i] + L[i] + left[i]), int(CW[i] + CL[i] + cleft[i])
+        pw, pc = float(w[i].mean()), float(cw[i].mean())
+        lo, hi = np.percentile(w[i], [10, 90], method="nearest")
+        vals, counts = np.unique(w[i], return_counts=True)
+        out[t] = {"proj_w": round(pw, 1), "proj_l": round(games - pw, 1), "games": games,
+                  "left": int(left[i]), "lo": int(lo), "hi": int(hi),
+                  "dist": [[int(v), round(c / sims, 4)] for v, c in zip(vals, counts) if c / sims >= 0.002],
+                  "cproj_w": round(pc, 1), "cproj_l": round(cgames - pc, 1), "cleft": int(cleft[i]),
+                  "title": round(float(title[i]), 4) if t in conf else None,
+                  "top4": round(float(top4[i]), 4) if t in conf else None}
+    return out

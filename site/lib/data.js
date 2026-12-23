@@ -36,6 +36,8 @@ export function useData(path) {
 export const f1 = (x) => (x == null ? "—" : Number(x).toFixed(1));
 export const f3 = (x) => (x == null ? "—" : Number(x).toFixed(3));
 export const signed = (x, d = 1) => (x == null ? "—" : (x > 0 ? "+" : "") + Number(x).toFixed(d));
+/** A simulated chance: never a flat 0% or 100% unless it's certain either way. */
+export const odds = (x) => (x == null ? "—" : x > 0 && x < 0.01 ? "<1%" : x < 1 && x > 0.99 ? ">99%" : pct0(x));
 export const pct0 = (x) => (x == null ? "—" : `${Math.round(100 * x)}%`);
 
 export function todayET() {

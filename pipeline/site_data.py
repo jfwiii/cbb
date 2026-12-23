@@ -17,11 +17,14 @@ import json
 import sqlite3
 from pathlib import Path
 
+import numpy as np
+
 from . import config, excitement
 from .factors import FACTORS
 from .players import season_players
 from .names import conf_mid, conf_name, conf_region, conf_short, team_towns
-from .ratings import MODEL_VERSION
+from .ratings import MODEL_VERSION, load_fit
+from .season_sim import crossover_rates, simulate
 
 LOGO = "https://www.ncaa.com/sites/default/files/images/logos/schools/bgl/{slug}.svg"
 SMALL_SAMPLE = 5
@@ -131,6 +134,8 @@ def build(conn: sqlite3.Connection, site: Path, sid: int, factor_result: dict) -
         v["conf_mid"] = conf_mid(v["conf_id"])
     rec = collections.defaultdict(lambda: [0, 0])
     conf_rec = collections.defaultdict(lambda: [0, 0])
+    sims: dict[str, dict] = {}       # full-season simulation by division
+    xrates = crossover_rates(conn)
     for g in conn.execute("SELECT home_id, away_id, home_score, away_score, is_conference "
                           "FROM games WHERE season_id=? AND status='final'", (sid,)):
         if g["home_score"] is None or g["away_score"] is None or g["home_score"] == g["away_score"]:
@@ -308,14 +313,16 @@ def build(conn: sqlite3.Connection, site: Path, sid: int, factor_result: dict) -
             files.append(f"shooting/{div}.json")
         div_ctx[div] = {"cur": cur, "frow": frow, "fr": fr, "ft": ft, "meta": meta,
                         "usage_ref": usage_ref}
+        sims[div] = simulate(conn, sid, div, load_fit(conn, sid, div, ds), today.isoformat(),
+                             xrates, np.random.default_rng(sid))
         for t in cur:
             team_json(conn, site, sid, div, t, teams, rec, conf_rec, cur, frow.get(t), ft.get(t),
-                      fr, players.get(t, []), ppct, today, usage_ref, shoot.get(t))
+                      fr, players.get(t, []), ppct, today, usage_ref, shoot.get(t), sims[div].get(t))
         files.append(f"teams/<slug>.json ({len(cur)} {div} teams)")
 
     # ---- conferences + player leaderboards -------------------------------------------
     from .conferences import build as build_conferences
-    files += build_conferences(conn, site, sid, factor_result, players)
+    files += build_conferences(conn, site, sid, factor_result, players, sims)
 
     # ---- tonight + game detail ------------------------------------------------------
     n_detail = 0
@@ -371,6 +378,7 @@ def excitement_archive(conn, site: Path, sid: int, teams: dict) -> list[str]:
                "neutral": g["neutral"], "conf_game": g["is_conference"],
                "away": side(g["away_id"], g["away_score"]), "home": side(g["home_id"], g["home_score"]),
                "exc": e["excitement"], "drama": e["drama"], "style": e["style"],
+               "q": e["q"], "stakes": e["stakes"],
                "lc": e["lead_changes"], "run": e["max_run"], "watch": ws.get(g["game_id"])}
         for dv in {row["home"]["div"], row["away"]["div"]} & {"d1", "d2", "d3"}:
             by_div[dv].append(row)
@@ -401,7 +409,7 @@ def division_shooting(all_rows: dict, members) -> dict:
 
 
 def team_json(conn, site, sid, div, t, teams, rec, conf_rec, cur, frow, ft, fr, plist, ppct,
-              today, usage_ref=None, shoot=None):
+              today, usage_ref=None, shoot=None, proj=None):
     tm = teams[t]
     v = cur[t]
     sched = []
@@ -497,6 +505,7 @@ def team_json(conn, site, sid, div, t, teams, rec, conf_rec, cur, frow, ft, fr, 
         "players": pl,
         "usage_ref": usage_ref,
         "shooting": shoot,
+        "projection": proj,
     })
 
 

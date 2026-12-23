@@ -133,6 +133,50 @@ export function TrendChart({ trend, height = 280 }) {
   );
 }
 
+/** Chance of each final win total. The 80% range is solid, the tails faded. */
+export function WinsChart({ dist, games, lo, hi }) {
+  const box = useRef(null);
+  const [W, setW] = useState(600);
+  const [hover, setHover] = useState(null);
+  useEffect(() => {
+    const el = box.current;
+    if (!el) return undefined;
+    const ro = new ResizeObserver(([e]) => setW(Math.max(240, Math.round(e.contentRect.width))));
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, []);
+  if (!dist?.length) return null;
+  const H = 170, T = 20, B = 26, slot = Math.min(W / dist.length, 64), L = (W - slot * dist.length) / 2;
+  const max = Math.max(...dist.map((d) => d[1]));
+  const h = (p) => Math.max(1.5, (p / max) * (H - T - B));
+  const bw = Math.max(4, Math.min(slot - 2, 44)), every = Math.ceil(46 / slot);
+  const modal = dist.reduce((a, d) => (d[1] > a[1] ? d : a))[0];
+  const cur = dist.find((d) => d[0] === hover);
+  const atLeast = cur ? dist.filter((d) => d[0] >= cur[0]).reduce((s, d) => s + d[1], 0) : null;
+  const pc = (v) => (v < 0.01 ? "<1%" : `${Math.round(100 * v)}%`);
+  return (
+    <div ref={box}>
+      <div className="lbl">{cur ? `${cur[0]}-${games - cur[0]}: ${pc(cur[1])} · at least ${cur[0]} wins: ${pc(Math.min(1, atLeast))}` : "Chance of each final record · solid = 80% range"}</div>
+      <svg width={W} height={H} style={{ display: "block", maxWidth: "100%" }} role="img" aria-label={`Most likely final record ${modal}-${games - modal}`} onPointerLeave={() => setHover(null)}>
+        <line x1={L} x2={W - L} y1={H - B} y2={H - B} stroke="#22324a" />
+        {dist.map(([w, p], i) => {
+          const x = L + i * slot, y = H - B - h(p), r = Math.min(4, bw / 2, h(p));
+          const x0 = x + (slot - bw) / 2;
+          return (
+            <g key={w} onPointerEnter={() => setHover(w)} onPointerDown={() => setHover(w)}>
+              <rect x={x} y={0} width={slot} height={H} fill="transparent" />
+              <path d={`M${x0},${H - B}V${y + r}Q${x0},${y} ${x0 + r},${y}H${x0 + bw - r}Q${x0 + bw},${y} ${x0 + bw},${y + r}V${H - B}Z`}
+                fill="var(--gold)" fillOpacity={hover === w ? 1 : w >= lo && w <= hi ? 0.8 : 0.3} />
+              {w === modal || (slot >= 40 && w >= lo && w <= hi) ? <text x={x + slot / 2} y={y - 5} textAnchor="middle" {...AX} fontSize={11}>{pc(p)}</text> : null}
+              {(w - modal) % every === 0 ? <text x={x + slot / 2} y={H - 8} textAnchor="middle" {...AX} fontSize={11}>{w}-{games - w}</text> : null}
+            </g>
+          );
+        })}
+      </svg>
+    </div>
+  );
+}
+
 const ZONE_COLORS = { rim: "var(--orange)", mid: "var(--t3)", three: "var(--blue)" };
 
 /** One stacked bar per player: share of shots at the rim, on 2-pt jumpers and from three,

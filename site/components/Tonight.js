@@ -29,7 +29,7 @@ function Postgame({ g }) {
     <div className="gblk gpost">
       <span className="hd">Postgame</span><span className="hd lnk"><Link href={`/game/?id=${g.id}`}>Result ›</Link></span>
       <span className="sub c2">Aesthetics</span><span className="sub c2 l2">Ratings</span><span className="sub v" title={pctTitle}>Pct</span>
-      <span title="How the game actually played: half Drama, half Style">Excitement</span><span className="v exc">{val(e?.excitement)}</span>
+      <span title="The Watch Score formula with what actually happened: Drama and Style from the game, team quality and Stakes from before it">Excitement</span><span className="v exc">{val(e?.excitement)}</span>
       <span className="l2">ORtg</span><span {...rate("away")}>{val(eff("away")[0]?.toFixed(1))}</span><span className="v dim" title={pctTitle}>{val(eff("away")[1])}</span>
       <span title="How much the win probability swung">Drama</span><span className="v">{val(e?.drama)}</span>
       <span className="l2">ORtg</span><span {...rate("home")}>{val(eff("home")[0]?.toFixed(1))}</span><span className="v dim" title={pctTitle}>{val(eff("home")[1])}</span>

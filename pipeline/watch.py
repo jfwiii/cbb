@@ -276,7 +276,8 @@ def title_stakes(conn, sid: int, div: str, fit: dict, horizon: set[int], rng,
 def _slate(conn, sid: int, div: str, lo: str, hi: str) -> list:
     return conn.execute(
         """SELECT g.game_id, g.date, g.home_id, g.away_id, g.is_conference, p.home_win_prob,
-                  p.poss, p.home_pts + p.away_pts total, p.ratings_date
+                  p.poss, p.home_pts + p.away_pts total, p.ratings_date, g.status,
+                  EXISTS(SELECT 1 FROM watch_scores w WHERE w.game_id=g.game_id) scored
            FROM games g
            JOIN team_seasons th ON th.team_id=g.home_id AND th.season_id=g.season_id
            JOIN team_seasons ta ON ta.team_id=g.away_id AND ta.season_id=g.season_id
@@ -339,7 +340,11 @@ def run(conn: sqlite3.Connection, sid: int, factor_result: dict, days_back: int 
         prof = style_profiles(fit, factor_result[div]["teams"])
         if not prof:
             continue
-        games = _slate(conn, sid, div, lo, hi)
+        # A Watch Score is a pregame number: once the game has been played (or its day has
+        # passed) the stored one stands. Rescoring it would use postgame ratings and zero its
+        # Stakes, which only cover games still to come.
+        games = [g for g in _slate(conn, sid, div, lo, hi) if not g["scored"]
+                 or (g["status"] != "final" and g["date"] >= today.isoformat())]
         stakes = title_stakes(conn, sid, div, fit, {g["game_id"] for g in games}, rng)
         n += sum(_score(conn, g, fit, prof, ts, stakes, names, now) for g in games)
     conn.commit()

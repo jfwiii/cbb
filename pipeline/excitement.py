@@ -1,31 +1,33 @@
 """Post-game Excitement rating (DESIGN.md, "Watch Score" feedback loop; Phase 5).
 
-    Excitement = 0.5 * Drama + 0.5 * Style        (each 0-100)
+    Excitement = 100 * (0.35 * Drama * Q^1.5 + 0.35 * Style + 0.30 * Stakes)
 
-Drama: how much the result was in doubt, the total movement of the in-game home win
-probability from pregame to final (pipeline/pbp.py, win_prob and excitement_stats). It is the
-after-the-fact counterpart of the Watch Score's closeness.
+The same formula and weights as the Watch Score (pipeline/watch.py), so the two compare
+directly, with what actually happened in place of the two parts that were forecasts:
 
-Style: what the game was like to watch, the average z-score (each capped at +/-3) of pace,
-the lower of the two teams' scoring efficiencies (a shootout needs both teams scoring; the
-combined figure rewards mismatches), and made threes, dunks and transition points per 40
-minutes.
-It is the counterpart of the Watch Score's style component. Stakes and team quality are
-already known before the game and aren't scored again.
+Drama (for the Watch Score's closeness): how much the result was in doubt, the total movement
+of the in-game home win probability from pregame to final (pipeline/pbp.py, win_prob and
+excitement_stats).
 
-Each part is the game's percentile against a fixed reference, every scored game of 2025-26
-in all three divisions, so a 90 means more drama (or style) than 90% of last season's games
-and scores from different days and seasons compare directly. The 50/50 weights match the
-Watch Score's equal weights on its quality and style parts; they'll be revisited in the
-Watch Score tuning pass.
+Style (for expected style): what the game was like to watch, the average z-score (each capped
+at +/-3) of pace, the lower of the two teams' scoring efficiencies (a shootout needs both teams
+scoring; the combined figure rewards mismatches), and made threes, dunks and transition points
+per 40 minutes.
+
+Team quality (Q) and Stakes are the game's pregame values, unchanged, as stored with its Watch
+Score. A game without a Watch Score (e.g. between divisions) gets Drama and Style but no
+Excitement.
+
+Drama and Style are percentiles against a fixed reference, every scored game of 2025-26 in all
+three divisions, so a 90 means more drama (or style) than 90% of last season's games.
 """
 from __future__ import annotations
 
 import bisect
+import json
 import sqlite3
 
 REF_SEASON = 2026           # 2025-26
-W_DRAMA, W_STYLE = 0.5, 0.5
 STYLE_KEYS = ("pace", "eff", "threes", "dunks", "trans")
 Z_CAP = 3.0
 
@@ -82,14 +84,24 @@ class Reference:
 
 
 def scores(conn: sqlite3.Connection, season: int, ref: Reference | None = None) -> dict[int, dict]:
-    """{game_id: {"excitement", "drama", "style", "lead_changes", "max_run"}} for a season."""
+    """{game_id: {"excitement", "drama", "style", "q", "stakes", "lead_changes", "max_run"}} for
+    a season, all 0-100; excitement, q and stakes are None without a pregame Watch Score."""
+    from .watch import GAMMA, W_CQ, W_S, W_X      # watch imports this module
     ref = ref or Reference(conn)
     if not ref.n:
         return {}
+    pre = {r[0]: json.loads(r[1]) for r in conn.execute(
+        "SELECT w.game_id, w.components FROM watch_scores w JOIN games g ON g.game_id=w.game_id "
+        "WHERE g.season_id=? AND w.components IS NOT NULL", (season,))}
     out = {}
     for gid, x in _games(conn, "g.season_id=?", (season,)).items():
         d = ref.pct(ref.drama, x["wp_swing"])
         s = ref.pct(ref.style, ref.style_raw(x))
-        out[gid] = {"excitement": round(W_DRAMA * d + W_STYLE * s), "drama": round(d),
-                    "style": round(s), "lead_changes": x["lead_changes"], "max_run": x["max_run"]}
+        c = pre.get(gid)
+        e = None if c is None else \
+            W_CQ * d * c["q"] ** GAMMA + W_X * s + W_S * 100 * c["stakes"]
+        out[gid] = {"excitement": None if e is None else round(e), "drama": round(d),
+                    "style": round(s), "q": None if c is None else round(100 * c["q"]),
+                    "stakes": None if c is None else round(100 * c["stakes"]),
+                    "lead_changes": x["lead_changes"], "max_run": x["max_run"]}
     return out

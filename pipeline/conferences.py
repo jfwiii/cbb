@@ -1,9 +1,8 @@
 """Conference ratings, standings and simulations; player leaderboards (DESIGN.md,
 "Conference ratings", site map: Conferences, Conference, Players).
 
-Each conference is ranked by its members' average AdjEM. A Monte Carlo of the remaining
-conference schedule (10,000 runs, pregame win probabilities from the current ratings) gives
-projected conference records and regular-season title odds (ties share the title).
+Each conference is ranked by its members' average AdjEM. Projected records and regular-season
+title odds (ties share the title) come from the full-season simulation (season_sim.py).
 """
 from __future__ import annotations
 
@@ -16,9 +15,9 @@ import numpy as np
 
 from . import config
 from .names import conf_mid, conf_name, conf_region, conf_short, team_towns
-from .ratings import MODEL_VERSION, load_fit, predict
+from .ratings import MODEL_VERSION, load_fit
+from .season_sim import SIMS
 
-SIMS = 10_000
 CO_FAVORITE_GAP = 0.015
 REGION_BIDS = 8          # D2: 64-team field, 8 per region
 LEADER_MIN_PCT = 40.0
@@ -33,39 +32,8 @@ def r1(x):
     return None if x is None else round(float(x), 1)
 
 
-def simulate_conference(members: list[int], wins: dict, losses: dict, remaining: list,
-                        fit: dict, rng) -> dict:
-    """Projected conference wins/losses and title share per team."""
-    ti = {t: i for i, t in enumerate(members)}
-    W = np.tile(np.array([wins.get(t, 0) for t in members], dtype=float), (SIMS, 1))
-    games_left = collections.Counter()
-    if remaining:
-        probs = []
-        for g in remaining:
-            p = predict(fit, g["home_id"], g["away_id"], bool(g["neutral"]), True) if fit else None
-            probs.append(p["home_win_prob"] if p else 0.5)
-            games_left[g["home_id"]] += 1
-            games_left[g["away_id"]] += 1
-        hw = rng.random((SIMS, len(remaining))) < np.array(probs)
-        for j, g in enumerate(remaining):
-            W[:, ti[g["home_id"]]] += hw[:, j]
-            W[:, ti[g["away_id"]]] += ~hw[:, j]
-    best = W.max(axis=1, keepdims=True)
-    share = (W == best) / (W == best).sum(axis=1, keepdims=True)
-    out = {}
-    for t, i in ti.items():
-        proj_w = float(W[:, i].mean())
-        played = wins.get(t, 0) + losses.get(t, 0)
-        out[t] = {"proj_w": round(proj_w, 1),
-                  "proj_l": round(played + games_left[t] - proj_w, 1),
-                  "title": round(float(share[:, i].mean()), 4),
-                  "left": games_left[t]}
-    return out
-
-
-def build(conn, site: Path, sid: int, factor_result: dict, players: dict) -> list[str]:
+def build(conn, site: Path, sid: int, factor_result: dict, players: dict, sims: dict) -> list[str]:
     files = []
-    rng = np.random.default_rng(sid)
     teams = {r["team_id"]: dict(r) for r in conn.execute(
         "SELECT team_id, slug, name FROM teams")}
     towns = team_towns(conn)
@@ -122,7 +90,7 @@ def build(conn, site: Path, sid: int, factor_result: dict, players: dict) -> lis
             rated = [t for t in ts if t in cur]
             if not rated or "independent" in c:
                 continue
-            sim = simulate_conference(ts, cw, cl, remaining.get(c, []), fit, rng)
+            sim = {t: {**x, "title": x["title"] or 0.0} for t, x in sims[div].items() if t in ts}
             avg = float(np.mean([cur[t]["adj_em"] for t in rated]))
             best = max(rated, key=lambda t: cur[t]["adj_em"])
             worst = min(rated, key=lambda t: cur[t]["adj_em"])
@@ -143,8 +111,10 @@ def build(conn, site: Path, sid: int, factor_result: dict, players: dict) -> lis
                     "rk": v["rank_em"] if v else None, "em": r1(v["adj_em"]) if v else None,
                     "o": r1(v["adj_o"]) if v else None, "d": r1(v["adj_d"]) if v else None,
                     "t": r1(v["adj_t"]) if v else None,
-                    "proj_w": sim[t]["proj_w"], "proj_l": sim[t]["proj_l"],
-                    "title": sim[t]["title"], "left": sim[t]["left"],
+                    "proj_w": sim[t]["cproj_w"], "proj_l": sim[t]["cproj_l"],
+                    "oproj_w": sim[t]["proj_w"], "oproj_l": sim[t]["proj_l"],
+                    "lo": sim[t]["lo"], "hi": sim[t]["hi"], "games": sim[t]["games"],
+                    "title": sim[t]["title"], "top4": sim[t]["top4"], "left": sim[t]["cleft"],
                     "conf_factors": None if not fc or not fc["g"] else {
                         "g": fc["g"],
                         "off": {k: r1(fc["off"].get(k)) for k in ("eff", "efg", "tov", "orb", "ftr")},
