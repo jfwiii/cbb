@@ -57,6 +57,33 @@ function Pregame({ g, final }) {
   );
 }
 
+/** "Ohio 78% to win": the live favorite. */
+function liveOdds(g, L) {
+  if (L.wp == null) return "";
+  const p = Math.max(L.wp, 1 - L.wp);
+  return `${(L.wp >= 0.5 ? g.home : g.away).name} ${p > 0.99 ? ">99%" : pct0(p)} to win`;
+}
+
+/** Games worth switching to right now, best Watch Score first. */
+function SwitchNow({ games }) {
+  const [all, setAll] = useState(false);
+  if (!games.length) return null;
+  const sorted = [...games].sort((a, b) => (b.watch ?? -1) - (a.watch ?? -1));
+  return (
+    <div className="switchnow">
+      <div className="sw-h" title="8 minutes or less left, or overtime, and the trailing team still has at least a 20% chance. Scores run a minute or two behind.">Switch to {games.length > 1 ? "these" : "this"} now</div>
+      {sorted.slice(0, all ? undefined : 5).map((g) => (
+        <a key={g.id} href={`#g${g.id}`}>
+          <span className="onnow">● {g._line.label}</span>
+          <span className="sw-t">{g.away.name} <b>{g._line.away}</b> · {g.home.name} <b>{g._line.home}</b></span>
+          <span className="sw-m">{[g.tv, liveOdds(g, g._line)].filter(Boolean).join(" · ")}</span>
+        </a>
+      ))}
+      {sorted.length > 5 ? <button className="fb" onClick={() => setAll(!all)}>{all ? "Show fewer" : `Show all ${sorted.length}`}</button> : null}
+    </div>
+  );
+}
+
 function WatchCard({ g, date, live, line }) {
   const final = g.status === "final";
   const L = line && line.state !== "pre" ? line : null;      // live or just finished
@@ -67,13 +94,13 @@ function WatchCard({ g, date, live, line }) {
     : <span className="gpts muted" title="Projected score">{s.pred != null ? Math.round(s.pred) : ""}</span>;
   const when = final ? "FINAL" : L ? (L.state === "final" ? L.label : <span className="onnow">● {L.label}</span>) : g.status === "live" ? "LIVE" : ["postponed", "canceled"].includes(g.status) ? g.status.toUpperCase() : tipET(g.tip, date);
   return (
-    <div className="gcard">
+    <div className={`gcard ${line?.close ? "gclose" : ""}`} id={`g${g.id}`}>
       <div className="gblk gmain">
         <div className="gwhen">{when}
           {!over && !L && g.status !== "live" && g.tip_src === "school" ? <span title="Time from the home team's schedule page (ncaa.com lists a different time)" style={{ color: "var(--gold)" }}>*</span> : null}
           {!over && g.tv ? ` · ${g.tv}` : ""}
           {live && !line ? <span className="onnow" title="Probably on now, going by the tip time (no live score for this game)"> · ● ON NOW</span> : null}</div>
-        <div className="gnote">{g.neutral ? "(neutral)" : ""}</div>
+        <div className="gnote">{[g.neutral ? "(neutral)" : "", L?.state === "live" ? liveOdds(g, L) : ""].filter(Boolean).join(" · ")}</div>
         {pts(g.away, g.home)}<TeamLine s={g.away} won={won(g.away, g.home)} />
         {pts(g.home, g.away)}<TeamLine s={g.home} won={won(g.home, g.away)} />
         <span /><Tags tags={g.tags} max={3} />
@@ -97,8 +124,10 @@ export default function Tonight() {
   const state = useData(`tonight/${date}.json`);
   // After midnight ET, last night's late games can still be on: read yesterday's slate too.
   const etHour = Number(new Date(now).toLocaleString("en-US", { timeZone: "America/New_York", hour: "numeric", hour12: false })) % 24;
-  const prev = useData(isToday && live && etHour < 4 ? `tonight/${addDays(date, -1)}.json` : null);
-  const feed = useLive(isToday || (etHour < 6 && date === addDays(todayET(), -1)), now);
+  const prev = useData(isToday && etHour < 4 ? `tonight/${addDays(date, -1)}.json` : null);
+  const current = isToday || (etHour < 6 && date === addDays(todayET(), -1));
+  const feed = useLive(useMemo(() => (current ? [prev.data, state.data].flatMap((d) => (d?.games || []).map((g) => ({ ...g, _date: d.date }))) : []),
+    [current, prev.data, state.data]), now);
   const go = (d) => router.push(d === todayET() ? "/" : `/?date=${d}`);
 
   return (
@@ -149,13 +178,15 @@ function Slate({ data, prev, div, minScore, live, now, feed }) {
       .map((g) => { const line = liveLine(feed, g, g._date, now); return { ...g, _line: line, _live: line ? line.state === "live" : onNow(g, g._date, now) }; }) : [];
     return [...tag(prev), ...tag(data)];
   }, [data, prev, now, feed]);
+  const inDiv = (g) => (div === "all" || g.home.div === div || g.away.div === div) &&
+    (div === "all" || (!region && !conf) || match(g.home) || match(g.away)) && (minScore === 0 || (g.watch ?? -1) >= minScore);
   const games = useMemo(() => all.filter((g) =>
-    (!live || g._live) && (live || g._date === data.date) &&
-    (div === "all" || g.home.div === div || g.away.div === div) &&
-    (div === "all" || (!region && !conf) || match(g.home) || match(g.away)) &&
-    (minScore === 0 || (g.watch ?? -1) >= minScore)), [all, data, live, div, minScore, region, conf]);
+    (!live || g._live) && (live || g._date === data.date || g._line?.close) && inDiv(g)), [all, data, live, div, minScore, region, conf]);
+  // after midnight, last night's late games count too
+  const hot = all.filter((g) => g._line?.close && inDiv(g));
   return (
     <>
+      <SwitchNow games={hot} />
       {div !== "all" && (confs.length || regions.length) ? (
         <div className="tbl-ctrl" style={{ marginTop: -4 }}>
           {regions.length ? (

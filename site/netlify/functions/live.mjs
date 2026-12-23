@@ -1,11 +1,12 @@
 // Live scores for the Scoreboard: GET /api/live
 //   {"at": ISO time, "missing": ["d2 2026/12/23", ...],
-//    "games": {"<ncaa game id>": [state, away score, home score, period label]}}
-// state is "pre", "live" or "final".
+//    "games": {"<ncaa game id>": [state, away score, home score, period label, period, seconds]}}
+// state is "pre", "live" or "final". period (1, 2, 3 = first OT...) and the seconds left in
+// regulation (or in the overtime) are given for live games when the feed has them.
 //
 // ncaa.com's scoreboards can't be read from a browser on another site, so this reads them for
 // D1, D2 and D3 (through the same henrygd API as the pipeline). The CDN keeps each answer for
-// 30 seconds, so the upstream load stays the same however many people have the page open.
+// 45 seconds, so the upstream load stays the same however many people have the page open.
 
 const API = "https://ncaa-api.henrygd.me/scoreboard/basketball-men";
 
@@ -30,6 +31,18 @@ export function label(g) {
   return [per, clock].filter(Boolean).join(" ") || "Live";
 }
 
+/** [period, seconds left in regulation or in this overtime] of a live game, or []. */
+export function timeLeft(g) {
+  if (g.gameState !== "live") return [];
+  const per = (g.currentPeriod || "").trim(), msg = (g.finalMessage || "").trim();
+  if (/half/i.test(per) || /^half/i.test(msg)) return [1, 1200];
+  const n = /^1st/i.test(per) ? 1 : /^2nd/i.test(per) ? 2 : /OT/i.test(per) ? 2 + (parseInt(per, 10) || 1) : null;
+  const c = (g.contestClock || "").match(/^(\d+):(\d\d)/);
+  if (!n || !c) return [];
+  const sec = /^end/i.test(msg) ? 0 : +c[1] * 60 + +c[2];
+  return [n, n === 1 ? 1200 + sec : sec];
+}
+
 const score = (s) => (s === "" || s == null || Number.isNaN(Number(s)) ? null : Number(s));
 
 export default async () => {
@@ -42,7 +55,7 @@ export default async () => {
       for (const { game: g } of (await r.json()).games || []) {
         const state = ["live", "final"].includes(g.gameState) ? g.gameState : "pre";
         if (/cancel|postpon|ppd/i.test(g.finalMessage || "")) continue;
-        games[g.gameID] = [state, score(g.away?.score), score(g.home?.score), label(g)];
+        games[g.gameID] = [state, score(g.away?.score), score(g.home?.score), label(g), ...timeLeft(g)];
       }
     } catch (e) {
       console.error(`${div} ${d}: ${e.message}`);
@@ -55,7 +68,7 @@ export default async () => {
     headers: {
       "Content-Type": "application/json",
       "Cache-Control": "public, max-age=0, must-revalidate",
-      "Netlify-CDN-Cache-Control": ok ? "public, durable, s-maxage=30, stale-while-revalidate=30" : "public, s-maxage=10",
+      "Netlify-CDN-Cache-Control": ok ? "public, durable, s-maxage=45" : "public, s-maxage=10",
       "Netlify-Vary": "query=none",
     },
   });

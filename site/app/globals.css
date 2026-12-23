@@ -142,6 +142,12 @@ tbody tr:nth-child(even) td.sticky { background: #161f2e; } tbody tr:nth-child(o
 .gteam .meta { font-size: 10.5px; color: var(--t3); overflow: hidden; text-overflow: ellipsis; }
 .gtown { margin-left: 10px; }
 .gmain .tags { margin-top: 0; flex-wrap: nowrap; overflow: hidden; }
+.gcard.gclose { border-color: var(--orange); } .gcard { scroll-margin-top: 12px; }
+.switchnow { border: 1px solid var(--orange); background: rgba(251,146,60,.08); padding: 10px 14px; margin-bottom: 12px; font-size: 13px; }
+.sw-h { font-family: 'Bebas Neue', sans-serif; font-size: 18px; letter-spacing: .6px; color: var(--orange); }
+.switchnow a { display: flex; flex-wrap: wrap; gap: 2px 14px; padding: 5px 0; align-items: baseline; }
+.switchnow a:hover .sw-t { text-decoration: underline; }
+.switchnow .onnow { font-family: 'DM Mono', monospace; font-size: 11px; min-width: 82px; } .sw-m { color: var(--t2); font-size: 12px; }
 .wscore { font-family: 'Bebas Neue', sans-serif; font-size: 34px; line-height: 1; color: var(--gold); text-align: center; }
 .onnow { color: var(--orange); font-weight: 500; }
 .exc { color: var(--purp); white-space: nowrap; }
