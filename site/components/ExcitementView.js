@@ -2,7 +2,7 @@
 import { useMemo, useState } from "react";
 import Link from "next/link";
 import { addDays, fmtDate, todayET, useData } from "@/lib/data";
-import { BetaBadge, CsvButton, DivPill, DivTabs, Loading, TeamLink, Th, excTitle } from "@/components/ui";
+import { BetaBadge, CsvButton, DivPill, DivTabs, Loading, TeamLink, Th, QUALITY_T, excTitle, playedQuality } from "@/components/ui";
 
 const PERIODS = [["7", "Last 7 days"], ["30", "Last 30 days"], ["all", "Season"]];
 const BANDS = [[0, 20], [20, 40], [40, 60], [60, 101]];
@@ -23,7 +23,7 @@ export default function ExcitementView({ div }) {
     <>
       <div className="sh">
         <div className="st">{div.toUpperCase()} Best Games<BetaBadge title="Watch Score and Excitement are new: still being checked against results" /></div>
-        <div className="sd">Every final ranked by Excitement: the <Link href="/methodology/" className="tlink">Watch Score</Link> formula with what actually happened. Drama (how much the result was in doubt) replaces expected closeness, and Style is how the game was played. Team quality and Stakes are the pregame values.</div>
+        <div className="sd">Every final ranked by Excitement: the <Link href="/methodology/" className="tlink">Watch Score</Link> formula with what actually happened. Quality is how much the result was in doubt, weighted toward two good teams. Style is how the game was played. Stakes are from before the game.</div>
       </div>
       <Loading state={state}>{(d) => <Archive d={d} div={div} />}</Loading>
     </>
@@ -44,7 +44,7 @@ function Archive({ d, div }) {
   const rows = useMemo(() => {
     const since = period === "all" ? "" : addDays(todayET(), -Number(period));
     const needle = q.trim().toLowerCase();
-    let r = d.games.filter((g) => g.date >= since &&
+    let r = d.games.map((g) => ({ ...g, quality: playedQuality(g) })).filter((g) => g.date >= since &&
       (!conf || [g.home, g.away].some((s) => s.div === div && s.conf === conf)) &&
       (!needle || [g.home, g.away].some((s) => (s.name || "").toLowerCase().includes(needle))));
     const [k, dir] = sort;
@@ -72,18 +72,17 @@ function Archive({ d, div }) {
         ) : null}
         <input className="tsearch" placeholder="Team…" value={q} onChange={(e) => { setQ(e.target.value); setShown(PAGE); }} style={{ width: 130 }} />
         <span className="spacer" />
-        <CsvButton filename={`${div}-excitement.csv`} header={["Date", "Away", "Away PTS", "Home", "Home PTS", "OT", "Excitement", "Drama", "Style", "Team quality", "Stakes", "Watch", "Lead changes", "Longest run"]}
-          rows={() => rows.map((g) => [g.date, g.away.name, g.away.pts, g.home.name, g.home.pts, g.ot, g.exc, g.drama, g.style, g.q, g.stakes, g.watch, g.lc, g.run])} />
+        <CsvButton filename={`${div}-excitement.csv`} header={["Date", "Away", "Away PTS", "Home", "Home PTS", "OT", "Excitement", "Quality", "Style", "Stakes", "Watch", "Lead changes", "Longest run"]}
+          rows={() => rows.map((g) => [g.date, g.away.name, g.away.pts, g.home.name, g.home.pts, g.ot, g.exc, g.quality, g.style, g.stakes, g.watch, g.lc, g.run])} />
       </div>
       <Picks rows={rows} />
       <div className="tw"><table>
         <thead><tr>
           {th("date", "Date")}
           <Th k="Game" left />
-          {th("exc", "Excitement", "Excitement, 0-100: 35% drama between good teams, 35% style, 30% stakes")}
-          {th("drama", "Drama", "How much the result was in doubt: total movement of the in-game win probability")}
+          {th("exc", "Excitement", "Excitement, 0-100: 35% quality, 35% style, 30% stakes")}
+          {th("quality", "Quality", QUALITY_T)}
           {th("style", "Style", "Pace, scoring, threes, dunks and transition")}
-          {th("q", "Teams", "Team quality, from the pregame ratings")}
           {th("stakes", "Stakes", "Pregame Stakes: how much the game could move the conference title odds")}
           {th("watch", "Watch", "Pregame Watch Score")}
           {th("lc", "Lead changes", "Lead changes")}
@@ -102,9 +101,8 @@ function Archive({ d, div }) {
                   {g.ot ? <span className="rk">{g.ot > 1 ? `${g.ot}OT` : "OT"}</span> : null}{g.conf_game ? <span className="rk">conf</span> : null}
                 </td>
                 <td><span className="exc" title={excTitle({ excitement: g.exc, drama: g.drama, style: g.style, q: g.q, stakes: g.stakes, lead_changes: g.lc, max_run: g.run })}>{g.exc ?? "—"}</span></td>
-                <td>{g.drama}</td>
+                <td>{g.quality ?? "—"}</td>
                 <td>{g.style}</td>
-                <td>{g.q ?? "—"}</td>
                 <td>{g.stakes ?? "—"}</td>
                 <td>{g.watch != null ? Math.round(g.watch) : "—"}</td>
                 <td>{g.lc ?? "—"}</td>
@@ -149,13 +147,13 @@ function Picks({ rows }) {
             <span>Watch {b.lo}{b.hi > 100 ? "+" : `–${b.hi}`}</span>
             <span className="bt"><span className="bf exc-bf" style={{ width: `${b.avg == null ? 0 : (100 * b.avg) / Math.max(best, 1)}%`, display: "block" }} /></span>
             <span style={{ lineHeight: 1.25 }}>
-              {b.avg == null ? "—" : <>Excitement <b>{Math.round(b.avg)}</b><br /><span className="muted" style={{ fontSize: "0.85em" }}>Drama + Style {Math.round(b.played)}</span></>}
+              {b.avg == null ? "—" : <>Excitement <b>{Math.round(b.avg)}</b><br /><span className="muted" style={{ fontSize: "0.85em" }}>Closeness + Style {Math.round(b.played)}</span></>}
               <br /><span className="muted" style={{ fontSize: "0.85em", whiteSpace: "nowrap" }}>{b.n ? `${b.n} games · ${Math.round(100 * b.top)}% in top 10%` : ""}</span>
             </span>
           </span>
         ))}
       </div>
-      <div className="sd" style={{ marginTop: 10 }}>Correlation with Excitement: <b>{c2(r)}</b>. Just the predictions, expected closeness and style against actual Drama and Style: <b>{c2(rp)}</b>. The first runs higher partly because both scores use the same team quality and Stakes.</div>
+      <div className="sd" style={{ marginTop: 10 }}>Correlation with Excitement: <b>{c2(r)}</b>. Just the predictions, expected closeness and style against how close and stylish the games turned out: <b>{c2(rp)}</b>. The first runs higher partly because both scores use the same team strength and Stakes.</div>
     </div>
   );
 }

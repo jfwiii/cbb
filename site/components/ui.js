@@ -120,10 +120,16 @@ export function DivTabs({ div, base }) {
   );
 }
 
+/** Quality as it turned out (0-100), the counterpart of the Watch Score's: how much the result was
+ *  in doubt ("Drama" in the data and pipeline), weighted toward two good teams with the same 1.5
+ *  power. null without a pregame Watch Score. */
+export const playedQuality = (e) => (e?.drama == null || e.q == null ? null : Math.round(e.drama * (e.q / 100) ** 1.5));
+export const QUALITY_T = "Quality: how much the result was in doubt, weighted toward two good teams";
+
 /** Post-game Excitement (0-100): the Watch Score formula on what happened, with the breakdown on hover. */
 export function excTitle(e) {
-  return `${e.excitement == null ? "No Excitement rating (no pregame Watch Score)" : `Excitement ${e.excitement}`}: Drama ${e.drama} (how much the result was in doubt) · Style ${e.style} (pace, scoring, threes, dunks, transition)` +
-    (e.q != null ? ` · Team quality ${e.q} and Stakes ${e.stakes} (both pregame)` : "") +
+  return `${e.excitement == null ? "No Excitement rating (no pregame Watch Score)" : `Excitement ${e.excitement}`}: ${e.q != null ? `Quality ${playedQuality(e)} (how much the result was in doubt, weighted toward two good teams) · ` : ""}Style ${e.style} (pace, scoring, threes, dunks, transition)` +
+    (e.q != null ? ` · Stakes ${e.stakes} (pregame)` : "") +
     (e.lead_changes != null ? ` · ${e.lead_changes} lead change${e.lead_changes === 1 ? "" : "s"}` : "") +
     (e.max_run ? ` · longest run ${e.max_run}-0` : "");
 }

@@ -327,7 +327,7 @@ function Schedule({ d }) {
       <div className="tw"><table>
         <thead><tr>
           <Th k="Date" left /><Th k="Opponent" left /><Th k="Result" /><Th k="Pred" title="Predicted margin (pregame)" /><Th k="Win %" />
-          <Th k="Watch" /><Th k="Exc" title="Excitement (finals), 0-100: drama, style, team quality and stakes; hover a value for the breakdown" />
+          <Th k="Watch" /><Th k="Exc" title="Excitement (finals), 0-100: quality, style and stakes; hover a value for the breakdown" />
           {FACTORS.map(([k, l]) => <Th key={k} k={l} />)}
           {FACTORS.map(([k, l]) => <Th key={"d" + k} k={l} label={`Opp ${l}`} />)}
         </tr></thead>

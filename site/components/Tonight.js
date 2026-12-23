@@ -4,7 +4,7 @@ import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { addDays, fmtDate, onNow, pct0, tipET, todayET, useData } from "@/lib/data";
 import { feedCovers, liveLine, liveOdds, useLive, useLiveExcitement } from "@/lib/live";
-import { ConfName, DivPill, Loading, Tags, TeamLink } from "@/components/ui";
+import { ConfName, DivPill, Loading, Tags, TeamLink, QUALITY_T, playedQuality } from "@/components/ui";
 
 const n100 = (v) => (v == null ? "—" : Math.round(100 * v));
 const val = (v) => (v == null ? "—" : v);
@@ -29,12 +29,13 @@ function Postgame({ g }) {
   return (
     <div className="gblk gpost">
       <span className="hd">Postgame</span><span className="hd lnk"><Link href={`/game/?id=${g.id}`}>Result ›</Link></span>
-      <span className="sub c2">Aesthetics</span><span className="sub c2 l2">Ratings</span><span className="sub v" title={pctTitle}>Pct</span>
-      <span title="The Watch Score formula with what actually happened: Drama and Style from the game, team quality and Stakes from before it">Excitement</span><span className="v exc">{val(e?.excitement)}</span>
+      <span title="The Watch Score formula with what actually happened: Quality and Style as played, Stakes from before the game">Excitement</span><span className="v exc">{val(e?.excitement)}</span>
+      <span className="sub c2 l2">Ratings</span><span className="sub v" title={pctTitle}>Pct</span>
+      <span title={QUALITY_T}>Quality</span><span className="v">{val(playedQuality(e))}</span>
       <span className="l2">ORtg</span><span {...rate("away")}>{val(eff("away")[0]?.toFixed(1))}</span><span className="v dim" title={pctTitle}>{val(eff("away")[1])}</span>
-      <span title="How much the win probability swung">Drama</span><span className="v">{val(e?.drama)}</span>
-      <span className="l2">ORtg</span><span {...rate("home")}>{val(eff("home")[0]?.toFixed(1))}</span><span className="v dim" title={pctTitle}>{val(eff("home")[1])}</span>
       <span title="Pace, efficiency, threes, dunks and transition">Style</span><span className="v">{val(e?.style)}</span>
+      <span className="l2">ORtg</span><span {...rate("home")}>{val(eff("home")[0]?.toFixed(1))}</span><span className="v dim" title={pctTitle}>{val(eff("home")[1])}</span>
+      <span title="What the game meant for the conference title race, from before it">Stakes</span><span className="v">{val(e?.stakes)}</span>
       <span className="l2" title="Possessions per team">Poss</span><span className="v">{val(b?.poss?.toFixed(1))}</span><span className="v dim" title={pctTitle}>{val(b?.poss_pct)}</span>
     </div>
   );
@@ -47,8 +48,9 @@ function LiveExcitement({ e, over }) {
     <div className="gblk glive" title={over ? "From the play-by-play; the overnight update makes it official" : LIVE_EXC}>
       <span className="hd">{over ? "Just ended" : "Live"}</span><span className="sub proj2">{over ? "" : "projected"}</span>
       <span>Excitement</span><span className="v exc">{e.excitement}</span>
-      <span>Drama</span><span className="v">{e.drama}</span>
+      <span>Quality</span><span className="v">{playedQuality(e)}</span>
       <span>Style</span><span className="v">{e.style}</span>
+      <span>Stakes</span><span className="v">{e.stakes}</span>
     </div>
   );
 }

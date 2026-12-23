@@ -2,7 +2,7 @@
 import { useMemo, useState } from "react";
 import { liveOdds, useLiveExcitement, useLiveLines } from "@/lib/live";
 import { f1, fmtDate, pct0, pctColor, SHADE, signed, tipET, useData } from "@/lib/data";
-import { ConfName, DivPill, Loading, Stat, Tags, TeamLink, Th, excTitle } from "@/components/ui";
+import { ConfName, DivPill, Loading, Stat, Tags, TeamLink, Th, QUALITY_T, excTitle, playedQuality } from "@/components/ui";
 
 const GOOD_LOW = { tov: true }; // for the offense, lower is better
 
@@ -18,12 +18,9 @@ function ExcitePanel({ e, live }) {
     <div style={{ display: "flex", gap: 12, alignItems: "center", marginBottom: 10 }} title={excTitle(e)}>
       <div style={{ textAlign: "center", minWidth: 76 }}><div className="wscore exc-score">{e.excitement ?? "—"}</div><div className="lbl" style={{ fontSize: 9 }}>Excitement</div>{live ? <div className="lbl" style={{ fontSize: 9, color: "var(--orange)" }}>{live}</div> : null}</div>
       <div className="bars" style={{ width: 200 }}>
-        <B l="Drama" v={e.drama} t="How much the result was in doubt: total movement of the in-game win probability" />
+        {e.q != null ? <B l="Quality" v={playedQuality(e)} t={QUALITY_T} /> : null}
         <B l="Style" v={e.style} t="Pace, both teams' scoring, threes, dunks and transition" />
-        {e.q != null ? <>
-          <B l="Teams" v={e.q} t="Team quality, from the pregame ratings: how strong both teams are within the division" />
-          <B l="Stakes" v={e.stakes} t="Pregame Stakes: how much the game could move the conference title odds" />
-        </> : null}
+        {e.stakes != null ? <B l="Stakes" v={e.stakes} t="Pregame Stakes: how much the game could move the conference title odds" /> : null}
       </div>
     </div>
   );
