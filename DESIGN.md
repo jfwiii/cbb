@@ -152,7 +152,7 @@ Oliver's 40/25/20/15 weights are only approximate. Instead, each division-season
 3. Metrics: margin MAE and RMSE; log loss and Brier score for win probabilities; a calibration plot (predicted vs. actual win rate in 10% bins).
 4. Baselines to beat: home court alone, and last season's final ratings carried forward. For D1, also check rank correlation with the tournament page's 2026 composite (50% KenPom, 25% Torvik, 25% Massey) for the 68-team field, using our ratings as of Selection Sunday (`data/reference/tournament-2026-composite.csv`).
 
-**Small samples:** the uncertainty band and rank range carry the small-sample warning; values are not greyed out. Player leaderboards require at least 40% of team minutes.
+**Small samples:** the uncertainty band and rank range carry the small-sample warning; values are not greyed out. Player leaderboards default to at least 40% of team minutes, plus shooting minimums when sorting by a shooting percentage (per team game: 1.5 3PA, FTA or rim attempts; 1 mid-range attempt; 3 FGA for eFG% and TS%). Both are on by default and can be switched off; values below a shooting minimum are greyed.
 
 **Conference ratings:** each conference is ranked by its members' average AdjEM. A 10,000-run simulation of the remaining conference schedule gives projected standings, title odds and seed odds.
 
@@ -192,7 +192,7 @@ The home page is Tonight, the Watch Score slate, for most of the season and the 
 | `/{div}/excitement/` | Best Games | The Excitement archive: every final this season with Excitement, Drama, Style, lead changes, longest run and the pregame Watch Score; period, conference and team filters; a panel showing average Excitement by Watch Score band and their correlation. Data: `excitement/{div}.json`. |
 | `/[div]/ratings` (d1, d2, d3) | Ratings | KenPom-style table: Rk, Team, Conf, W-L, AdjEM, AdjO, AdjD, AdjT, Luck, SOS, NCSOS, each with its rank, plus a 30-day trend sparkline. Conference multi-select filter, sortable columns, percentile shading, an as-of date picker reading `ratings_daily`. |
 | `/[div]/factors` | Four Factors | Every team's four factors on offense and defense, with percentile chips; season / last 10 / conference-only and adjusted / raw toggles |
-| `/[div]/players` | Players | Division leaderboard (at least 40% of team minutes), filterable by conference, class and position |
+| `/[div]/players` | Players | Division leaderboard (40%-of-minutes and shooting minimums on by default, each can be switched off), filterable by conference, class and position |
 | `/[div]/conferences` | Conferences | Conferences ranked by average AdjEM, with best team, worst team and projected champion |
 | `/[div]/conf/[slug]` | Conference | Standings, projected final standings with title and seed odds, conference-only four factors, the conference tournament bracket simulation in late February |
 | `/team/[slug]` | Team | Tabs: Overview, Four Factors, Players, Schedule (see Design details) |
@@ -333,7 +333,7 @@ The team Players tab and the division leaderboard share one table, laid out like
 - **Columns:** Player · Cls · Pos · Ht · G · Min% · ORtg · Usg% · %Shots · Floor% · eFG% · TS% · ORB% · DRB% · AST% · TOV% · BLK% · STL% · FC/40 · FTr · FT% · 2P% · 3P% · 3PAr. Each shooting % shows makes-attempts underneath in grey.
 - **Views:** Advanced (default) | Per 40 | Per game | Totals. Sorted by Min% by default; every column sorts.
 - **Usage-efficiency chart** above the table: ORtg against Usg% for every rotation player, with dot size = Min%. It shows who carries the load and who is efficient only at low usage.
-- Players under 10% of minutes collapse into a "Bench" row that can be expanded. The division leaderboard requires at least 40% of team minutes.
+- Players under 10% of minutes collapse into a "Bench" row that can be expanded. The division leaderboard defaults to at least 40% of team minutes (can be switched off).
 - Percentile chips compare each player with qualified players in the same division.
 
 ### Downloads

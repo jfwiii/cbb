@@ -48,6 +48,9 @@ footer.site a:hover { color: var(--t1); }
 .tsearch { width: 190px; } .tsearch::placeholder { color: var(--t3); }
 .tsearch:focus, select.tsel:focus { outline: none; border-color: rgba(251,191,36,.5); }
 .fbtns { display: flex; gap: 5px; flex-wrap: wrap; }
+.pmins { display: flex; gap: 6px 16px; flex-wrap: wrap; align-items: center; margin-bottom: 10px; font-size: 13px; }
+.pmins label { display: inline-flex; gap: 5px; align-items: center; cursor: pointer; white-space: nowrap; }
+.pmins .lbl { flex-basis: 100%; }
 .fb { font-family: 'DM Mono', monospace; font-size: 10px; padding: 5px 11px; border-radius: 2px; border: 1px solid var(--bdr);
   color: var(--t2); cursor: pointer; background: none; transition: all .15s; display: inline-block; }
 .fb:hover { color: var(--t1); border-color: var(--t3); }

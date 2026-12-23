@@ -27,13 +27,22 @@ const ALL = Object.keys(C).map((k) => C[k]);
 const SIGNED = { on_net: true, bpm: true, obpm: true, dbpm: true };
 const ONCOURT = { on_ortg: true, on_drtg: true, on_net: true };
 const CLASSES = ["Fr", "So", "Jr", "Sr", "Gr"];
+const MIN_PCT = 40;
+// Shooting minimums: [attempt field, attempts per team game, what is counted]
+const SHOT_MIN = {
+  tp_pct: ["tpa", 1.5, "3-point attempts"], ft_pct: ["fta", 1.5, "free-throw attempts"],
+  rim_pct: ["rim_a", 1.5, "attempts at the rim"], mid_pct: ["mid_a", 1, "mid-range attempts"],
+  efg: ["fga", 3, "field-goal attempts"], ts: ["fga", 3, "field-goal attempts"],
+};
+const shotNeed = (k, p) => SHOT_MIN[k] ? Math.ceil(SHOT_MIN[k][1] * (p.tg || p.g || 0)) : 0;
+const shotOk = (k, p) => !SHOT_MIN[k] || p[SHOT_MIN[k][0]] === undefined || (p[SHOT_MIN[k][0]] ?? 0) >= shotNeed(k, p);
 
 export default function PlayersView({ div }) {
   const state = useData(`players/${div}.json`);
   return (
     <>
       <div className="sh"><div className="st">{div.toUpperCase()} Players<BetaBadge title="BPM and the play-by-play stats are new this season" /></div>
-        <div className="sd">Minimum 40% of team minutes for inclusion.</div></div>
+      </div>
       <Loading state={state}>{(d) => <Board div={div} d={d} />}</Loading>
     </>
   );
@@ -48,6 +57,8 @@ function Board({ div, d }) {
   const [cls, setCls] = useState("");
   const [pos, setPos] = useState("");
   const [q, setQ] = useState("");
+  const [minOn, setMinOn] = useState(true);
+  const [shotOn, setShotOn] = useState(true);
   const confs = useMemo(() => {
     const m = new Map(d.players.filter((p) => p.conf && (!region || p.region === region)).map((p) => [p.conf, p.conf_short || confLabel(p.conf)]));
     return [...m.entries()].sort((a, b) => a[1].localeCompare(b[1]));
@@ -56,14 +67,14 @@ function Board({ div, d }) {
   const rows = useMemo(() => {
     const [k, dir] = sort;
     return d.players
-      .filter((p) => (!conf || p.conf === conf) && (!region || p.region === region) && (!cls || p.cls === cls) && (!pos || (p.pos || "").includes(pos)) &&
+      .filter((p) => (!minOn || p.min_pct >= MIN_PCT) && (!shotOn || shotOk(k, p)) && (!conf || p.conf === conf) && (!region || p.region === region) && (!cls || p.cls === cls) && (!pos || (p.pos || "").includes(pos)) &&
         (!q || `${p.name} ${p.team}`.toLowerCase().includes(q.toLowerCase())))
       .sort((a, b) => {
         const va = k === "name" ? a.name : a[k], vb = k === "name" ? b.name : b[k];
         if (va == null) return 1; if (vb == null) return -1;
         return (typeof va === "string" ? va.localeCompare(vb) : va - vb) * dir;
       }).slice(0, 500);
-  }, [d, sort, conf, region, cls, pos, q]);
+  }, [d, sort, conf, region, cls, pos, q, minOn, shotOn]);
   const click = (k) => setSort(([sk, sd]) => (sk === k ? [k, -sd] : [k, k === "name" ? 1 : -1]));
   return (
     <>
@@ -76,11 +87,16 @@ function Board({ div, d }) {
         <select className="tsel" value={pos} onChange={(e) => setPos(e.target.value)}><option value="">All positions</option>{["G", "F", "C"].map((c) => <option key={c}>{c}</option>)}</select>
         <span className="spacer" />
         <span className="lbl">{rows.length === 500 ? "Top 500 shown" : `${rows.length} players`}</span>
-        <CsvButton filename={`${div}-players.csv`} header={["Player", "Team", "Conf", "Cls", "Pos", "G", ...ALL.map(([, l]) => l)]}
-          rows={() => rows.map((p) => [p.name, p.team, p.conf, p.cls, p.pos, p.g, ...ALL.map(([k]) => p[k])])} />
+        <CsvButton filename={`${div}-players.csv`} header={["Player", "Team", "Conf", "Cls", "Pos", "G", "Team G", ...ALL.map(([, l]) => l), "FGA", "3PA", "FTA", "Rim att", "Mid att"]}
+          rows={() => rows.map((p) => [p.name, p.team, p.conf, p.cls, p.pos, p.g, p.tg, ...ALL.map(([k]) => p[k]), p.fga, p.tpa, p.fta, p.rim_a, p.mid_a])} />
       </div>
-      <div className="fbtns" style={{ marginBottom: 10 }}>
+      <div className="fbtns" style={{ marginBottom: 6 }}>
         {Object.keys(GROUPS).map((g) => <button key={g} className={`fb ${group === g ? "on" : ""}`} onClick={() => setGroup(g)}>{g}</button>)}
+      </div>
+      <div className="pmins">
+        <label title="Only players who have played at least 40% of their team's minutes"><input type="checkbox" checked={minOn} onChange={(e) => setMinOn(e.target.checked)} /> 40%+ of team minutes</label>
+        <label title="When sorting by a shooting percentage, only players with enough attempts of that kind"><input type="checkbox" checked={shotOn} onChange={(e) => setShotOn(e.target.checked)} /> Shooting minimums</label>
+        <span className="lbl">{shotOn ? "Shooting sorts need, per team game: 1.5 3PA / FTA / rim attempts · 1 mid-range attempt · 3 FGA for eFG% and TS%. Gray = below the minimum." : "Gray = below the shooting minimum."}</span>
       </div>
       <div className="tw"><table>
         <thead><tr>
@@ -96,7 +112,10 @@ function Board({ div, d }) {
             {COLS.map(([k]) => {
               const oc = ONCOURT[k];
               const small = oc && p[k] != null && (p.on_poss ?? 0) < 150;
-              return <td key={k} className={small ? "muted" : undefined} title={oc && p.on_poss != null ? `${p.on_poss} possessions with him on the floor` : undefined}>{SIGNED[k] && p[k] != null ? (p[k] > 0 ? "+" : "") + f1(p[k]) : f1(p[k])}</td>;
+              const few = !oc && p[k] != null && !shotOk(k, p);
+              const tip = oc && p.on_poss != null ? `${p.on_poss} possessions with him on the floor`
+                : SHOT_MIN[k] && p[SHOT_MIN[k][0]] != null ? `${p[SHOT_MIN[k][0]]} ${SHOT_MIN[k][2]}${few ? ` (minimum ${shotNeed(k, p)})` : ""}` : undefined;
+              return <td key={k} className={small || few ? "muted" : undefined} title={tip}>{SIGNED[k] && p[k] != null ? (p[k] > 0 ? "+" : "") + f1(p[k]) : f1(p[k])}</td>;
             })}
           </tr>))}
         </tbody>

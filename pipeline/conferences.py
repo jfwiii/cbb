@@ -209,18 +209,23 @@ def build(conn, site: Path, sid: int, factor_result: dict, players: dict) -> lis
         files += [f"conferences/{div}.json", f"conf/{div}/<conf>.json ({len(conf_rows)})"]
 
         # ---- player leaderboard -------------------------------------------------
+        # Everyone who played is exported; the page applies the 40%-of-minutes and
+        # shooting-attempt minimums (both on by default, both can be switched off).
         board = []
         for t in cur:
-            for p in players.get(t, []):
-                if p["min_pct"] < LEADER_MIN_PCT:
+            plist = players.get(t, [])
+            tg = max((p["g"] or 0 for p in plist), default=0)  # team games so far
+            for p in plist:
+                if not p["g"]:
                     continue
-                g = p["g"] or 1
+                g = p["g"]
                 board.append({
                     "name": p["name"], "team": teams[t]["name"], "slug": teams[t]["slug"],
                     "conf": conf_of.get(t), "conf_short": conf_short(conf_of.get(t)),
                     "region": conf_region(conf_of.get(t)),
                     "town": towns.get(t), "cls": p["class"], "pos": p["position"],
-                    "no": p["jersey"], "g": p["g"], "min_pct": r1(p["min_pct"]),
+                    "no": p["jersey"], "g": p["g"], "tg": tg, "min_pct": r1(p["min_pct"]),
+                    "fga": p["fga"], "tpa": p["tpa"], "fta": p["fta"], "mid_a": p.get("jumper_a"),
                     "ortg": r1(p["ortg"]), "usg": r1(p["usg"]), "shots": r1(p["shots"]),
                     "floor": r1(p["floor"]), "efg": r1(p["efg"]), "ts": r1(p["ts"]),
                     "orb_pct": r1(p["orb_pct"]), "drb_pct": r1(p["drb_pct"]),
@@ -238,5 +243,6 @@ def build(conn, site: Path, sid: int, factor_result: dict, players: dict) -> lis
                     "on_net": r1(p.get("on_net")), "on_poss": p.get("on_poss")})
         _w(site / f"players/{div}.json", {"season": sid, "div": div, "asof": ds,
                                           "min_pct": LEADER_MIN_PCT, "players": board})
-        files.append(f"players/{div}.json ({len(board)} qualified)")
+        n_q = sum(1 for b in board if b["min_pct"] >= LEADER_MIN_PCT)
+        files.append(f"players/{div}.json ({len(board)} players, {n_q} at 40%+ minutes)")
     return files
