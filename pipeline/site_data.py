@@ -547,7 +547,8 @@ def tonight(conn, sid, d: dt.date, teams, rec) -> dict:
                     "town": tm.get("town"), "w": rec[tid][0], "l": rec[tid][1], "rk": rk,
                     "pts": pts, "pred": r1(pred)}
         games.append({
-            "id": g["game_id"], "tip": g["tipoff_utc"], "status": g["status"],
+            "id": g["game_id"], "nid": g["source_game_id"] if g["source"] == "ncaa" else None,
+            "tip": g["tipoff_utc"], "status": g["status"],
             "tip_src": "school" if g["game_id"] in school_tips(conn) else None,
             "neutral": g["neutral"], "tv": g["broadcast"], "conf_game": g["is_conference"],
             "crossover": g["crossover"], "type": g["game_type"], "venue": g["venue"],

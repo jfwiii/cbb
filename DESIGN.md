@@ -190,7 +190,9 @@ Each component runs from 0 to 1. Weights and γ live in a config file so they ca
 
 The home page is Tonight, the Watch Score slate, for most of the season and the tournament page in March. Ratings, conference, team and player pages are the KenPom/CTG core underneath.
 
-**Navigation:** Games, Team Ratings, Conferences, Players, kept short to leave room for tournament mode. Games opens a menu on hover (or tap): Scoreboard (`/`) and Best Games. Team Ratings opens the ratings table; a blue Ratings / Four Factors switch beside the division picker swaps the whole page, keeping the region, conference and team-search filters until they're cleared or the division changes, so it looks different from the gold filter buttons.
+**Live scores.** On the current day the Scoreboard reads `/api/live` every 30 seconds while the page is visible: a Netlify function (`site/netlify/functions/live.mjs`) that fetches ncaa.com's D1, D2 and D3 scoreboards through the henrygd API, which a browser can't read directly, and returns state, score, period and clock by ncaa.com game id (`nid` in `tonight/{date}.json`). The CDN keeps each answer for 30 seconds, so upstream load doesn't grow with visitors. Games show their live score and clock, and the final as soon as ncaa.com posts it; the Postgame block still waits for the nightly run. "On now" uses the feed, and falls back to tip times when it isn't available.
+
+**Navigation:** The site header links to the Scoreboard. Games, Team Ratings, Conferences, Players, kept short to leave room for tournament mode. Games opens a menu on hover (or tap): Scoreboard (`/`) and Best Games. Team Ratings opens the ratings table; a blue Ratings / Four Factors switch beside the division picker swaps the whole page, keeping the region, conference and team-search filters until they're cleared or the division changes, so it looks different from the gold filter buttons.
 
 | Route | Page | What's on it |
 | --- | --- | --- |
@@ -433,7 +435,7 @@ Items raised during the build and deliberately left for later. Each has its evid
 - **Tip times beyond Sidearm.** The school-page check reads Sidearm sites (about 80% of D2/D3 home teams); add PrestoSports and other platforms.
 - **2024-25 play-by-play.** Parse the older feed's "lineup change" events (lineups) if a backtest needs that season.
 - **D3 regions.** Add once a trustworthy region list is available (D3 regions are assigned school by school).
-- **Live scoreboard.** Today's Games has an "On now" filter that guesses from tip times (tipped, and under 2¼ hours ago for D1, 2 hours for D2/D3); it can't show scores or catch an early finish. Real live scores could come from ESPN's public scoreboard API read in the browser: good D1 coverage, partial D2/D3, and its cross-origin access needs confirming first. ncaa.com can't be read from the browser, so using it would mean running a live feed ourselves.
+- **More from the live feed.** Live scores on game and team pages, and an in-game win probability or live Excitement to flag the games worth switching to.
 - **Opponent-adjusted player stats (within each division).** Not on the site; a design sketch only, with no report yet.
   - *Opponent effects:* fit per-stat defensive effects with the same schedule-adjusted fit as AdjO/AdjD and the adjusted Four Factors, including home court. Stats: rim FG%, mid FG%, 3P% and 3PA rate allowed, TOV% forced, ORB% allowed and FT rate allowed. Shrink each effect by how stable it is: rim defense and turnover pressure are repeatable, 3P% allowed is mostly noise, and FT% gets no adjustment.
   - *Player-games:* adjust each player-game in log-odds against that opponent's effect, weighted by the player's attempts of that kind, using per-game box scores and PBP zones. Do it per game rather than with season SOS, so missed games count. Adjust ORB%, AST% and TOV% against the matching defensive effect; usage needs none.

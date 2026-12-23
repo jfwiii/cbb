@@ -19,6 +19,7 @@ header.site { position: relative; z-index: 2; padding: 22px 44px 16px; border-bo
   align-items: flex-end; justify-content: space-between; gap: 16px; flex-wrap: wrap; }
 .ey { font-family: 'DM Mono', monospace; font-size: 10.5px; letter-spacing: 3.5px; color: var(--gold); text-transform: uppercase; margin-bottom: 6px; }
 .brand { font-family: 'Bebas Neue', sans-serif; font-size: clamp(30px, 4vw, 46px); line-height: .9; }
+header.site a:hover .brand { opacity: .85; }
 .brand em { color: var(--gold); font-style: normal; }
 nav.site { position: relative; z-index: 5; background: var(--surf); border-bottom: 1px solid var(--bdr);
   display: flex; padding: 0 44px; }

@@ -1,4 +1,5 @@
 import "./globals.css";
+import Link from "next/link";
 import Nav from "@/components/Nav";
 
 export const metadata = {
@@ -19,10 +20,10 @@ export default function RootLayout({ children }) {
       </head>
       <body>
         <header className="site">
-          <div>
+          <Link href="/" title="Scoreboard">
             <div className="ey">jfwiii.net</div>
             <div className="brand">Men's College <em>Basketball</em></div>
-          </div>
+          </Link>
         </header>
         <Nav />
         <main>{children}</main>
