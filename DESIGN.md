@@ -426,6 +426,13 @@ Items raised during the build and deliberately left for later. Each has its evid
 - **2024-25 play-by-play.** Parse the older feed's "lineup change" events (lineups) if a backtest needs that season.
 - **D3 regions.** Add once a trustworthy region list is available (D3 regions are assigned school by school).
 - **Live scoreboard.** Today's Games has an "On now" filter that guesses from tip times (tipped, and under 2¼ hours ago for D1, 2 hours for D2/D3); it can't show scores or catch an early finish. Real live scores could come from ESPN's public scoreboard API read in the browser: good D1 coverage, partial D2/D3, and its cross-origin access needs confirming first. ncaa.com can't be read from the browser, so using it would mean running a live feed ourselves.
+- **Opponent-adjusted player stats (within each division).** Not on the site; a design sketch only, with no report yet.
+  - *Opponent effects:* fit per-stat defensive effects with the same schedule-adjusted fit as AdjO/AdjD and the adjusted Four Factors, including home court. Stats: rim FG%, mid FG%, 3P% and 3PA rate allowed, TOV% forced, ORB% allowed and FT rate allowed. Shrink each effect by how stable it is: rim defense and turnover pressure are repeatable, 3P% allowed is mostly noise, and FT% gets no adjustment.
+  - *Player-games:* adjust each player-game in log-odds against that opponent's effect, weighted by the player's attempts of that kind, using per-game box scores and PBP zones. Do it per game rather than with season SOS, so missed games count. Adjust ORB%, AST% and TOV% against the matching defensive effect; usage needs none.
+  - *BPM:* it's already anchored to the team's adjusted margin. Feed it adjusted box stats so a player who missed the hard games doesn't inherit his team's schedule.
+  - *Out-of-division games:* drop them at first (D2 vs NAIA, D3 vs D2), or give those opponents a fixed rating later.
+  - *Shrinkage:* pull each adjusted stat toward a position-and-division prior, scaled by the stat's stability. For small samples, shrinkage matters more than schedule.
+  - *Validation:* build it as an offline script first. Keep a stat's adjustment only if adjusted first-half stats predict second-half raw stats better than raw ones do, using split halves and non-conference vs conference.
 
 ## Open questions
 
