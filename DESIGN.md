@@ -67,7 +67,7 @@ ncaa.com's JSON feeds are the main source for all three divisions. ESPN backs up
 | ESPN site API (scoreboard with `groups=50` for all of D1, plus game summary) | All of D1; lower divisions are thin | D1 cross-check and fallback; broadcast network for the Tonight page | Unofficial. Without `groups=50` it returns only Top 25 games. |
 | PrestoSports / Sidearm school and conference stat pages (StatCrew-style box score and PBP) | Most D2/D3 programs, d3hoops.com | Gap filler, one parser per host format | Many hosts and slightly different markup |
 | stats.ncaa.org | Everything, official | Manual reference and spot checks only | Blocks automated scraping |
-| KenPom, Torvik, Massey | D1 (Massey also covers D2/D3) | Tournament-mode composite inputs only, as on tournament.jfwiii.net | No subscription needed: only the free ratings table on kenpom.com's front page is used, pulled once a day and only in March. Torvik and Massey are free too. |
+| KenPom, Torvik, Massey | D1 (Massey also covers D2/D3) | Tournament-mode composite inputs only, as on tournament.jfwiii.net | No subscription needed: only the free ratings table on kenpom.com's front page is used, and only in March. Torvik and Massey are free too. Automated pulls are out (see Open questions). |
 
 **Phase 0 coverage check (do this before building anything else)**
 
@@ -410,7 +410,7 @@ The main job runs at about 4:15 a.m. ET from November through early April, and a
 | GitHub Pages | Nightly JSON + CSV | Free for public repos | Tens of MB, replaced nightly | $0 |
 | Netlify | Site code only | Free tier is enough: a few deploys a month, on code changes only | Free tier | $0 |
 | Cloudflare R2 (fallback only) | Storage if Releases get clumsy | 10 GB, 1M writes, 10M reads/month, free egress ([R2 pricing](https://developers.cloudflare.com/r2/pricing/)) | 1–2 GB | $0 |
-| Rating inputs for March | Tournament composite | KenPom's front-page ratings table, Torvik's data files and Massey are all free | Daily pull in March | $0 |
+| Rating inputs for March | Tournament composite | KenPom's front-page ratings table, Torvik's data files and Massey are all free | Downloaded by hand, or KenPom's API; no automated pull (see Open questions) | $0, or $95/year with the KenPom API |
 
 The repo is public so the pipeline's Actions minutes are unlimited and the nightly data can be served from GitHub Pages. Nothing in the repo is sensitive. Any keys live in GitHub Actions secrets, and the data is public on the site anyway. Keeping nightly data off Netlify also means the site never needs more than Netlify's free tier.
 
@@ -461,7 +461,7 @@ Nice-to-haves nobody is waiting for; no plan or date.
 
 Settled so far, and now in Decisions locked: name, timeline, FT rate, D2 bid proxy, TV/stream source, women's basketball (later, via a `sport` column), Watch Score weights and tags, CSV downloads, the BPM-style rating in Phase 5, and a public repo with data on GitHub Pages.
 
-- [ ] **Before conference tournaments: the D1 tournament composite.** Should the site's own rating join it? KenPom stays in regardless, as the industry standard. Default: keep 50/25/25 KenPom/Torvik/Massey with the site's AdjEM shown beside it, and decide with the Phase 3 backtest numbers.
+- [ ] **Before conference tournaments: the D1 tournament composite.** Should the site's own rating join it? KenPom stays in regardless, as the industry standard. Default: keep 50/25/25 KenPom/Torvik/Massey with the site's AdjEM shown beside it, and decide with the Phase 3 backtest numbers. **Getting the ratings (checked 2026-12-23):** an automated pull won't work as planned. KenPom and Massey answer automated requests with a bot check, and Torvik's robots.txt disallows automated reading of its data files, so nothing here should scrape them. Routes that do work: KenPom's paid API ($95/year, reported to include past dates), Torvik's per-season daily zips (2010 on) downloaded by hand, and Massey's table saved by hand. The backtest can then use past seasons rather than one tournament. Raw third-party tables stay out of this public repo.
 
 ## Sources
 
