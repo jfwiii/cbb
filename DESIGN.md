@@ -15,6 +15,29 @@ Nov 26, 2026
 
 **Not in v1:** women's basketball (the schema leaves room for it), live in-game updates, lineup and on/off stats, betting lines, NAIA and JUCO.
 
+## Next steps
+
+As of 2026-12-23. Update this list as items finish.
+
+**On the next full game days**
+- See the "Switch to this now" alert fire on a real close game, and judge whether it comes early enough.
+- Check D2 and D3 live scores and live Excitement on their next full slate.
+
+**When there's time: the tournament blend backtest** (details under Open questions)
+1. Download Torvik's daily ratings zips for 2024-25, 2025-26 and 2026-27 from barttorvik.com/trank-time-machine.php, by hand.
+2. Test whether the site's own rating adds anything alongside Torvik.
+3. If it does, consider the KenPom API ($95/year; confirm it covers past dates first) for the full test. If not, keep the site's rating out of the blend.
+4. Either way, choose how the ratings get here in March: by hand or through the KenPom API.
+
+**Early January**
+- Check whether Stakes helps pick the best games; adjust its 30% weight if not.
+- If that holds up, remove the last beta tag (Best Games).
+
+**Before conference tournaments start in late February: tournament mode**
+1. Collect each conference's bracket format: teams, byes, sites.
+2. Conference tournament simulations, with title odds beside the regular-season title odds.
+3. D1 and D2 NCAA tournament pages; bid and seeding chances feed Stakes.
+
 ## Decisions locked
 
 These were settled on 2026-11-26. Code should treat them as requirements, not suggestions.
