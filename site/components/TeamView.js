@@ -130,7 +130,7 @@ function Projection({ p, team }) {
         <S k="80% range" v={p.lo === p.hi ? rec(p.lo) : `${rec(p.lo)} to ${rec(p.hi)}`} />
         {p.title != null ? <>
           <S k="Conference record" v={`${f1(p.cproj_w)}-${f1(p.cproj_l)}`} />
-          <S k={`${team.conf_short || "Conference"} title`} v={odds(p.title)} />
+          <S k={`${team.conf_short || "Conference"} regular-season title`} v={odds(p.title)} />
           <S k="Top-4 finish" v={odds(p.top4)} />
         </> : null}
       </div>
