@@ -290,7 +290,7 @@ Individual box-score DRtg is left out on purpose. Beyond rebounds, blocks and st
 
 ### Team page
 
-The Four Factors tab is the heart of the team page: offense and defense side by side with value, rank and percentile, then an Oliver-style breakdown of where the team's margin comes from.
+The page opens on Overview. The Four Factors tab is the heart of the team page: offense and defense side by side with value, rank and percentile, then an Oliver-style breakdown of where the team's margin comes from.
 
 - **Header strip** on every tab: team, division and conference pills, W-L, and AdjEM, AdjO, AdjD, AdjT with ranks.
 - **Toggles:** Season / Last 10 / Conference, and Adjusted / Raw. Both change every number and percentile on the tab.

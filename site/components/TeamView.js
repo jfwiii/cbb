@@ -12,7 +12,7 @@ const TABS = ["Overview", "Four Factors", "Players", "Schedule"];
 
 export default function TeamView({ slug }) {
   const state = useData(`teams/${slug}.json`);
-  const [tab, setTab] = useState("Four Factors");
+  const [tab, setTab] = useState("Overview");
   const live = useLiveSchedule(state.data);
   return (
     <Loading state={live ? { ...state, data: live } : state}>
