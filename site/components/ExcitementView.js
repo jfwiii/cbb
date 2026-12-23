@@ -96,9 +96,9 @@ function Archive({ d, div }) {
               <tr key={g.id}>
                 <td className="tl"><Link href={`/game/?id=${g.id}`} className="tlink">{fmtDate(g.date, { month: "short", day: "numeric" })}</Link></td>
                 <td className="tl">
-                  {g.away.div !== div ? <><DivPill div={g.away.div} /> </> : null}<span style={{ color: aw ? "var(--gold)" : undefined }}><TeamLink slug={g.away.slug} name={g.away.name} /> {g.away.pts}</span>
+                  {g.away.div !== div ? <><DivPill div={g.away.div} /> </> : null}<span style={{ color: aw ? "var(--gold)" : undefined }}><TeamLink slug={g.away.slug} div={g.away.div} name={g.away.name} /> {g.away.pts}</span>
                   <span className="muted">{g.neutral ? " vs " : " @ "}</span>
-                  {g.home.div !== div ? <><DivPill div={g.home.div} /> </> : null}<span style={{ color: aw ? undefined : "var(--gold)" }}><TeamLink slug={g.home.slug} name={g.home.name} /> {g.home.pts}</span>
+                  {g.home.div !== div ? <><DivPill div={g.home.div} /> </> : null}<span style={{ color: aw ? undefined : "var(--gold)" }}><TeamLink slug={g.home.slug} div={g.home.div} name={g.home.name} /> {g.home.pts}</span>
                   {g.ot ? <span className="rk">{g.ot > 1 ? `${g.ot}OT` : "OT"}</span> : null}{g.conf_game ? <span className="rk">conf</span> : null}
                 </td>
                 <td><span className="exc" title={excTitle({ excitement: g.exc, drama: g.drama, style: g.style, q: g.q, stakes: g.stakes, lead_changes: g.lc, max_run: g.run })}>{g.exc ?? "—"}</span></td>

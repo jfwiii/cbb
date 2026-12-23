@@ -385,6 +385,9 @@ def excitement_archive(conn, site: Path, sid: int, teams: dict) -> list[str]:
     for dv in ("d1", "d2", "d3"):
         _w(site / f"excitement/{dv}.json", {"season": sid, "asof": config.today_et().isoformat(),
                                              "games": by_div.get(dv, [])})
+    ref = excitement.Reference(conn)
+    if ref.n:
+        _w(site / "excitement/live.json", excitement.live_reference(ref))
     return ["excitement/{div}.json (" + ", ".join(f"{d} {len(v)}" for d, v in sorted(by_div.items())) + ")"]
 
 

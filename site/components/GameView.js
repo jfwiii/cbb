@@ -1,6 +1,6 @@
 "use client";
 import { useMemo, useState } from "react";
-import { liveOdds, useLiveLines } from "@/lib/live";
+import { liveOdds, useLiveExcitement, useLiveLines } from "@/lib/live";
 import { f1, fmtDate, pct0, pctColor, SHADE, signed, tipET, useData } from "@/lib/data";
 import { ConfName, DivPill, Loading, Stat, Tags, TeamLink, Th, excTitle } from "@/components/ui";
 
@@ -12,11 +12,11 @@ function Bars({ c }) {
   return <div className="bars" style={{ width: 200 }}><B l="Quality" v={c.close_good} t="Quality: how likely a close game is, weighted toward two good teams" /><B l="Style" v={c.style} t="Style: how fast and high-scoring the game should be, from both teams' games so far, plus a little for a contrast of styles" /><B l="Stakes" v={c.stakes} /></div>;
 }
 
-function ExcitePanel({ e }) {
+function ExcitePanel({ e, live }) {
   const B = ({ l, v, t }) => (<><span title={t}>{l}</span><span className="bt"><span className="bf exc-bf" style={{ width: `${v}%`, display: "block" }} /></span></>);
   return (
     <div style={{ display: "flex", gap: 12, alignItems: "center", marginBottom: 10 }} title={excTitle(e)}>
-      <div style={{ textAlign: "center", minWidth: 76 }}><div className="wscore exc-score">{e.excitement ?? "—"}</div><div className="lbl" style={{ fontSize: 9 }}>Excitement</div></div>
+      <div style={{ textAlign: "center", minWidth: 76 }}><div className="wscore exc-score">{e.excitement ?? "—"}</div><div className="lbl" style={{ fontSize: 9 }}>Excitement</div>{live ? <div className="lbl" style={{ fontSize: 9, color: "var(--orange)" }}>{live}</div> : null}</div>
       <div className="bars" style={{ width: 200 }}>
         <B l="Drama" v={e.drama} t="How much the result was in doubt: total movement of the in-game win probability" />
         <B l="Style" v={e.style} t="Pace, both teams' scoring, threes, dunks and transition" />
@@ -29,6 +29,11 @@ function ExcitePanel({ e }) {
   );
 }
 
+function LiveExcite({ g, L }) {
+  const [el, e] = useLiveExcitement(g, L);
+  return <div ref={el}>{e ? <ExcitePanel e={e} live={L.state === "final" ? null : "projected"} /> : null}</div>;
+}
+
 function TeamHead({ s, final, other, live, ours, theirs }) {
   const won = live ? live.state === "final" && ours > theirs : final && s.pts > other.pts;
   const rt = s.ratings || s.pregame_rating;
@@ -37,7 +42,7 @@ function TeamHead({ s, final, other, live, ours, theirs }) {
       <div className="lbl"><DivPill div={s.div} /> {s.conf ? <ConfName short={s.conf_short} name={s.conf_name} conf={s.conf} /> : ""}</div>
       <div className="lbl" style={{ marginBottom: 8, marginTop: 3, letterSpacing: 0.4 }}>{s.w}-{s.l}{s.ratings ? ` · #${s.ratings.rk} of ${s.ratings.n}` : ""}{s.town ? ` · ${s.town}` : ""}</div>
       <div className="tname" style={{ fontFamily: "'Bebas Neue',sans-serif", fontSize: 38, lineHeight: 1, color: won ? "var(--gold)" : undefined }}>
-        <TeamLink slug={s.slug} name={s.full_name || s.name} />
+        <TeamLink slug={s.slug} div={s.div} name={s.full_name || s.name} />
       </div>
       {s.nickname ? <div className="lbl" style={{ letterSpacing: 0.4, marginTop: 2 }}>{s.nickname}</div> : null}
       {rt ? <div className="lbl" style={{ letterSpacing: 0.4 }}>{s.ratings ? "" : `Pregame #${rt.rk} · `}<span title="Adjusted efficiency margin, offensive efficiency, defensive efficiency and tempo">Margin {signed(rt.em)} · Off {f1(rt.o)} · Def {f1(rt.d)} · Tempo {f1(rt.t)}</span></div> : null}
@@ -295,15 +300,15 @@ export default function GameView({ id }) {
               <div style={{ fontFamily: "'Bebas Neue',sans-serif", fontSize: 30, color: "var(--t3)", alignSelf: "center" }}>{g.neutral ? "vs" : "@"}</div>
               <TeamHead s={g.home} final={final} other={g.away} live={L} ours={L?.home} theirs={L?.away} />
               {g.archived && !fav && !g.excitement ? null : <div className="panel" style={{ flex: "0 1 360px", minWidth: 260 }}>
-                {final && g.excitement ? <ExcitePanel e={g.excitement} /> : null}
+                {final && g.excitement ? <ExcitePanel e={g.excitement} /> : L ? <LiveExcite g={g} L={L} /> : null}
                 {g.watch != null ? <div style={{ display: "flex", gap: 12, alignItems: "center" }}>
-                  <div style={{ textAlign: "center", minWidth: final ? 76 : undefined }}><div className="wscore">{Math.round(g.watch)}</div>{final ? <div className="lbl" style={{ fontSize: 9 }}>Watch</div> : null}</div><Bars c={g.components} /></div> : g.archived ? null : <div className="muted">No Watch Score (crossover game)</div>}
+                  <div style={{ textAlign: "center", minWidth: final || L ? 76 : undefined }}><div className="wscore">{Math.round(g.watch)}</div>{final || L ? <div className="lbl" style={{ fontSize: 9 }}>Watch</div> : null}</div><Bars c={g.components} /></div> : g.archived ? null : <div className="muted">No Watch Score (crossover game)</div>}
                 {fav ? <div className="lbl" style={g.archived ? undefined : { marginTop: 8 }}>{final || L ? "Pregame: " : ""}{fav[0].full_name || fav[0].name} {pct0(fav[1])} · {f1(g.poss)} possessions{L && g.home.pred != null ? ` · projected ${Math.round(g.away.pred)}-${Math.round(g.home.pred)}` : ""}</div> : null}
                 <Tags tags={g.tags} detail />
               </div>}
             </div>
             {L?.state === "live" && (L.close || L.wp != null) ? <div className={L.close ? "switchnow" : "disc"} title="From the score, time left and the pregame spread">{L.close ? <span className="sw-h">Close and late </span> : null}{liveOdds(g, L)}</div> : null}
-            {L?.state === "final" ? <div className="disc">Final. The box score and Excitement arrive with the overnight update.</div> : null}
+            {L?.state === "final" ? <div className="disc">Final. The box score and the official Excitement rating arrive with the overnight update.</div> : null}
             <Body g={g} final={final} />
           </>
         );

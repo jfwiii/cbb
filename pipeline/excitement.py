@@ -83,6 +83,27 @@ class Reference:
         return 100 * (lo + hi) / 2 / len(sorted_vals)
 
 
+# Live Excitement (site/lib/excite.mjs) projects the final number while a game is on; fit on
+# 2025-26 and tested on 2026-27 (reports/phase5/live-excitement.md). Drama: swing so far plus
+# LIVE_SWING * sqrt(share of the game left) * normal density at the live win probability. Style:
+# the pace so far counts t / (t + LIVE_STYLE_SEC * share left), pregame Style the rest.
+LIVE_SWING, LIVE_STYLE_SEC, LIVE_STYLE_PRIOR = 10.3, 1500, 0.4
+
+
+def live_reference(ref: Reference) -> dict:
+    """What the site needs to score a live game: the style scale, both percentile curves (101
+    points) and the weights."""
+    from .watch import GAMMA, W_CQ, W_S, W_X
+    n = ref.n - 1
+    curve = lambda v: [round(v[round(i * n / 100)], 4) for i in range(101)]  # noqa: E731
+    mu = sum(ref.style) / ref.n
+    sd = (sum((x - mu) ** 2 for x in ref.style) / ref.n) ** 0.5
+    return {"stats": {k: [round(m, 4), round(s, 4)] for k, (m, s) in ref.stats.items()},
+            "drama": curve(ref.drama), "style": curve(ref.style), "cap": Z_CAP,
+            "w": [W_CQ, W_X, W_S], "gamma": GAMMA, "swing": LIVE_SWING,
+            "style_sec": LIVE_STYLE_SEC, "style_prior": round(LIVE_STYLE_PRIOR * sd, 4)}
+
+
 def scores(conn: sqlite3.Connection, season: int, ref: Reference | None = None) -> dict[int, dict]:
     """{game_id: {"excitement", "drama", "style", "q", "stakes", "forecast", "lead_changes",
     "max_run"}} for a season, all 0-100. `forecast` is the pregame view of what Drama and Style

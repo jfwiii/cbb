@@ -12,8 +12,9 @@ export function ConfLink({ conf, div }) {
   return <span className="conf">{conf.toUpperCase()}</span>;
 }
 
-export function TeamLink({ slug, name }) {
-  if (!slug) return <span>{name}</span>;
+/** Pass `div` where the team may be a non-NCAA opponent: those have no page to link to. */
+export function TeamLink({ slug, name, div }) {
+  if (!slug || (div !== undefined && !["d1", "d2", "d3"].includes(div))) return <span>{name}</span>;
   return <Link href={`/team/${slug}/`} className="tlink">{name}</Link>;
 }
 

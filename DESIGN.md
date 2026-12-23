@@ -196,6 +196,8 @@ The home page is Tonight, the Watch Score slate, for most of the season and the 
 
 **Switch now.** Live cards show a win probability (`win_prob` in `pipeline/pbp.py`, mirrored in `site/lib/live.js`). A game with 8 minutes or less left, or in overtime, whose trailing team still has at least a 20% chance is outlined and listed at the top of the Scoreboard, best Watch Score first. On 12,000 games from 2024-26 the rule flags 43% of games for about 4 minutes; 60% of those finish within 5 points or in overtime (base rate 30%). A 5-minute window was more selective (35%, 70%) but too short given the feed's delay. Between divisions there is no projection, so the flag uses an even spread and no percentage is shown.
 
+**Live Excitement.** Live D1-D3 games with a Watch Score show their projected final Excitement on the Scoreboard card and game page from five minutes in. `/api/pbp?id=` (`site/netlify/functions/pbp.mjs`) reads one game's play-by-play and returns the score timeline and style counts; the browser asks only for live games on screen, every two minutes, and the CDN keeps each answer 100 seconds. `site/lib/excite.mjs` projects the rating: swing so far plus the swing still expected from this win probability and time left, Style so far blended with pregame Style, and pregame Q and Stakes. The scale comes from `excitement/live.json`. Accuracy: `reports/phase5/live-excitement.md`.
+
 Netlify costs (credit plan): each production deploy is 15 credits, far more than the live feed, so site changes are pushed in batches.
 
 **Navigation:** The site header links to the Scoreboard. Games, Team Ratings, Conferences, Players, kept short to leave room for tournament mode. Games opens a menu on hover (or tap): Scoreboard (`/`) and Best Games. Team Ratings opens the ratings table; a blue Ratings / Four Factors switch beside the division picker swaps the whole page, keeping the region, conference and team-search filters until they're cleared or the division changes, so it looks different from the gold filter buttons.
@@ -441,7 +443,6 @@ Items raised during the build and deliberately left for later. Each has its evid
 - **Tip times beyond Sidearm.** The school-page check reads Sidearm sites (about 80% of D2/D3 home teams); add PrestoSports and other platforms.
 - **2024-25 play-by-play.** Parse the older feed's "lineup change" events (lineups) if a backtest needs that season.
 - **D3 regions.** Add once a trustworthy region list is available (D3 regions are assigned school by school).
-- **More from the live feed.** Live Excitement and browser notifications for the switch-now games.
 - **Opponent-adjusted player stats (within each division).** Not on the site; a design sketch only, with no report yet.
   - *Opponent effects:* fit per-stat defensive effects with the same schedule-adjusted fit as AdjO/AdjD and the adjusted Four Factors, including home court. Stats: rim FG%, mid FG%, 3P% and 3PA rate allowed, TOV% forced, ORB% allowed and FT rate allowed. Shrink each effect by how stable it is: rim defense and turnover pressure are repeatable, 3P% allowed is mostly noise, and FT% gets no adjustment.
   - *Player-games:* adjust each player-game in log-odds against that opponent's effect, weighted by the player's attempts of that kind, using per-game box scores and PBP zones. Do it per game rather than with season SOS, so missed games count. Adjust ORB%, AST% and TOV% against the matching defensive effect; usage needs none.
@@ -449,6 +450,12 @@ Items raised during the build and deliberately left for later. Each has its evid
   - *Out-of-division games:* drop them at first (D2 vs NAIA, D3 vs D2), or give those opponents a fixed rating later.
   - *Shrinkage:* pull each adjusted stat toward a position-and-division prior, scaled by the stat's stability. For small samples, shrinkage matters more than schedule.
   - *Validation:* build it as an offline script first. Keep a stat's adjustment only if adjusted first-half stats predict second-half raw stats better than raw ones do, using split halves and non-conference vs conference.
+
+## Ideas (low priority)
+
+Nice-to-haves nobody is waiting for; no plan or date.
+
+- **Browser notifications for the switch-now games.** Today the alert shows only while the Scoreboard is open.
 
 ## Open questions
 

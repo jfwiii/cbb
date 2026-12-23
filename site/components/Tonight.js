@@ -3,7 +3,7 @@ import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { addDays, fmtDate, onNow, pct0, tipET, todayET, useData } from "@/lib/data";
-import { feedCovers, liveLine, liveOdds, useLive } from "@/lib/live";
+import { feedCovers, liveLine, liveOdds, useLive, useLiveExcitement } from "@/lib/live";
 import { ConfName, DivPill, Loading, Tags, TeamLink } from "@/components/ui";
 
 const n100 = (v) => (v == null ? "—" : Math.round(100 * v));
@@ -13,7 +13,7 @@ function TeamLine({ s, won }) {
   return (
     <div className="gteam">
       <DivPill div={s.div} />
-      <span className={`tm ${won ? "win" : ""}`}><TeamLink slug={s.slug} name={s.name} /></span>
+      <span className={`tm ${won ? "win" : ""}`}><TeamLink slug={s.slug} div={s.div} name={s.name} /></span>
       <span className="meta">{s.rk ? `#${s.rk} · ` : ""}{s.w}-{s.l}{s.conf ? <> · <ConfName short={s.conf_short} name={s.conf_name} mid={s.conf_mid} conf={s.conf} /></> : ""}{s.town ? <span className="gtown">{s.town}</span> : null}</span>
     </div>
   );
@@ -36,6 +36,19 @@ function Postgame({ g }) {
       <span className="l2">ORtg</span><span {...rate("home")}>{val(eff("home")[0]?.toFixed(1))}</span><span className="v dim" title={pctTitle}>{val(eff("home")[1])}</span>
       <span title="Pace, efficiency, threes, dunks and transition">Style</span><span className="v">{val(e?.style)}</span>
       <span className="l2" title="Possessions per team">Poss</span><span className="v">{val(b?.poss?.toFixed(1))}</span><span className="v dim" title={pctTitle}>{val(b?.poss_pct)}</span>
+    </div>
+  );
+}
+
+const LIVE_EXC = "Where the game's Excitement is heading, from the play-by-play so far: the final number if the rest goes as expected from here. Updates every two minutes";
+
+function LiveExcitement({ e, over }) {
+  return (
+    <div className="gblk glive" title={over ? "From the play-by-play; the overnight update makes it official" : LIVE_EXC}>
+      <span className="hd">{over ? "Just ended" : "Live"}</span><span className="sub proj2">{over ? "" : "projected"}</span>
+      <span>Excitement</span><span className="v exc">{e.excitement}</span>
+      <span>Drama</span><span className="v">{e.drama}</span>
+      <span>Style</span><span className="v">{e.style}</span>
     </div>
   );
 }
@@ -81,13 +94,14 @@ function WatchCard({ g, date, live, line }) {
   const final = g.status === "final";
   const L = line && line.state !== "pre" ? line : null;      // live or just finished
   const over = final || L?.state === "final";
+  const [card, exc] = useLiveExcitement(g, final ? null : L);
   const pts_ = (s) => (L ? L[s === g.home ? "home" : "away"] : s.pts);
   const won = (s, o) => over && pts_(s) != null && pts_(o) != null && pts_(s) > pts_(o);
   const pts = (s, o) => over || L ? <span className={`gpts ${won(s, o) ? "win" : ""}`}>{pts_(s)}</span>
     : <span className="gpts muted" title="Projected score">{s.pred != null ? Math.round(s.pred) : ""}</span>;
   const when = final ? "FINAL" : L ? (L.state === "final" ? L.label : <span className="onnow">● {L.label}</span>) : g.status === "live" ? "LIVE" : ["postponed", "canceled"].includes(g.status) ? g.status.toUpperCase() : tipET(g.tip, date);
   return (
-    <div className={`gcard ${line?.close ? "gclose" : ""}`} id={`g${g.id}`}>
+    <div className={`gcard ${line?.close ? "gclose" : ""}`} id={`g${g.id}`} ref={card}>
       <div className="gblk gmain">
         <div className="gwhen">{when}
           {!over && !L && g.status !== "live" && g.tip_src === "school" ? <span title="Time from the home team's schedule page (ncaa.com lists a different time)" style={{ color: "var(--gold)" }}>*</span> : null}
@@ -98,7 +112,7 @@ function WatchCard({ g, date, live, line }) {
         {pts(g.home, g.away)}<TeamLine s={g.home} won={won(g.home, g.away)} />
         <span /><Tags tags={g.tags} max={3} />
       </div>
-      {final ? <Postgame g={g} /> : null}
+      {final ? <Postgame g={g} /> : exc ? <LiveExcitement e={exc} over={over} /> : null}
       <Pregame g={g} final={final} />
     </div>
   );

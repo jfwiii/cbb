@@ -1,6 +1,7 @@
 "use client";
-import { useEffect, useMemo, useState } from "react";
-import { addDays, pct0, tipTBA, todayET } from "@/lib/data";
+import { useEffect, useMemo, useRef, useState } from "react";
+import { addDays, pct0, tipTBA, todayET, useData } from "@/lib/data";
+import { project, winProb } from "@/lib/excite.mjs";
 
 const URL_ = process.env.NEXT_PUBLIC_LIVE_URL || "/api/live";
 const MIN = 60000, POLL = MIN, IDLE = 15 * MIN, STUCK = 5 * 60 * MIN, EARLY = 10 * MIN;
@@ -43,20 +44,6 @@ export function useLive(games, now) {
     return () => { on = false; clearInterval(i); document.removeEventListener("visibilitychange", load); };
   }, [every]);
   return d && (!every || now - got < every + 4 * MIN) ? d : null;
-}
-
-function erf(x) {      // Abramowitz-Stegun 7.1.26, within 2e-7
-  const t = 1 / (1 + 0.3275911 * Math.abs(x));
-  const y = 1 - (((((1.061405429 * t - 1.453152027) * t) + 1.421413741) * t - 0.284496736) * t + 0.254829592) * t * Math.exp(-x * x);
-  return x < 0 ? -y : y;
-}
-
-/** Home win probability from the margin, seconds left and pregame spread: the same model and
- *  constants as win_prob in pipeline/pbp.py (Drama). */
-export function winProb(margin, left, spread) {
-  if (left <= 0) return margin > 0 ? 1 : margin < 0 ? 0 : 0.5;
-  const f = left / 2400;
-  return 0.5 * (1 + erf((margin + (1.5 * spread - 1) * f) / (16 * Math.sqrt(f)) / Math.SQRT2));
 }
 
 // "Switch now": the last 8 minutes or overtime, and the trailing team still has a 20% chance.
@@ -104,4 +91,41 @@ export function useLiveLines(games) {
   const feed = useLive(mine, now);
   return useMemo(() => Object.fromEntries(mine.map((g) => [g.id, liveLine(feed, g, g.date, now)])
     .filter(([, L]) => L && L.state !== "pre")), [mine, feed, now]);
+}
+
+const PBP = process.env.NEXT_PUBLIC_PBP_URL || "/api/pbp";
+const SOON = 300;       // seconds of play before a projection is shown
+
+/** Live Excitement for a game page or card: [ref for the element it belongs to, rating or null].
+ *  Reads play-by-play every two minutes while the game is on and that element is on screen, and
+ *  once more at the final. See project() in excite.mjs. */
+export function useLiveExcitement(g, L) {
+  const el = useRef(null);
+  const [seen, setSeen] = useState(false);
+  const [r, setR] = useState(null);
+  const spread = g.home.pred != null && g.away.pred != null ? g.home.pred - g.away.pred : null;
+  const on = L?.state === "live" || L?.state === "final", over = L?.state === "final";
+  const want = on && spread != null && g.components?.q != null && !g.excitement;
+  const ref = useData(want ? "excitement/live.json" : null).data;
+  useEffect(() => {
+    if (!want || !el.current) return undefined;
+    const o = new IntersectionObserver((es) => setSeen(es[es.length - 1].isIntersecting));
+    o.observe(el.current);
+    return () => o.disconnect();
+  }, [want]);
+  useEffect(() => {
+    if (!want || !seen) return undefined;
+    let ok = true;
+    const load = () => {
+      if (document.hidden) return;
+      fetch(`${PBP}?id=${g.nid}`).then((x) => (x.ok ? x.json() : null)).then((x) => { if (ok && x?.el) setR(x); }).catch(() => {});
+    };
+    load();
+    if (over) return () => { ok = false; };
+    const i = setInterval(load, 2 * MIN);
+    return () => { ok = false; clearInterval(i); };
+  }, [want, seen, over, g.nid]);
+  const e = useMemo(() => (want && r && r.el >= SOON && L.away != null && L.home != null ? project(r, ref, g.components, spread, [L.away, L.home], over) : null),
+    [want, r, ref, g.components, spread, L?.away, L?.home, over]);
+  return [el, e];
 }
