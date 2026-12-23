@@ -153,7 +153,7 @@ function GameLink({ g }) {
 
 function GameList({ games }) {
   return (
-    <table><tbody>
+    <table className="glist"><tbody>
       {games.map((g) => (
         <tr key={g.id}>
           <td className="tl">{fmtDate(g.date, { month: "short", day: "numeric" })}</td>

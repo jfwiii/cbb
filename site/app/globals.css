@@ -184,6 +184,7 @@ tbody tr:nth-child(even) td.sticky { background: #161f2e; } tbody tr:nth-child(o
   .panels { grid-template-columns: 1fr; }
   .datenav .day { min-width: 0; font-size: 22px; }
   .glink .onnow { display: block; }
+  .panel .glist td { padding: 6px 4px; } .glist td:nth-child(2) { white-space: normal; }
   nav.site { padding-left: 6px; padding-right: 6px; justify-content: space-between; }
   .tab { padding: 12px clamp(4px, 2.4vw, 18px); font-size: clamp(9.5px, 2.9vw, 11.5px); letter-spacing: .6px; }
 }
