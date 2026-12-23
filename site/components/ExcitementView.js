@@ -123,13 +123,15 @@ function Archive({ d, div }) {
 }
 
 /** How well the pregame Watch Score picked these games. Excitement shares team quality and
- *  Stakes with the Watch Score, so the panel also shows the half it had to predict. */
+ *  Stakes with the Watch Score, so the panel also compares just the predictions (expected
+ *  closeness and style, g.fc) with how they turned out (Drama and Style). */
 function Picks({ rows }) {
   const scored = rows.filter((g) => g.watch != null && g.exc != null);
   if (scored.length < 20) return null;
   const played = (g) => (g.drama + g.style) / 2;
   const r = corr(scored.map((g) => g.watch), scored.map((g) => g.exc));
-  const rp = corr(scored.map((g) => g.watch), scored.map(played));
+  const fc = scored.filter((g) => g.fc != null);
+  const rp = corr(fc.map((g) => g.fc), fc.map(played));
   const mean = (b, f) => (b.length ? b.reduce((s, g) => s + f(g), 0) / b.length : null);
   const cut = scored.map((g) => g.exc).sort((a, b) => b - a)[Math.floor(scored.length / 10)];
   const bands = BANDS.map(([lo, hi]) => {
@@ -153,7 +155,7 @@ function Picks({ rows }) {
           </span>
         ))}
       </div>
-      <div className="sd" style={{ marginTop: 10 }}>Correlation with Excitement: <b>{c2(r)}</b>. With only what the Watch Score had to predict (the average of Drama and Style): <b>{c2(rp)}</b>. The first runs higher partly because both scores use the same team quality and Stakes.</div>
+      <div className="sd" style={{ marginTop: 10 }}>Correlation with Excitement: <b>{c2(r)}</b>. Just the predictions, expected closeness and style against actual Drama and Style: <b>{c2(rp)}</b>. The first runs higher partly because both scores use the same team quality and Stakes.</div>
     </div>
   );
 }

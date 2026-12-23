@@ -2,6 +2,7 @@
 import { useMemo, useState } from "react";
 import { f1, pctColor, SHADE, useData } from "@/lib/data";
 import { CsvButton, DivTabs, Loading, Stat, TeamLink, Th, ViewToggle } from "@/components/ui";
+import { TeamFilterButtons, TeamSearch, useTeamFilters } from "@/components/TeamFilters";
 
 export const FACTORS = [["efg", "eFG%"], ["tov", "TOV%"], ["orb", "ORB%"], ["ftr", "FTr"]];
 const SPLITS = [["season", "Season"], ["last10", "Last 10"], ["conference", "Conference"]];
@@ -27,14 +28,14 @@ function Table({ div, data }) {
   const [split, setSplit] = useState("season");
   const [adj, setAdj] = useState(true);
   const [sort, setSort] = useState(["off.eff", -1]);
-  const [q, setQ] = useState("");
+  const tf = useTeamFilters(div);
   const useAdj = adj && split === "season";
   const cellOf = (t, side, f) => (useAdj ? t.adjusted[side][f] : t[split][side][f]) || [null, null, null];
   const cols = [["eff", "Eff"], ...FACTORS];
 
   const rows = useMemo(() => {
     const [k, dir] = sort;
-    const r = data.teams.filter((t) => t[split].g > 0 && (!q || t.name.toLowerCase().includes(q.toLowerCase())));
+    const r = data.teams.filter((t) => t[split].g > 0 && tf.match(t));
     const get = (t) => {
       if (k === "name") return t.name;
       const [side, f] = k.split(".");
@@ -46,7 +47,7 @@ function Table({ div, data }) {
       if (vb == null) return -1;
       return (typeof va === "string" ? va.localeCompare(vb) : va - vb) * dir;
     });
-  }, [data, split, useAdj, sort, q]);
+  }, [data, split, useAdj, sort, tf.key]);
 
   const click = (k) => setSort(([sk, sd]) => (sk === k ? [k, -sd] : [k, k === "name" ? 1 : -1]));
   const csv = () => rows.map((t) => [t.name, t.conf, t[split].g,
@@ -73,11 +74,12 @@ function Table({ div, data }) {
                   title={split !== "season" ? "Adjusted values are season-only for now" : ""}>Adjusted</button>
           <button className={`fb ${!useAdj ? "on" : ""}`} onClick={() => setAdj(false)}>Raw</button>
         </div>
-        <input className="tsearch" placeholder="Search teams" value={q} onChange={(e) => setQ(e.target.value)} />
+        <TeamSearch f={tf} />
         <span className="spacer" />
         <CsvButton filename={`${div}-four-factors-${split}${useAdj ? "-adj" : ""}.csv`}
           header={["Team", "Conf", "G", ...["Off", "Def"].flatMap((s) => cols.map(([, l]) => `${s} ${l}`))]} rows={csv} />
       </div>
+      <TeamFilterButtons teams={data.teams} f={tf} />
       <div className="tw">
         <table className="ff wraph">
           <thead>
@@ -98,7 +100,7 @@ function Table({ div, data }) {
             {rows.map((t) => (
               <tr key={t.id}>
                 <td className="name sticky"><TeamLink slug={t.slug} name={t.name} /></td>
-                <td className="tl conf">{t.conf ? t.conf.toUpperCase() : "—"}</td>
+                <td className="tl conf">{t.conf_short || (t.conf ? t.conf.toUpperCase() : "—")}</td>
                 <td>{t[split].g}</td>
                 {["off", "def"].flatMap((side) => cols.map(([f], i) => {
                   const [v, rk, p] = cellOf(t, side, f);

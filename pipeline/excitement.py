@@ -84,8 +84,10 @@ class Reference:
 
 
 def scores(conn: sqlite3.Connection, season: int, ref: Reference | None = None) -> dict[int, dict]:
-    """{game_id: {"excitement", "drama", "style", "q", "stakes", "lead_changes", "max_run"}} for
-    a season, all 0-100; excitement, q and stakes are None without a pregame Watch Score."""
+    """{game_id: {"excitement", "drama", "style", "q", "stakes", "forecast", "lead_changes",
+    "max_run"}} for a season, all 0-100. `forecast` is the pregame view of what Drama and Style
+    measure, the average of the Watch Score's closeness and expected style. excitement, q,
+    stakes and forecast are None without a pregame Watch Score."""
     from .watch import GAMMA, W_CQ, W_S, W_X      # watch imports this module
     ref = ref or Reference(conn)
     if not ref.n:
@@ -103,5 +105,6 @@ def scores(conn: sqlite3.Connection, season: int, ref: Reference | None = None) 
         out[gid] = {"excitement": None if e is None else round(e), "drama": round(d),
                     "style": round(s), "q": None if c is None else round(100 * c["q"]),
                     "stakes": None if c is None else round(100 * c["stakes"]),
+                    "forecast": None if c is None else round(50 * (c["c"] + c["style"]), 1),
                     "lead_changes": x["lead_changes"], "max_run": x["max_run"]}
     return out

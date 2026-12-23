@@ -378,7 +378,7 @@ def excitement_archive(conn, site: Path, sid: int, teams: dict) -> list[str]:
                "neutral": g["neutral"], "conf_game": g["is_conference"],
                "away": side(g["away_id"], g["away_score"]), "home": side(g["home_id"], g["home_score"]),
                "exc": e["excitement"], "drama": e["drama"], "style": e["style"],
-               "q": e["q"], "stakes": e["stakes"],
+               "q": e["q"], "stakes": e["stakes"], "fc": e["forecast"],
                "lc": e["lead_changes"], "run": e["max_run"], "watch": ws.get(g["game_id"])}
         for dv in {row["home"]["div"], row["away"]["div"]} & {"d1", "d2", "d3"}:
             by_div[dv].append(row)
