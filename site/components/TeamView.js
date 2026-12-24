@@ -136,7 +136,7 @@ function Bid({ b }) {
     <div className="bid">
       <span className={`bidtag ${b.label}`} title={why}>{name}</span>
       <span><b>{odds(b.in)}</b> to make the NCAA tournament</span>
-      <span className="muted">{odds(b.auto)} to win the automatic bid · {odds(b.al)} to get in without it</span>
+      <span className="muted">{odds(b.auto)} to win the automatic bid · {odds(b.al)} if they don&apos;t win it</span>
     </div>
   );
 }
