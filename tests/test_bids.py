@@ -48,7 +48,9 @@ def test_ineligible_team_gets_no_bid(monkeypatch):
 
 def test_odds_stop_when_conference_tournaments_start(monkeypatch):
     assert all(x["bid"] is None for x in _run(monkeypatch, today="2027-03-01").values())
-    assert bids.open_for("d1", "2027-02-28") and not bids.open_for("d3", "2027-02-12")
+    assert bids.open_for("d1", "2027-02-28")
+    assert bids.open_for("d3", "2027-02-28") and not bids.open_for("d3", "2027-03-01")   # real formats
+    assert bids.open_for("d3", "2030-02-11") and not bids.open_for("d3", "2030-02-12")   # generic
 
 
 def test_labels():

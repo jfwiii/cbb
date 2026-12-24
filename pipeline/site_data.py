@@ -136,15 +136,15 @@ def build(conn: sqlite3.Connection, site: Path, sid: int, factor_result: dict) -
     conf_rec = collections.defaultdict(lambda: [0, 0])
     sims: dict[str, dict] = {}       # full-season simulation by division
     xrates = crossover_rates(conn)
-    for g in conn.execute("SELECT home_id, away_id, home_score, away_score, is_conference "
-                          "FROM games WHERE season_id=? AND status='final'", (sid,)):
+    for g in conn.execute("SELECT home_id, away_id, home_score, away_score, is_conference, "
+                          "game_type FROM games WHERE season_id=? AND status='final'", (sid,)):
         if g["home_score"] is None or g["away_score"] is None or g["home_score"] == g["away_score"]:
             continue
         w, l = (g["home_id"], g["away_id"]) if g["home_score"] > g["away_score"] else \
             (g["away_id"], g["home_id"])
         rec[w][0] += 1
         rec[l][1] += 1
-        if g["is_conference"]:
+        if g["is_conference"] and g["game_type"] != "conf_tourney":
             conf_rec[w][0] += 1
             conf_rec[l][1] += 1
 

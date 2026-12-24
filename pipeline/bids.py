@@ -9,24 +9,29 @@ and beat rating margin in all three divisions. D2 bids are filled region by regi
 The label comes from `al`, the chance of getting in when the team doesn't win its conference
 tournament; `in` is the overall chance, with the automatic bid.
 
-Conference tournaments use a generic bracket until tournament mode has the real formats, so the
-odds stop the day before the first real ones start (UNTIL).
+Conference tournaments use the real formats where they have been collected (conf_tourney.py), and
+real results once they start; those odds run until selection day. The other divisions use a
+generic bracket and stop the day before the first real tournaments start (UNTIL).
 """
 from __future__ import annotations
 
 import collections
-import math
 from statistics import NormalDist
 
 import numpy as np
+
+from . import conf_tourney
 
 # The 2027 D1 field is 76: 32 automatic bids and 44 at-large (68 teams before that).
 FIELD = {"d1": 76, "d2": 64, "d3": 64}
 FIELD_BEFORE_2027 = {"d1": 68, "d2": 64, "d3": 64}
 BUBBLE_RANK = {"d1": 46, "d2": 61, "d3": 61}      # the bubble team, by rating
 SLOPE = {"d1": 1.6, "d2": 1.0, "d3": 1.35}        # how sharply the committee follows WAB (logistic)
-CONF_TEAMS = {"d1": 16, "d2": 10, "d3": 8}        # most teams in a conference tournament
-UNTIL = {"d1": "03-01", "d2": "02-22", "d3": "02-12"}
+# Stand-in tournaments: D2 and D3 mostly play at the better seed, D1 mostly at neutral sites.
+GENERIC = {d: {"teams": n, "first": s, "semis": s, "final_site": s, "reseed": False, "edge": 0.6}
+           for d, n, s in (("d1", 16, "neutral"), ("d2", 10, "high"), ("d3", 8, "high"))}
+UNTIL = {"d1": "03-01", "d2": "02-22", "d3": "02-12"}       # with generic tournaments
+SELECTION = {"d1": "03-14", "d2": "03-14", "d3": "03-01"}   # with real ones: selection day, 2027
 REGULAR_SEASON_BID = {"uaa"}                      # no conference tournament
 PTS = 0.7                                         # rating margin (per 100) to points per game
 GAME_SD = 11.0
@@ -40,6 +45,10 @@ INELIGIBLE = {2027: {"mercyhurst", "west-ga", "new-haven", "west-florida",      
                      "st-francis-pa", "azusa-pacific", "carlow", "penn-st-brandywine",    # to D3
                      "regent", "johnson-wales-charlotte"}}
 
+# Conferences without an automatic bid. C2C: five active members, one short, and the NCAA's D3
+# championships committee did not support a waiver (March 2026 report). Check the official list.
+NO_AUTO = {2027: {"c2c"}}
+
 _x = np.linspace(-5, 5, 2001)
 _y = np.array([NormalDist().cdf(v) for v in _x])
 
@@ -50,15 +59,6 @@ def cdf(v):
 
 def label(p: float) -> str:
     return next(k for k, lo in LABELS if p >= lo)
-
-
-def bracket(n: int) -> list[int]:
-    """Seeds (from 0) in bracket order for a power of two."""
-    o = [0]
-    while len(o) < n:
-        m = 2 * len(o)
-        o = [x for s in o for x in (s, m - 1 - s)]
-    return o
 
 
 class Bids:
@@ -87,6 +87,13 @@ class Bids:
         self.eligible = np.zeros(n, bool)
         for t, i in teams.items():
             self.eligible[i] = slug.get(t) not in out
+        ids = {v: k for k, v in slug.items()}
+        self.formats = conf_tourney.load(sid, div)
+        for f in self.formats.values():
+            site = next((s for s in (f["first"], f["semis"], f["final_site"]) if s.startswith("host:")), "")
+            f["host"] = teams.get(ids.get(site[5:]), -2)
+        self.no_auto = NO_AUTO.get(sid, set())
+        self.real = []                                  # conference tournament games: (home, away, home won)
         self.field = (FIELD if sid >= 2027 else FIELD_BEFORE_2027)[div]
 
     def game(self, h: int, a: int, home_won, neutral: bool) -> None:
@@ -97,42 +104,49 @@ class Bids:
         self.played[h] += 1
         self.played[a] += 1
 
-    def _tournament(self, seeds: np.ndarray, noise: float, rng) -> np.ndarray:
-        """The champion in every run. seeds: team by (seed, run)."""
+    def _tournament(self, c: str, m: np.ndarray, pct: np.ndarray, noise: float, rng):
+        """Seeds one conference's field and plays it; returns (seeds, champion, runner-up)."""
         rows = np.arange(self.sims)
-        q = min(len(seeds), CONF_TEAMS[self.div])
-        none = np.full(self.sims, -1)
-        cur = [(seeds[s] if s < q else none, np.full(self.sims, s))
-               for s in bracket(2 ** math.ceil(math.log2(max(q, 2))))]
-        while len(cur) > 1:
-            nxt = []
-            for (x, sx), (y, sy) in zip(cur[::2], cur[1::2]):
-                bx, by = y < 0, x < 0
-                rx, ry = self.strength[x, rows], self.strength[y, rows]
-                # D2 and D3 mostly play at the better seed, D1 mostly at neutral sites
-                e = 0.0 if self.div == "d1" else np.where(sx < sy, 0.6, -0.6) * self.edge
-                xw = ((rx - ry + e + rng.normal(0, noise, self.sims) > 0) | bx) & ~by
-                real = ~(bx | by)
-                for z, opp, won in ((x, ry, xw), (y, rx, ~xw)):
-                    self.wab[z[real], rows[real]] += (won - cdf((self.bubble - opp) / GAME_SD))[real]
-                nxt.append((np.where(xw, x, y), np.where(xw, sx, sy)))
-            cur = nxt
-        return cur[0][0]
+        fmt = self.formats.get(c) or GENERIC[self.div]
+        real = [g for g in self.real if g[0] in set(m) and g[1] in set(m)]
+        # The real field wins over the file if it turns out bigger
+        fmt = {**fmt, "teams": max(fmt["teams"], len({t for h, a, _ in real for t in (h, a)}))}
+        seeds = conf_tourney.seed(pct, m, min(fmt["teams"], len(m)), real, rng)
+
+        def on_game(x, y, xw, live):
+            for z, opp, won in ((x, y, xw), (y, x, ~xw)):
+                self.wab[z[live], rows[live]] += (
+                    won - cdf((self.bubble - self.strength[opp, rows]) / GAME_SD))[live]
+        return seeds[:fmt["teams"]], *conf_tourney.play(fmt, seeds, self.strength, self.edge * fmt.get("edge", 1),
+                                         noise, rng, real, on_game)
 
     def result(self, pct: np.ndarray, noise: float, rng) -> dict[int, dict]:
-        """{team_id: {"in", "auto", "al", "label"}}. pct: conference winning percentage."""
+        """{team_id: {"in", "auto", "al", "label"}}. pct: conference winning percentage. With real
+        formats, ct: {"in": chance of making the conference tournament, "win": of winning it}."""
         n, rows = len(self.teams), np.arange(self.sims)
         ok = self.eligible & self.rated & (self.played >= 5)
         auto = np.zeros((n, self.sims), bool)
         groups = collections.defaultdict(list)
         for t, c in self.conf.items():
-            if ok[self.teams[t]]:
-                groups[c].append(self.teams[t])
-        groups = {c: np.array(m) for c, m in groups.items() if len(m) >= 4}
+            i = self.teams[t]
+            # Teams still joining D3 play in their conference tournaments but can't take the bid.
+            if ok[i] or (c in self.formats and self.rated[i] and self.played[i] >= 5):
+                groups[c].append(i)
+        ct = {}
         for c, m in groups.items():
-            seeds = m[np.argsort(-(pct[m] + rng.random((len(m), self.sims)) * 1e-4), axis=0)]
-            champ = seeds[0] if c in REGULAR_SEASON_BID else self._tournament(seeds, noise, rng)
-            auto[champ, rows] = True
+            m = np.array(m)
+            if ok[m].sum() < 4:
+                continue
+            if c in REGULAR_SEASON_BID:
+                auto[m[np.argmax(pct[m] + rng.random((len(m), self.sims)) * 1e-4, axis=0)], rows] = True
+                continue
+            seeds, champ, second = self._tournament(c, m, pct, noise, rng)
+            if c in self.formats:
+                ct.update({i: {"in": round(float((seeds == i).any(axis=0).mean()), 4),
+                               "win": round(float((champ == i).mean()), 4)} for i in m})
+            if c not in self.no_auto:       # an ineligible champion's bid: the runner-up, then the top seed
+                top = seeds[np.argmax(ok[seeds], axis=0), rows]
+                auto[np.where(ok[champ], champ, np.where(ok[second], second, top)), rows] = True
         score = self.wab + rng.logistic(0, 1 / SLOPE[self.div], (n, self.sims)).astype(np.float32)
         score[~ok] = -np.inf
         if self.div == "d2":
@@ -151,12 +165,24 @@ class Bids:
         inn, au = (auto | good).mean(axis=1), auto.mean(axis=1)
         lost = (~auto).sum(axis=1)                     # at-large chance: the runs it didn't win
         al = np.where(lost >= 50, (good & ~auto).sum(axis=1) / np.maximum(lost, 1), good.mean(axis=1))
-        return {t: {"in": round(float(inn[i]), 4), "auto": round(float(au[i]), 4),
-                    "al": round(float(al[i]), 4), "label": label(float(al[i]))} if ok[i]
-                else {"label": "ineligible"} if not self.eligible[i] else None
-                for t, i in self.teams.items()}
+        out = {}
+        for t, i in self.teams.items():
+            if not self.eligible[i]:
+                b = {"label": "ineligible"}
+            elif not ok[i]:
+                b = None
+            else:
+                b = {"in": round(float(inn[i]), 4), "auto": round(float(au[i]), 4),
+                     "al": round(float(al[i]), 4), "label": label(float(al[i]))}
+                if self.conf.get(t) in self.no_auto:    # winning the tournament wouldn't get it in
+                    b.update(auto=None, label="longshot" if b["label"] == "mustwin" else b["label"])
+            out[t] = {**(b or {}), **({"ct": ct[i]} if i in ct else {})} or None
+        return out
 
 
 def open_for(div: str, today: str) -> bool:
-    """Whether the odds are published: from the season's start until conference tournaments."""
-    return today[5:] >= "10-15" or today[5:] < UNTIL[div]
+    """Whether the odds are published: from the season's start until selection day, or until
+    conference tournaments start when the season's real formats haven't been collected."""
+    if today[5:] >= "10-15":
+        return True
+    return today[5:] < (SELECTION if conf_tourney.load(int(today[:4]), div) else UNTIL)[div]

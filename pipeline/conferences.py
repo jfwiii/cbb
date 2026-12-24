@@ -13,7 +13,7 @@ from pathlib import Path
 
 import numpy as np
 
-from . import config
+from . import bids, conf_tourney, config
 from .names import conf_mid, conf_name, conf_region, conf_short, team_towns
 from .ratings import MODEL_VERSION, load_fit
 from .season_sim import SIMS
@@ -69,7 +69,7 @@ def build(conn, site: Path, sid: int, factor_result: dict, players: dict, sims: 
         for g in conn.execute(
                 """SELECT game_id, home_id, away_id, status, home_score, away_score,
                           COALESCE(neutral,0) neutral FROM games
-                   WHERE season_id=? AND is_conference=1 AND status IN ('final','scheduled')""",
+                   WHERE season_id=? AND is_conference=1 AND game_type<>'conf_tourney' AND status IN ('final','scheduled')""",
                 (sid,)):
             c = conf_of.get(g["home_id"])
             if c is None or conf_of.get(g["away_id"]) != c:
@@ -85,6 +85,8 @@ def build(conn, site: Path, sid: int, factor_result: dict, players: dict, sims: 
                 remaining[c].append(g)
 
         ff = (factor_result.get(div) or {}).get("teams", {})
+        formats = conf_tourney.load(sid, div)
+        by_slug = {v["slug"]: v["name"] for v in teams.values()}
         conf_rows = []
         for c, ts in members.items():
             rated = [t for t in ts if t in cur]
@@ -115,13 +117,22 @@ def build(conn, site: Path, sid: int, factor_result: dict, players: dict, sims: 
                     "oproj_w": sim[t]["proj_w"], "oproj_l": sim[t]["proj_l"],
                     "lo": sim[t]["lo"], "hi": sim[t]["hi"], "games": sim[t]["games"],
                     "title": sim[t]["title"], "top4": sim[t]["top4"], "left": sim[t]["cleft"],
+                    "ct": (sim[t].get("bid") or {}).get("ct"),
                     "conf_factors": None if not fc or not fc["g"] else {
                         "g": fc["g"],
                         "off": {k: r1(fc["off"].get(k)) for k in ("eff", "efg", "tov", "orb", "ftr")},
                         "def": {k: r1(fc["def"].get(k)) for k in ("eff", "efg", "tov", "orb", "ftr")}},
                 })
             standings.sort(key=lambda x: (-(x["cw"] - x["cl"]), -x["cw"], -(x["em"] or -99)))
+            f = formats.get(c)
+            tourney = None
+            if f:
+                at = next((s[5:] for s in (f["first"], f["semis"], f["final_site"]) if s.startswith("host:")), None)
+                tourney = conf_tourney.describe(f, by_slug.get(at))
+                if c in bids.NO_AUTO.get(sid, ()):
+                    tourney += " No automatic NCAA bid expected this season: too few full members."
             _w(site / f"conf/{div}/{c}.json", {
+                "tourney": tourney,
                 "season": sid, "div": div, "conf": c, "name": names[c], "short": conf_short(c),
                 "asof": ds,
                 "avg_em": r1(avg), "sims": SIMS, "remaining_games": len(remaining.get(c, [])),

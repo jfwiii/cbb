@@ -213,7 +213,7 @@ def title_stakes(conn, sid: int, div: str, fit: dict, horizon: set[int], rng,
     for g in conn.execute(
             """SELECT game_id, date, home_id, away_id, status, home_score, away_score,
                       COALESCE(neutral,0) neutral FROM games
-               WHERE season_id=? AND is_conference=1 AND status IN ('final','scheduled')""",
+               WHERE season_id=? AND is_conference=1 AND game_type<>'conf_tourney' AND status IN ('final','scheduled')""",
             (sid,)):
         done = g["status"] == "final" and (asof is None or g["date"] < asof)
         c = conf_of.get(g["home_id"])
@@ -232,7 +232,8 @@ def title_stakes(conn, sid: int, div: str, fit: dict, horizon: set[int], rng,
             played[g["away_id"]] += 1
     finals_per_team = collections.Counter()
     for g in conn.execute("SELECT home_id, away_id FROM games WHERE season_id=? AND "
-                          "is_conference=1 AND status='final' AND date < ?", (sid, asof or "9999")):
+                          "is_conference=1 AND game_type<>'conf_tourney' AND status='final' "
+                          "AND date < ?", (sid, asof or "9999")):
         finals_per_team[g["home_id"]] += 1
         finals_per_team[g["away_id"]] += 1
     out = {}

@@ -1,44 +1,44 @@
-conf_id,teams,byes,start,final,early_sites,final_sites,status,note,source
-amcc,6,2,,,higher seed,one host: highest seed left,2026,,amccsports.org
-american-rivers,6,2,02-23,02-27,higher seed,higher seed,2027 dates,,rollrivers.com
-asc,4,0,02-23,02-27,one host: highest seed left,one host: highest seed left,open,"4 teams at the top seed in 2026; the 2027 dates add a February 23 round, so the field may be 6",ascsports.org
-atlantic-east,5,3,,02-27,higher seed,higher seed,open,"5 teams in 2026; the 2027 dates show only semifinals and a final, so it may be 4",atlanticeast.com
-c2c,6,2,02-25,02-27,host: chris-newport,host: chris-newport,open,"6 or 7 teams (conference pages differ). Automatic bid in doubt: five active members, and the NCAA declined a waiver in March 2026",c2csports.com
-cciw,6,2,02-23,02-27,higher seed,one host: highest seed left,2027,,cciw.org
-ccs,6,2,02-23,02-27,higher seed,one host: highest seed left,2027 dates,,collegiateconferenceofthesouth.com
-centennial,6,2,02-23,02-28,higher seed,higher seed,2027 dates,reseeds for the semifinals,centennial.org
-cne,6,2,02-23,02-27,higher seed,higher seed,2027 dates,,cnesports.org
-cunyac,6,2,02-20,02-26,higher seed,host: brooklyn,2027,first round and semifinals at higher seeds; final at Brooklyn,cunyathletics.com
-empire-8,8,0,02-20,02-27,higher seed,higher seed,2027,,empire8.com
-great-northeast,8,0,02-23,02-27,higher seed,higher seed,2027,semifinals and final at the highest seeds left,thegnac.com
-hcac,8,0,,,higher seed,one host: highest seed left,2026,school calendars disagree on the 2027 dates by a day,heartlandconf.org
-landmark,6,2,02-23,02-27,higher seed,higher seed,2027 dates,,landmarkconference.org
-liberty-league,6,2,02-23,02-28,higher seed,higher seed,2027,,libertyleagueathletics.com
-little-east,6,2,,,higher seed,higher seed,2026,,littleeast.com
-mac-commonwealth,4,0,,02-27,higher seed,higher seed,open,4 teams in 2026; see mac-freedom,gomacsports.com
-mac-freedom,4,0,02-22,02-27,higher seed,higher seed,open,"4 teams in 2026; the 2027 page lists a first round on February 22, which 4 teams would not need",gomacsports.com
-mascac,6,2,02-23,02-27,higher seed,higher seed,2027 dates,,mascac.com
-miac,6,2,02-23,02-27,higher seed,higher seed,2027 dates,reseeds after the first round,miacathletics.com
-michigan-intercol. ath. assn.,6,2,02-23,02-27,higher seed,one host: highest seed left,2027 dates,,miaa.org
-mwc,6,2,02-23,02-27,higher seed,one host: highest seed left,2027,new for 2027: up from 4 teams,midwestconference.org
-nacc,8,0,02-24,02-28,higher seed,higher seed,2027,,naccsports.org
-ncac,6,2,02-23,02-27,higher seed,one host: highest seed left,2027 dates,,northcoast.org
-nescac,8,0,02-20,02-28,higher seed,one host: highest seed left,2027,,nescac.com
-newmac,6,2,02-23,02-27,higher seed,higher seed,2027,,newmacsports.com
-njac,6,2,02-20,02-26,higher seed,higher seed,2027 dates,,njacsports.com
-north-atlantic,6,2,,,higher seed,higher seed,2026,ran February 19-28 in 2026,nacathletics.com
-nwc,4,0,,,one host: highest seed left,one host: highest seed left,2026,from game results,
-oac,6,2,02-23,02-27,higher seed,higher seed,2027 dates,,oac.org
-odac,8,0,02-24,02-28,higher seed,"neutral: Salem, VA",2027,,odaconline.com
-pac,8,0,02-23,02-27,higher seed,higher seed,2027,two divisions,pacathletics.org
-saa,6,2,02-25,02-27,host,host,open,one site for every round; the conference lists both Maryville and Rhodes as the 2027 host,saa-sports.com
-scac,6,2,02-26,02-28,"neutral: Bossier City, LA","neutral: Bossier City, LA",2027,new for 2027: first neutral site,scacsports.com
-sciac,5,3,02-23,02-27,higher seed,higher seed,2027,,thesciac.org
-skyline,8,0,,,higher seed,higher seed,2026,,skylineconference.org
-sliac,6,2,02-24,02-27,higher seed,one host: highest seed left,2027 dates,,sliac.org
-sunyac,6,2,02-23,02-27,higher seed,one host: highest seed left,open,6 teams in 2026; the schedule page describes 8,sunyacsports.com
-uaa,0,0,,,,,2026,no tournament: the regular-season champion gets the bid,
-umac,4,0,02-24,02-27,higher seed,higher seed,2027,,umacathletics.com
-united-east,10,6,02-16,02-27,higher seed,higher seed,2027 dates,12 teams in the conference,gounitedeast.com
-usa-south,6,2,02-23,02-27,higher seed,higher seed,2027 dates,,usasouth.net
-wiac,6,2,02-23,02-27,higher seed,higher seed,2027 dates,,wiacsports.com
+conf_id,teams,byes,start,final,first,semis,final_site,reseed,status,note,source
+amcc,6,2,02-21,,high,top,top,,2026,"start is the day after the last conference game, until dates are found",amccsports.org
+american-rivers,6,2,02-23,02-27,high,high,high,,2027 dates,,rollrivers.com
+asc,4,0,02-23,02-27,high,top,top,,open,"4 teams at the top seed in 2026; the 2027 dates add a February 23 round, so the field may be 6",ascsports.org
+atlantic-east,5,3,02-21,02-27,high,high,high,,open,"5 teams in 2026; the 2027 dates show only semifinals and a final, so it may be 4; start is the day after the last conference game, until dates are found",atlanticeast.com
+c2c,6,2,02-25,02-27,host:chris-newport,host:chris-newport,host:chris-newport,,open,"6 or 7 teams (conference pages differ). Automatic bid in doubt: five active members, and the NCAA declined a waiver in March 2026",c2csports.com
+cciw,6,2,02-23,02-27,high,top,top,,2027,,cciw.org
+ccs,6,2,02-23,02-27,high,top,top,,2027 dates,,collegiateconferenceofthesouth.com
+centennial,6,2,02-23,02-28,high,high,high,yes,2027 dates,reseeds for the semifinals,centennial.org
+cne,6,2,02-23,02-27,high,high,high,,2027 dates,,cnesports.org
+cunyac,6,2,02-20,02-26,high,high,host:brooklyn,,2027,first round and semifinals at higher seeds; final at Brooklyn,cunyathletics.com
+empire-8,8,0,02-20,02-27,high,high,high,,2027,,empire8.com
+great-northeast,8,0,02-23,02-27,high,high,high,,2027,semifinals and final at the highest seeds left,thegnac.com
+hcac,8,0,02-21,,high,top,top,,2026,"school calendars disagree on the 2027 dates by a day; start is the day after the last conference game, until dates are found",heartlandconf.org
+landmark,6,2,02-23,02-27,high,high,high,,2027 dates,,landmarkconference.org
+liberty-league,6,2,02-23,02-28,high,high,high,,2027,,libertyleagueathletics.com
+little-east,6,2,02-21,,high,high,high,,2026,"start is the day after the last conference game, until dates are found",littleeast.com
+mac-commonwealth,4,0,02-21,02-27,high,high,high,,open,"4 teams in 2026; see mac-freedom; start is the day after the last conference game, until dates are found",gomacsports.com
+mac-freedom,4,0,02-22,02-27,high,high,high,,open,"4 teams in 2026; the 2027 page lists a first round on February 22, which 4 teams would not need",gomacsports.com
+mascac,6,2,02-23,02-27,high,high,high,,2027 dates,,mascac.com
+miac,6,2,02-23,02-27,high,high,high,yes,2027 dates,reseeds after the first round,miacathletics.com
+michigan-intercol. ath. assn.,6,2,02-23,02-27,high,top,top,,2027 dates,,miaa.org
+mwc,6,2,02-23,02-27,high,top,top,,2027,new for 2027: up from 4 teams,midwestconference.org
+nacc,8,0,02-24,02-28,high,high,high,,2027,,naccsports.org
+ncac,6,2,02-23,02-27,high,top,top,,2027 dates,,northcoast.org
+nescac,8,0,02-20,02-28,high,top,top,,2027,,nescac.com
+newmac,6,2,02-23,02-27,high,high,high,,2027,,newmacsports.com
+njac,6,2,02-20,02-26,high,high,high,,2027 dates,,njacsports.com
+north-atlantic,6,2,02-21,,high,high,high,,2026,"ran February 19-28 in 2026; start is the day after the last conference game, until dates are found",nacathletics.com
+nwc,4,0,02-21,,high,top,top,,2026,"from game results; start is the day after the last conference game, until dates are found",
+oac,6,2,02-23,02-27,high,high,high,,2027 dates,,oac.org
+odac,8,0,02-24,02-28,high,neutral,neutral,,2027,"semifinals and final in Salem, VA",odaconline.com
+pac,8,0,02-23,02-27,high,high,high,,2027,"two divisions, seeded by division; simulated here by overall conference record",pacathletics.org
+saa,6,2,02-25,02-27,neutral,neutral,neutral,,open,one site for every round; the conference lists both Maryville and Rhodes as the 2027 host; treated as neutral until that is settled,saa-sports.com
+scac,6,2,02-26,02-28,neutral,neutral,neutral,,2027,"new for 2027: every game in Bossier City, LA; division winners may get the byes",scacsports.com
+sciac,5,3,02-23,02-27,high,high,high,,2027,,thesciac.org
+skyline,8,0,02-21,,high,high,high,,2026,"two divisions; simulated here by overall conference record; start is the day after the last conference game, until dates are found",skylineconference.org
+sliac,6,2,02-24,02-27,high,top,top,,2027 dates,,sliac.org
+sunyac,6,2,02-23,02-27,high,top,top,,open,6 teams in 2026; the schedule page describes 8,sunyacsports.com
+uaa,0,0,,,,,,,2026,no tournament: the regular-season champion gets the bid,
+umac,4,0,02-24,02-27,high,high,high,,2027,,umacathletics.com
+united-east,10,6,02-16,02-27,high,high,high,,2027 dates,12 teams in the conference,gounitedeast.com
+usa-south,6,2,02-23,02-27,high,high,high,,2027 dates,,usasouth.net
+wiac,6,2,02-23,02-27,high,high,high,,2027 dates,,wiacsports.com

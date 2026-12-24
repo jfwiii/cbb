@@ -124,6 +124,7 @@ const BID = {
   bubble: ["On the Bubble", "30-70% to get in without winning the conference tournament"],
   outside: ["Outside Looking In", "10-30% to get in without winning the conference tournament"],
   mustwin: ["Must Win Conference Tournament", "Less than 10% to get in without winning the conference tournament"],
+  longshot: ["Long Shot", "Less than 10% to get in, and no automatic bid for this conference"],
 };
 
 /** NCAA tournament odds: the label goes by the at-large chance, the big number is overall. */
@@ -136,14 +137,22 @@ function Bid({ b }) {
     <div className="bid">
       <span className={`bidtag ${b.label}`} title={why}>{name}</span>
       <span><b>{odds(b.in)}</b> to make the NCAA tournament</span>
-      <span className="muted">{odds(b.auto)} to win the automatic bid · {odds(b.al)} if they don&apos;t win it</span>
+      <span className="muted">{b.auto == null ? "No automatic bid expected for this conference: too few full members" : <>{odds(b.auto)} to win the automatic bid · {odds(b.al)} if they don&apos;t win it</>}</span>
     </div>
   );
 }
 
 /** Where the full-season simulation has this team finishing. */
 function Projection({ p, team }) {
-  if (!p?.left) return null;
+  if (!p || (!p.left && !p.bid)) return null;
+  const ct = p.bid?.ct;
+  if (!p.left) return (
+    <div className="panel" style={{ gridColumn: "1 / -1" }}>
+      <h3>Postseason odds <span className="lbl">10,000 simulations of the conference tournaments</span></h3>
+      <Bid b={p.bid} />
+      {ct ? <div className="strip" style={{ margin: "4px 0 0" }}><div className="stat"><div className="k">{team.conf_short || "Conference"} tournament title</div><div className="v">{odds(ct.win)}</div></div></div> : null}
+    </div>
+  );
   const rec = (w) => `${w}-${p.games - w}`;
   const S = ({ k, v }) => <div className="stat"><div className="k">{k}</div><div className="v">{v}</div></div>;
   return (
@@ -157,6 +166,7 @@ function Projection({ p, team }) {
           <S k="Conference record" v={`${f1(p.cproj_w)}-${f1(p.cproj_l)}`} />
           <S k={`${team.conf_short || "Conference"} regular-season title`} v={odds(p.title)} />
           <S k="Top-4 finish" v={odds(p.top4)} />
+          {ct ? <S k={`${team.conf_short || "Conference"} tournament title`} v={odds(ct.win)} /> : null}
         </> : null}
       </div>
       <WinsChart dist={p.dist} games={p.games} lo={p.lo} hi={p.hi} />

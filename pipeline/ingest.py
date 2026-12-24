@@ -11,7 +11,7 @@ import time
 from dataclasses import dataclass, field
 from pathlib import Path
 
-from . import config, crosswalk, espn
+from . import conf_tourney, config, crosswalk, espn
 from .fetch import Fetcher
 from .ncaa import (NcaaClient, conf_name, conf_seo, game_status, name_key, parse_boxscore,
                    pbp_summary, possessions, team_key, tipoff_utc, to_int)
@@ -449,6 +449,7 @@ def finalize(conn: sqlite3.Connection, seasons: set[int]) -> None:
                               WHERE h.team_id=games.home_id AND h.season_id=games.season_id
                                 AND a.team_id=games.away_id AND a.season_id=games.season_id)
                WHERE season_id=?""", (sid,))
+        conf_tourney.tag(conn, sid)
         conn.execute(
             """UPDATE game_quality SET is_duplicate = EXISTS (
                  SELECT 1 FROM games g1, games g2

@@ -19,6 +19,7 @@ from statistics import NormalDist
 
 import numpy as np
 
+from . import conf_tourney
 from .bids import Bids, open_for
 from .ratings import predict
 
@@ -74,7 +75,7 @@ def simulate(conn, sid: int, div: str, fit: dict, today: str, rates: dict, rng,
             conf[r["team_id"]] = r["conf_id"]
     n = len(teams)
     W, L, CW, CL, left, cleft = (np.zeros(n, dtype=int) for _ in range(6))
-    todo, done = [], []
+    todo, done, real = [], [], []           # real: conference tournament games
     for g in conn.execute(
             """SELECT g.game_id, g.date, g.home_id, g.away_id, g.status, g.home_score, g.away_score,
                       COALESCE(g.neutral,0) neutral, g.is_conference, g.game_type,
@@ -86,12 +87,20 @@ def simulate(conn, sid: int, div: str, fit: dict, today: str, rates: dict, rng,
         h, a = teams.get(g["home_id"]), teams.get(g["away_id"])
         is_conf = bool(g["is_conference"]) and conf.get(g["home_id"]) is not None \
             and conf.get(g["home_id"]) == conf.get(g["away_id"])
+        if g["game_type"] == "conf_tourney":
+            hs, s = g["home_score"], g["away_score"]
+            real.append((g["date"], h, a, hs > s if g["status"] == "final" and hs != s
+                         and None not in (hs, s) else None))
+            if g["status"] != "final":
+                continue
         if g["status"] == "final":
             if g["home_score"] is None or g["away_score"] is None or g["home_score"] == g["away_score"]:
                 continue
             won = g["home_score"] > g["away_score"]
             if h is not None and a is not None:
                 done.append((h, a, won, bool(g["neutral"])))
+            if g["game_type"] == "conf_tourney":
+                continue
             for t, w in ((h, won), (a, not won)):
                 if t is not None:
                     (W if w else L)[t] += 1
@@ -111,6 +120,7 @@ def simulate(conn, sid: int, div: str, fit: dict, today: str, rates: dict, rng,
     bid = Bids(conn, sid, div, teams, conf, fit, offset, regions) \
         if regions is not None and fit["teams"] and open_for(div, today) else None
     if bid:
+        bid.real = conf_tourney.settle(real)
         for h, a, won, neutral in done:
             bid.game(h, a, np.full(sims, won), neutral)
     for g, h, a, is_conf in todo:
