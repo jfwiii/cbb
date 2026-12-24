@@ -29,7 +29,8 @@ import sys
 import zipfile
 from pathlib import Path
 
-WEIGHTS = {"d1": {"kenpom": 0.50, "massey": 0.25, "torvik": 0.25, "site": 0.0},
+# D1 weights were fitted on 2021-2026: reports/phase4/tournament-weights.md
+WEIGHTS = {"d1": {"kenpom": 0.35, "torvik": 0.25, "site": 0.25, "massey": 0.15},
            "d2": {"massey": 0.50, "site": 0.50}}
 MIN_MATCHED = 0.97          # share of the division each source must cover
 ALIASES = Path(__file__).resolve().parent.parent / "data" / "rating_aliases.csv"
@@ -185,7 +186,7 @@ def main(argv=None) -> int:
     ap.add_argument("--date", required=True, help="ratings through this date")
     for s in ("kenpom", "massey", "torvik"):
         ap.add_argument(f"--{s}", type=Path)
-    ap.add_argument("--weights", help='for example "kenpom=50,massey=25,torvik=12.5,site=12.5"')
+    ap.add_argument("--weights", help='for example "kenpom=50,massey=25,torvik=25"')
     ap.add_argument("--out", type=Path, default=Path("data/composite"))
     a = ap.parse_args(argv)
     w = dict(WEIGHTS[a.div])

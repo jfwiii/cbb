@@ -23,8 +23,8 @@ As of 2026-12-24. Update this list as items finish.
 - See the "Switch to this now" alert fire on a real close game, and judge whether it comes early enough.
 - Check D2 and D3 live scores and live Excitement on their next full slate.
 
-**Decide: the D1 tournament blend** (backtest: `reports/phase4/tournament-blend.md`)
-- Fitted on 2021-2026 (`reports/phase4/tournament-weights.md`): any sensible blend beats KenPom alone, and sensible blends tie with each other. Suggested: KenPom 35, Torvik 25, the site 25, Massey 15.
+**The D1 tournament blend: KenPom 35, Torvik 25, the site 25, Massey 15** (decided 2026-12-24)
+- Fitted on 2021-2026 (`reports/phase4/tournament-weights.md`): any sensible blend beats KenPom alone, and sensible blends tie with each other.
 - Judge tournament predictions by Brier score, as Kaggle's March Machine Learning Mania does: on past tournaments first, then late-season games. A blend has to beat KenPom alone.
 - The ratings come by hand: no KenPom subscription or API. `pipeline/composite.py` reads the saved tables, matches team names and writes the blend to `data/composite/`; the saved tables stay in `/private/` (not in git). All three readers are proven on real files (2026-12-24): every one of the 365 D1 teams matched. KenPom and Massey are saved from the browser as a single-file page (.mhtml).
 - Save KenPom's and Massey's tables between the bracket's release and the first game: their pages show only current ratings. Torvik's daily file can be downloaded later. D2 needs Massey's D2 table after the D2 bracket.
@@ -397,7 +397,7 @@ The saved tournament.jfwiii.net page is in `reference/tournament/`: the source f
 
 - **Conference tournament week (late February to Selection Sunday):** each conference page gets a bracket simulation with title and auto-bid odds. Tonight ranks tournament games higher through the Stakes component.
 - **Switch-over:** when the ncaa.com brackets endpoint returns a field for the current season, `/` redirects to `/tournament` until the day after the title game. A config date override is kept as a backup.
-- **D1 tournament:** keep the existing sections (Methodology, Team Probabilities, Full Bracket, Path Analysis, TV Guide) and the stage selector. Build with the 50% KenPom / 25% Torvik / 25% Massey composite and show the site's own AdjEM as a comparison column. Whether the site's rating joins the composite is decided before March (see Open questions). TV Guide matchup matrices use the site's own adjusted factors.
+- **D1 tournament:** keep the existing sections (Methodology, Team Probabilities, Full Bracket, Path Analysis, TV Guide) and the stage selector. Build with the 35% KenPom / 25% Torvik / 25% site / 15% Massey composite and show the site's own AdjEM as a comparison column. TV Guide matchup matrices use the site's own adjusted factors.
 - **D2 tournament:** the same template at `/tournament/d2`, with the D2 field of 64 in eight regions. The simulation gives home court to regional hosts. The composite is the site's own AdjEM blended with Massey.
 - **D3:** the same template, only if D3 passes Phase 0.
 - **Value Report / public pick rates:** left out of the public build, as on the current public tournament site. A private flag can turn it back on.
@@ -487,7 +487,7 @@ Nice-to-haves nobody is waiting for; no plan or date.
 
 Settled so far, and now in Decisions locked: name, timeline, FT rate, D2 bid proxy, TV/stream source, women's basketball (later, via a `sport` column), Watch Score weights and tags, CSV downloads, the BPM-style rating in Phase 5, and a public repo with data on GitHub Pages.
 
-- [ ] **Before conference tournaments: the D1 tournament composite.** Tested against Torvik on 2026-12-24 (`reports/phase4/tournament-blend.md`); the weights are still to be decided. Should the site's own rating join it? KenPom stays in regardless, as the industry standard. Default: keep 50/25/25 KenPom/Torvik/Massey with the site's AdjEM shown beside it, and decide with the Phase 3 backtest numbers. **Getting the ratings (checked 2026-12-23):** an automated pull won't work as planned. KenPom and Massey answer automated requests with a bot check, and Torvik's robots.txt disallows automated reading of its data files, so nothing here should scrape them. Routes that do work: KenPom's paid API ($95/year, reported to include past dates), Torvik's per-season daily zips (2010 on) downloaded by hand, and Massey's table saved by hand. The backtest can then use past seasons rather than one tournament. Raw third-party tables stay out of this public repo.
+- [x] **The D1 tournament composite.** Decided 2026-12-24: KenPom 35, Torvik 25, the site 25, Massey 15 (`reports/phase4/tournament-weights.md`). **Getting the ratings (checked 2026-12-23):** an automated pull won't work as planned. KenPom and Massey answer automated requests with a bot check, and Torvik's robots.txt disallows automated reading of its data files, so nothing here should scrape them. Routes that do work: KenPom's paid API ($95/year, reported to include past dates), Torvik's per-season daily zips (2010 on) downloaded by hand, and Massey's table saved by hand. The backtest can then use past seasons rather than one tournament. Raw third-party tables stay out of this public repo.
 
 ## Sources
 
