@@ -25,7 +25,9 @@ As of 2026-12-24. Update this list as items finish.
 
 **Decide: the D1 tournament blend** (backtest: `reports/phase4/tournament-blend.md`)
 - The site's own rating predicted games as well as Torvik's from mid-January on, and averaging the two beat Torvik alone. Suggested: KenPom 50, Torvik 12.5, the site 12.5, Massey 25.
-- Choose how the ratings get here in March: by hand, or through the KenPom API ($95/year).
+- The ratings come by hand: no KenPom subscription or API. `pipeline/composite.py` reads the saved tables, matches team names and writes the blend to `data/composite/`; the saved tables stay in `/private/` (not in git). Torvik is proven on real files; KenPom and Massey need one practice save each to check the readers.
+- Save KenPom's and Massey's tables between the bracket's release and the first game: their pages show only current ratings. Torvik's daily file can be downloaded later. D2 needs Massey's D2 table after the D2 bracket.
+- Massey goes in by power rating. The 2026 page used only its rank, converted to points, which squeezed the gaps between top teams.
 
 **Best Games beta tag:** Stakes is there because what a game means is interesting in itself, not to predict the other parts, so it isn't tested against them. Nothing else holds up removing the tag.
 
@@ -433,7 +435,7 @@ The main job runs at about 4:15 a.m. ET from November through early April, and a
 | GitHub Pages | Nightly JSON + CSV | Free for public repos | Tens of MB, replaced nightly | $0 |
 | Netlify | Site code only | Free tier is enough: a few deploys a month, on code changes only | Free tier | $0 |
 | Cloudflare R2 (fallback only) | Storage if Releases get clumsy | 10 GB, 1M writes, 10M reads/month, free egress ([R2 pricing](https://developers.cloudflare.com/r2/pricing/)) | 1–2 GB | $0 |
-| Rating inputs for March | Tournament composite | KenPom's front-page ratings table, Torvik's data files and Massey are all free | Downloaded by hand, or KenPom's API; no automated pull (see Open questions) | $0, or $95/year with the KenPom API |
+| Rating inputs for March | Tournament composite | KenPom's front-page ratings table, Torvik's data files and Massey are all free | Saved by hand and read by `pipeline/composite.py`; no automated pull (see Open questions) | $0 |
 
 The repo is public so the pipeline's Actions minutes are unlimited and the nightly data can be served from GitHub Pages. Nothing in the repo is sensitive. Any keys live in GitHub Actions secrets, and the data is public on the site anyway. Keeping nightly data off Netlify also means the site never needs more than Netlify's free tier.
 
