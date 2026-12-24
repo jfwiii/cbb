@@ -31,7 +31,7 @@ As of 2026-12-24. Update this list as items finish.
 - Massey goes in by power rating. The 2026 page used only its rank, converted to points, which squeezed the gaps between top teams.
 
 **Before conference tournaments start (February 16 in D3, late February in D1 and D2): tournament mode**
-1. D3 and D2 are done: real formats (`data/reference/conference-tournaments-2027-*.csv`), title odds on team and conference pages, and tournament odds that run to selection day (D3 March 1, D2 March 7). In early February, recheck the rows marked `open` or `2026`, the `start` dates (games from then on count as tournament games, so a wrong date puts them in the standings) and C2C's automatic bid (`NO_AUTO`; assumed to have none). D2 rows to recheck: the hosts of the Great Northwest and PacWest (not found, treated as neutral), the GAC's site, and nine dates or formats carried over from 2026.
+1. D3 and D2 are done: real formats (`data/reference/conference-tournaments-2027-*.csv`), title odds on team and conference pages, and tournament odds that run to selection day (D3 March 1, D2 March 7). In early February, recheck the rows marked `open` or `2026`, the `start` dates (games from then on count as tournament games, so a wrong date puts them in the standings) and C2C's automatic bid (`NO_AUTO`; assumed to have none). D2 rows to recheck: the hosts of the Great Northwest and PacWest (not found, treated as neutral), the GAC's site, and the eight formats carried over from 2026.
 2. Collect the D1 formats the same way. A new file is all the code needs (`entry` handles double and triple byes); until then D1 odds stop on March 1. Selection days are in `SELECTION`.
 3. D1 and D2 NCAA tournament pages; bid and seeding chances feed Stakes.
 
