@@ -17,24 +17,20 @@ Nov 26, 2026
 
 ## Next steps
 
-As of 2026-12-23. Update this list as items finish.
+As of 2026-12-24. Update this list as items finish.
 
 **On the next full game days**
 - See the "Switch to this now" alert fire on a real close game, and judge whether it comes early enough.
 - Check D2 and D3 live scores and live Excitement on their next full slate.
 
-**When there's time: the tournament blend backtest** (details under Open questions)
-1. Download Torvik's daily ratings zips for 2024-25, 2025-26 and 2026-27 from barttorvik.com/trank-time-machine.php, by hand.
-2. Test whether the site's own rating adds anything alongside Torvik.
-3. If it does, consider the KenPom API ($95/year; confirm it covers past dates first) for the full test. If not, keep the site's rating out of the blend.
-4. Either way, choose how the ratings get here in March: by hand or through the KenPom API.
+**Decide: the D1 tournament blend** (backtest: `reports/phase4/tournament-blend.md`)
+- The site's own rating predicted games as well as Torvik's from mid-January on, and averaging the two beat Torvik alone. Suggested: KenPom 50, Torvik 12.5, the site 12.5, Massey 25.
+- Choose how the ratings get here in March: by hand, or through the KenPom API ($95/year).
 
-**Early January**
-- Check whether Stakes helps pick the best games; adjust its 30% weight if not.
-- If that holds up, remove the last beta tag (Best Games).
+**Best Games beta tag:** Stakes is there because what a game means is interesting in itself, not to predict the other parts, so it isn't tested against them. Nothing else holds up removing the tag.
 
 **Before conference tournaments start (mid-February in D3, late February in D1 and D2): tournament mode**
-1. Collect each conference's bracket format: teams, byes, sites.
+1. Collect each conference's bracket format: teams, byes, sites. D3 is in `data/reference/conference-tournaments-2027-d3.csv` (its `status` says whether each comes from 2027 or 2026 information; recheck the `open` ones in early February). D2 and D1 are still to do.
 2. Conference tournament simulations, with title odds beside the regular-season title odds. Feed them into the tournament odds (`pipeline/bids.py`), which stop on February 12 (D3), February 22 (D2) and March 1 (D1) until then.
 3. D1 and D2 NCAA tournament pages; bid and seeding chances feed Stakes.
 
@@ -488,7 +484,7 @@ Nice-to-haves nobody is waiting for; no plan or date.
 
 Settled so far, and now in Decisions locked: name, timeline, FT rate, D2 bid proxy, TV/stream source, women's basketball (later, via a `sport` column), Watch Score weights and tags, CSV downloads, the BPM-style rating in Phase 5, and a public repo with data on GitHub Pages.
 
-- [ ] **Before conference tournaments: the D1 tournament composite.** Should the site's own rating join it? KenPom stays in regardless, as the industry standard. Default: keep 50/25/25 KenPom/Torvik/Massey with the site's AdjEM shown beside it, and decide with the Phase 3 backtest numbers. **Getting the ratings (checked 2026-12-23):** an automated pull won't work as planned. KenPom and Massey answer automated requests with a bot check, and Torvik's robots.txt disallows automated reading of its data files, so nothing here should scrape them. Routes that do work: KenPom's paid API ($95/year, reported to include past dates), Torvik's per-season daily zips (2010 on) downloaded by hand, and Massey's table saved by hand. The backtest can then use past seasons rather than one tournament. Raw third-party tables stay out of this public repo.
+- [ ] **Before conference tournaments: the D1 tournament composite.** Tested against Torvik on 2026-12-24 (`reports/phase4/tournament-blend.md`); the weights are still to be decided. Should the site's own rating join it? KenPom stays in regardless, as the industry standard. Default: keep 50/25/25 KenPom/Torvik/Massey with the site's AdjEM shown beside it, and decide with the Phase 3 backtest numbers. **Getting the ratings (checked 2026-12-23):** an automated pull won't work as planned. KenPom and Massey answer automated requests with a bot check, and Torvik's robots.txt disallows automated reading of its data files, so nothing here should scrape them. Routes that do work: KenPom's paid API ($95/year, reported to include past dates), Torvik's per-season daily zips (2010 on) downloaded by hand, and Massey's table saved by hand. The backtest can then use past seasons rather than one tournament. Raw third-party tables stay out of this public repo.
 
 ## Sources
 
