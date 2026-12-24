@@ -1,0 +1,24 @@
+conf_id,teams,byes,entry,start,final,first,semis,final_site,reseed,status,note,source
+cacc,8,0,,03-02,,high,host:holy-family,host:holy-family,,2027 dates,"quarterfinals March 2; Holy Family hosts the last rounds",athletics.holyfamily.edu
+ccaa,6,2,,03-03,03-06,host:cal-st-san-bdino,host:cal-st-san-bdino,host:cal-st-san-bdino,,2027 dates,"dates and site for 2027; six teams in 2025 and 2026",goccaa.org
+ciaa,12,4,,02-23,02-27,neutral,neutral,neutral,,2027 dates,"seeded by division (six from each); simulated by overall conference record",baltimore.org
+conference-carolinas,12,6,6/3/1/2,02-25,,neutral/high/neutral,neutral,neutral,,2026,"2026 bracket: first two rounds at seeds 4-6, then Spartanburg; start is the day after the last conference game",conferencecarolinas.com
+ecc,6,2,,03-03,03-07,high,top,top,,2027 dates,,eccsports.org
+g-mac,8,0,,03-01,03-06,high,top,top,,2027 dates,"dates from Findlay's calendar, which gives two-day ranges",findlay.edu
+gac,8,0,,03-04,03-07,neutral,neutral,neutral,,2027 dates,"dates from Oklahoma Baptist; the 2027 site was out for bid, assumed neutral",obubison.com
+gliac,8,0,,03-03,03-07,high,top,top,,2027 dates,,svsucardinals.com
+glvc,8,0,,03-04,03-07,neutral,neutral,neutral,,2027 dates,"St. Joseph, Missouri",glvcsports.com
+great-northwest,6,2,,02-28,,neutral,neutral,neutral,,open,"held on a member's campus; the 2027 host wasn't found. Start is the day after the last conference game",gnacsports.com
+gulf-south,8,0,,02-27,,high,high,high,,2026,"start is the day after the last conference game",gscsports.org
+lone-star,8,0,,02-28,,neutral,neutral,neutral,,2026,"Frisco, Texas; start is the day after the last conference game",lonestarconference.org
+mec,10,6,,03-03,03-07,neutral,neutral,neutral,,2027 dates,"Wheeling, West Virginia, through 2028",hilltoppersports.com
+mid-america-intercollegiate,10,6,,03-03,03-07,neutral,neutral,neutral,,2027 dates,"Municipal Auditorium, Kansas City, through 2030",visitkc.com
+ne10,8,0,,02-24,,high,high,high,,2026,"start is the day after the last conference game",northeast10.org
+nsic,12,4,,02-21,,high/neutral,neutral,neutral,,2026,"opening round on campus, then Sioux Falls; start is the day after the last conference game",northernsun.org
+pacwest,6,2,,02-28,,neutral,neutral,neutral,,open,"held on a member's campus; the 2027 host wasn't found. Start is the day after the last conference game",thepacwest.com
+peach-belt,8,0,,03-03,03-07,high,top,top,,2027 dates,,peachbeltconference.org
+psac,12,4,,02-28,,high,top,top,,2026,"seeded by division (six from each); simulated by overall conference record. Start is the day after the last conference game",gannonsports.com
+rmac,8,0,,03-02,03-06,high,top,top,,2027 dates,,bhsuathletics.com
+sac,8,0,,02-28,,neutral,neutral,neutral,,2026,"Rock Hill, South Carolina; start is the day after the last conference game",thesac.com
+siac,12,4,,02-24,,high/neutral,neutral,neutral,,2026,"first round on campus, then one site; start is the day after the last conference game",benedicttigers.com
+sunshine-state,8,0,,03-02,03-07,high,high,high,,2027 dates,,fscmocs.com

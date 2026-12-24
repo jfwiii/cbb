@@ -9,6 +9,10 @@ game), where each round is played and whether the bracket reseeds. Sites:
     host:<slug>  every game at that team's court
     neutral      nobody's court
 
+`first` covers every round before the semifinals; when they differ it lists them ("high/neutral").
+`entry` is for byes of different lengths: how many teams enter in each round ("6/3/1/2": seeds
+7-12 start in round one, 4-6 in round two, 3 in round three, and 1-2 in the semifinals).
+
 ncaa.com lists these games as ordinary conference games, so tag() marks them; standings,
 regular-season title odds and Stakes leave the marked games out.
 """
@@ -40,19 +44,24 @@ def describe(f: dict, host: str | None = None) -> str:
     if not f["teams"]:
         return "No conference tournament: the regular-season champion gets the automatic bid."
     byes = 2 ** math.ceil(math.log2(f["teams"])) - f["teams"]
+    entry = [int(x) for x in (f.get("entry") or "").split("/") if x]
     where = {"high": "at the higher seed", "top": "at the top seed" + (" left" if f["teams"] > 4 else ""), "neutral": "at a neutral site"}
     # rounds that share a site are described together
-    names = (["early rounds" if f["teams"] > 8 else "first round"] if f["teams"] > 4 else []) + ["semifinals", "final"]
-    sites = ([f["first"]] if f["teams"] > 4 else []) + [f["semis"], f["final_site"]]
+    first = f["first"].split("/")
+    early = (["early rounds" if f["teams"] > 8 else "first round"] if len(first) == 1 else
+             ["first round", "second round", "third round"][:len(first) - 1] + ["quarterfinals"])
+    names = (early if f["teams"] > 4 else []) + ["semifinals", "final"]
+    sites = (first if f["teams"] > 4 else []) + [f["semis"], f["final_site"]]
     groups = []
     for n, s in zip(names, sites):
         if groups and groups[-1][1] == s:
             groups[-1][0].append(n)
         else:
             groups.append([[n], s])
-    at = [("every game" if len(groups) == 1 else " and ".join(n)) + " "
+    at = [("every game" if len(groups) == 1 else ", ".join(n[:-1]) + " and " * (len(n) > 1) + n[-1]) + " "
           + (f"at {host or 'one school'}" if s.startswith("host:") else where[s]) for n, s in groups]
-    out = f"Conference tournament: {f['teams']} teams" + (f", top {byes} get byes" if byes else "") + "; " + ", ".join(at)
+    out = f"Conference tournament: {f['teams']} teams" + (f", top {entry[-1]} go straight to the semifinals" if entry
+                                                              else f", top {byes} get byes" if byes else "") + "; " + ", ".join(at)
     if f.get("final"):
         m, d = f["final"].split("-")
         out += f"; final {['January', 'February', 'March'][int(m) - 1]} {int(d)}"
@@ -99,7 +108,23 @@ def bracket(n: int) -> list[int]:
     return o
 
 
-def seed(pct: np.ndarray, m: np.ndarray, teams: int, real: list, rng) -> np.ndarray:
+def slots(teams: int, entry: str | None = "") -> list[int]:
+    """The bracket's first-round slots: seeds (from 0), or -1 where there is a bye."""
+    e = [int(x) for x in (entry or "").split("/") if x]
+    if sum(e) != teams:                             # the usual bracket: byes to the top seeds
+        return [s if s < teams else -1 for s in bracket(2 ** math.ceil(math.log2(max(teams, 2))))]
+    rounds, alive = [], teams                       # (teams alive, teams still waiting) by round
+    for r in range(len(e) - 1):
+        wait = sum(e[r + 1:])
+        rounds.append((alive, wait))
+        alive = wait + (alive - wait) // 2
+    o = bracket(alive)
+    for alive, wait in reversed(rounds):            # best against worst; the winner takes the better spot
+        o = [x for s in o for x in ((s, -1) if s < wait else (s, alive - 1 - (s - wait)))]
+    return o
+
+
+def seed(pct: np.ndarray, m: np.ndarray, teams: int, real: list, rng, entry: str | None = "") -> np.ndarray:
     """Teams by (seed, run) from conference winning percentage, ties at random. `real` holds the
     tournament's (home, away, home won or None) so far: once it has started, runs whose random
     tiebreakers disagree with the actual first round are replaced by ones that agree, and every
@@ -112,7 +137,11 @@ def seed(pct: np.ndarray, m: np.ndarray, teams: int, real: list, rng) -> np.ndar
             if h not in seen and a not in seen:
                 first.append((h, a))
             seen |= {h, a}
-        size = 2 ** math.ceil(math.log2(max(teams, 2)))
+        o = slots(teams, entry)
+        foe = np.full(len(m) + 1, -9)               # each seed's first-round opponent
+        for x, y in zip(o[::2], o[1::2]):
+            foe[x], foe[y] = y, x
+        foe[-1] = -9
         rest = np.flatnonzero(~np.isin(m, list(seen)))      # teams that haven't appeared share
         order = np.argsort(-key[rest], axis=0)              # the spots that are left
         np.put_along_axis(key, rest[order[max(teams - len(seen), 0):]],
@@ -120,7 +149,7 @@ def seed(pct: np.ndarray, m: np.ndarray, teams: int, real: list, rng) -> np.ndar
         seeds = m[np.argsort(-key, axis=0)]
         slot = np.full((seeds.max() + 1, sims), -1)
         np.put_along_axis(slot, seeds, np.arange(len(m))[:, None], axis=0)
-        fit = sum((slot[h] + slot[a] == size - 1).astype(int) * 2 + (slot[h] < slot[a])
+        fit = sum((foe[slot[h]] == slot[a]).astype(int) * 2 + (slot[h] < slot[a])
                   for h, a in first)
         good = np.flatnonzero(fit == fit.max())
         return seeds[:, rng.choice(good, sims)]
@@ -142,17 +171,19 @@ def play(fmt: dict, seeds: np.ndarray, strength: np.ndarray, edge: float, noise:
             out[a if w else h] = True
     seen = [t for h, a, _ in real for t in (h, a)]
     over = [t for h, a, w in real if w is not None for t in (h, a)]
-    if len(over) > len(set(over)):                  # round two has been played: no more byes
+    last = len((fmt.get("entry") or "6/2").split("/"))      # the round the last teams enter
+    if over and max(map(over.count, set(over))) >= last:    # it has been played: no more byes
         out[:n] |= ~np.isin(np.arange(n), seen)
     q = min(len(seeds), fmt["teams"])
-    size = 2 ** math.ceil(math.log2(max(q, 2)))
-    slots = bracket(size)
-    T = np.stack([seeds[s] if s < q else np.full(sims, -1) for s in slots])
-    R = np.repeat(np.array(slots)[:, None], sims, axis=1)
+    order = slots(q, fmt.get("entry"))
+    size = len(order)
+    T = np.stack([seeds[s] if s >= 0 else np.full(sims, -1) for s in order])
+    R = np.repeat(np.array([s if s >= 0 else 99 for s in order])[:, None], sims, axis=1)
+    early = fmt["first"].split("/")
     host = None
     while True:
         k = len(T)
-        site = fmt["final_site"] if k == 2 else fmt["semis"] if k == 4 else fmt["first"]
+        site = fmt["final_site"] if k == 2 else fmt["semis"] if k == 4 else early[min(int(math.log2(size // k)), len(early) - 1)]
         if fmt["reseed"] and k < size:              # best seed left against the worst left
             o = np.argsort(R, axis=0)
             pair = np.array([i for j in range(k // 2) for i in (j, k - 1 - j)])

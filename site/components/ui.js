@@ -95,10 +95,6 @@ export function Loading({ state, children }) {
   return children(state.data);
 }
 
-export function BetaBadge({ title = "New this season: still being checked against results" }) {
-  return <span className="beta" title={title}>BETA</span>;
-}
-
 /** Team Ratings / Four Factors: swaps the whole page, so it looks unlike the filter buttons. */
 export function ViewToggle({ div, view }) {
   return (

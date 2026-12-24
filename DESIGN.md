@@ -30,11 +30,9 @@ As of 2026-12-24. Update this list as items finish.
 - Save KenPom's and Massey's tables between the bracket's release and the first game: their pages show only current ratings. Torvik's daily file can be downloaded later. D2 needs Massey's D2 table after the D2 bracket.
 - Massey goes in by power rating. The 2026 page used only its rank, converted to points, which squeezed the gaps between top teams.
 
-**Best Games beta tag:** Stakes is there because what a game means is interesting in itself, not to predict the other parts, so it isn't tested against them. Nothing else holds up removing the tag.
-
 **Before conference tournaments start (February 16 in D3, late February in D1 and D2): tournament mode**
-1. D3 is done: real formats (`data/reference/conference-tournaments-2027-d3.csv`), title odds on team and conference pages, and tournament odds that run to selection day (March 1). In early February, recheck the rows marked `open` or `2026`, the `start` dates (games from then on count as tournament games, so a wrong date puts them in the standings) and C2C's automatic bid (`NO_AUTO`; assumed to have none).
-2. Collect the D2 and D1 formats the same way. A new file is all the code needs; until then those odds stop on February 22 (D2) and March 1 (D1). Selection days are in `SELECTION`.
+1. D3 and D2 are done: real formats (`data/reference/conference-tournaments-2027-*.csv`), title odds on team and conference pages, and tournament odds that run to selection day (D3 March 1, D2 March 7). In early February, recheck the rows marked `open` or `2026`, the `start` dates (games from then on count as tournament games, so a wrong date puts them in the standings) and C2C's automatic bid (`NO_AUTO`; assumed to have none). D2 rows to recheck: the hosts of the Great Northwest and PacWest (not found, treated as neutral), the GAC's site, and nine dates or formats carried over from 2026.
+2. Collect the D1 formats the same way. A new file is all the code needs (`entry` handles double and triple byes); until then D1 odds stop on March 1. Selection days are in `SELECTION`.
 3. D1 and D2 NCAA tournament pages; bid and seeding chances feed Stakes.
 
 ## Decisions locked
@@ -178,7 +176,7 @@ Oliver's 40/25/20/15 weights are only approximate. Instead, each division-season
 
 **Conference ratings:** each conference is ranked by its members' average AdjEM. Projected standings and title odds come from the season simulation.
 
-**Tournament odds** (`pipeline/bids.py`, shown on the team page's season projection): each simulated season plays the conference tournaments (`pipeline/conf_tourney.py`: real formats where collected, otherwise generic) and fills the field. D1 is 76 teams from 2027 (32 automatic, 44 at-large); D2 and D3 are 64, D2 by region. At-large bids go by wins above bubble plus logistic noise. Labels go by at-large chance: Lock 99%+, Near-Lock 90%, Solidly In 70%, On the Bubble 30%, Outside Looking In 10%, Must Win Conference Tournament below that; the overall chance is shown beside the label. Backtest: `reports/phase4/tournament-odds.md`. Yearly upkeep: `INELIGIBLE` and `FIELD`. With real formats the odds use actual results and run to selection day (`SELECTION`); with generic ones they stop when conference tournaments start (`UNTIL`: D2 February 22, D1 March 1).
+**Tournament odds** (`pipeline/bids.py`, shown on the team page's season projection): each simulated season plays the conference tournaments (`pipeline/conf_tourney.py`: real formats where collected, otherwise generic) and fills the field. D1 is 76 teams from 2027 (32 automatic, 44 at-large); D2 and D3 are 64, D2 by region. At-large bids go by wins above bubble plus logistic noise. Labels go by at-large chance: Lock 99%+, Near-Lock 90%, Solidly In 70%, On the Bubble 30%, Outside Looking In 10%, Must Win Conference Tournament below that; the overall chance is shown beside the label. Backtest: `reports/phase4/tournament-odds.md`. Yearly upkeep: `INELIGIBLE` and `FIELD`. With real formats the odds use actual results and run to selection day (`SELECTION`); with generic ones they stop when conference tournaments start (`UNTIL`: D1 March 1).
 
 **Season simulation** (`pipeline/season_sim.py`): 10,000 runs of every remaining scheduled game, by division, every night. It gives each team a projected regular-season record with an 80% range and the chance of each win total, its projected conference record, title odds (ties share) and top-4 odds. Each run draws a strength offset for every team (standard deviation 3 points) that carries through all its games, while each game keeps its pregame win probability; without it the ranges were too narrow in the 2025-26 check (`reports/phase4/season-sim.md`). Games against another division use the historical win rate for that pairing and venue. Conference tournament games are tagged `conf_tourney` and left out of regular-season records, title odds and Stakes.
 
@@ -262,7 +260,7 @@ Pages are dense and numbers-first, in the tournament.jfwiii.net style: dark, as 
 - **Definitions:** every column header shows its definition on hover or tap, all pulled from one glossary file so the wording never drifts.
 - **Honesty about samples:** rank ranges appear on hover, and a team page notes when it has fewer than 5 in-division games. Text stays full brightness for every team; small samples are not greyed out (changed 2026-11-28 at the owner's request).
 - **Stat names:** spelled out where the screen has room (Effective FG%, Turnover %, Offensive Reb %, Free Throw Rate, 3-Point Attempt Rate); abbreviated under 1020px, on the Players leaderboards and team schedules (to keep one header row) and in the densest tables.
-- **Beta badge:** only on Best Games.
+- **Beta badge:** removed everywhere (2026-12-24).
 - **Mobile:** sticky team or player column with horizontal scroll on wide tables; Tonight becomes a stack of cards.
 
 ### Stat names

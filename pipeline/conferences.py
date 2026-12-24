@@ -127,7 +127,7 @@ def build(conn, site: Path, sid: int, factor_result: dict, players: dict, sims: 
             f = formats.get(c)
             tourney = None
             if f:
-                at = next((s[5:] for s in (f["first"], f["semis"], f["final_site"]) if s.startswith("host:")), None)
+                at = next((s[5:] for s in (*f["first"].split("/"), f["semis"], f["final_site"]) if s.startswith("host:")), None)
                 tourney = conf_tourney.describe(f, by_slug.get(at))
                 if c in bids.NO_AUTO.get(sid, ()):
                     tourney += " No automatic NCAA bid expected this season: too few full members."

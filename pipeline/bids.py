@@ -31,7 +31,7 @@ SLOPE = {"d1": 1.6, "d2": 1.0, "d3": 1.35}        # how sharply the committee fo
 GENERIC = {d: {"teams": n, "first": s, "semis": s, "final_site": s, "reseed": False, "edge": 0.6}
            for d, n, s in (("d1", 16, "neutral"), ("d2", 10, "high"), ("d3", 8, "high"))}
 UNTIL = {"d1": "03-01", "d2": "02-22", "d3": "02-12"}       # with generic tournaments
-SELECTION = {"d1": "03-14", "d2": "03-14", "d3": "03-01"}   # with real ones: selection day, 2027
+SELECTION = {"d1": "03-14", "d2": "03-07", "d3": "03-01"}   # with real ones: selection day, 2027
 REGULAR_SEASON_BID = {"uaa"}                      # no conference tournament
 PTS = 0.7                                         # rating margin (per 100) to points per game
 GAME_SD = 11.0
@@ -90,7 +90,7 @@ class Bids:
         ids = {v: k for k, v in slug.items()}
         self.formats = conf_tourney.load(sid, div)
         for f in self.formats.values():
-            site = next((s for s in (f["first"], f["semis"], f["final_site"]) if s.startswith("host:")), "")
+            site = next((s for s in (*f["first"].split("/"), f["semis"], f["final_site"]) if s.startswith("host:")), "")
             f["host"] = teams.get(ids.get(site[5:]), -2)
         self.no_auto = NO_AUTO.get(sid, set())
         self.real = []                                  # conference tournament games: (home, away, home won)
@@ -111,7 +111,7 @@ class Bids:
         real = [g for g in self.real if g[0] in set(m) and g[1] in set(m)]
         # The real field wins over the file if it turns out bigger
         fmt = {**fmt, "teams": max(fmt["teams"], len({t for h, a, _ in real for t in (h, a)}))}
-        seeds = conf_tourney.seed(pct, m, min(fmt["teams"], len(m)), real, rng)
+        seeds = conf_tourney.seed(pct, m, min(fmt["teams"], len(m)), real, rng, fmt.get("entry"))
 
         def on_game(x, y, xw, live):
             for z, opp, won in ((x, y, xw), (y, x, ~xw)):

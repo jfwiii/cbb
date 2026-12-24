@@ -2,7 +2,7 @@
 import { useMemo, useState } from "react";
 import Link from "next/link";
 import { addDays, fmtDate, todayET, useData } from "@/lib/data";
-import { BetaBadge, CsvButton, DivPill, DivTabs, Loading, TeamLink, Th, QUALITY_T, excTitle, playedQuality } from "@/components/ui";
+import { CsvButton, DivPill, DivTabs, Loading, TeamLink, Th, QUALITY_T, excTitle, playedQuality } from "@/components/ui";
 
 const PERIODS = [["7", "Last 7 days"], ["30", "Last 30 days"], ["all", "Season"]];
 const BANDS = [[0, 20], [20, 40], [40, 60], [60, 101]];
@@ -22,7 +22,7 @@ export default function ExcitementView({ div }) {
   return (
     <>
       <div className="sh">
-        <div className="st">{div.toUpperCase()} Best Games<BetaBadge title="Watch Score and Excitement are new: still being checked against results" /></div>
+        <div className="st">{div.toUpperCase()} Best Games</div>
         <div className="sd">Every final ranked by Excitement: the <Link href="/methodology/" className="tlink">Watch Score</Link> formula with what actually happened. Quality is how much the result was in doubt, weighted toward two good teams. Style is how the game was played. Stakes are from before the game.</div>
       </div>
       <Loading state={state}>{(d) => <Archive d={d} div={div} />}</Loading>

@@ -44,8 +44,8 @@ better on D3 in 2024-2026.
 
 ## Limits
 
-- Conference tournaments use a generic seeded bracket: D1 at neutral sites, D2 and D3 with a home
-  edge for the better seed. Byes, field sizes and hosts will come with tournament mode.
+- These tests used a generic seeded bracket: D1 at neutral sites, D2 and D3 with a home edge for the
+  better seed. D2 and D3 now use real formats (`conference-tournaments.md`).
 - D1 is 76 teams from 2027 (44 at-large); the tests used the 68-team fields of the time.
 - D3 2027 automatic bids are assumed to be one per conference with four or more eligible teams (43).
 - Postseason bans are not included. Schools changing divisions are (`INELIGIBLE`).

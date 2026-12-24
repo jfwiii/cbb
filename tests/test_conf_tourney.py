@@ -18,16 +18,47 @@ def _play(fmt, n=6, real=(), strength=None, edge=0.0):
     return np.bincount(champ, minlength=n) / SIMS, second, games
 
 
-def test_every_d3_conference_has_a_usable_format():
-    formats = ct.load(2027, "d3")
-    assert len(formats) == 43
-    for c, f in formats.items():
-        if c in bids.REGULAR_SEASON_BID:
-            assert f["teams"] == 0
-            continue
-        sites = {f["first"], f["semis"], f["final_site"]}
-        assert f["start"] and all(s in ("high", "top", "neutral") or s.startswith("host:") for s in sites), c
-        assert f["teams"] + int(f["byes"]) in (4, 8, 16), c
+def test_every_conference_has_a_usable_format():
+    for div, n in (("d2", 23), ("d3", 43)):
+        formats = ct.load(2027, div)
+        assert len(formats) == n
+        for c, f in formats.items():
+            if c in bids.REGULAR_SEASON_BID:
+                assert f["teams"] == 0
+                continue
+            sites = {*f["first"].split("/"), f["semis"], f["final_site"]}
+            assert f["start"] and all(s in ("high", "top", "neutral") or s.startswith("host:") for s in sites), c
+            if f.get("entry"):
+                assert sum(map(int, f["entry"].split("/"))) == f["teams"], c
+            else:
+                assert f["teams"] + int(f["byes"]) in (4, 8, 16), c
+            assert f["start"][5:] < bids.SELECTION[div] and (f["final"] or "") <= bids.SELECTION[div], c
+            assert ct.describe(f, "X").endswith("."), c
+
+
+def test_byes_of_different_lengths():
+    o = ct.slots(12, "6/3/1/2")
+    assert len(o) == 32 and sorted(x for x in o if x >= 0) == list(range(12))
+    assert {(x, y) for x, y in zip(o[::2], o[1::2]) if y >= 0} == {(6, 11), (7, 10), (8, 9)}
+    p, _, games = _play({"teams": 12, "entry": "6/3/1/2"}, 12)
+    assert sum(live.sum() for *_, live in games) == 11 * SIMS
+    for seed, share in ((0, 1 / 4), (2, 1 / 8), (3, 1 / 16), (11, 1 / 32)):
+        assert abs(p[seed] - share) < .03
+    seeds = ct.seed(np.repeat(np.linspace(.9, .1, 12)[:, None], SIMS, 1), np.arange(12), 12,
+                    [(9, 8, True)], np.random.default_rng(1), "6/3/1/2")
+    assert (np.sort(seeds, axis=0) == np.arange(12)[:, None]).all()
+
+
+def test_long_byes_survive_the_early_rounds():
+    real = [(6, 11, True), (7, 10, True), (8, 9, True), (3, 8, True), (4, 7, False), (5, 6, False)]
+    p = _play({"teams": 12, "entry": "6/3/1/2"}, 12, real)[0]
+    assert abs(p[0] - .25) < .03 and abs(p[2] - .125) < .03 and p[4] == 0
+
+
+def test_a_campus_round_before_a_neutral_site():
+    fmt = {"teams": 12, "first": "high/neutral", "semis": "neutral", "final_site": "neutral"}
+    p = _play(fmt, 12, edge=30)[0]
+    assert abs(p[0] - 1 / 8) < .03 and p[4] > 2 * p[11] and abs(p[4] - 1 / 8) < .03
 
 
 def test_byes_are_worth_a_round():
