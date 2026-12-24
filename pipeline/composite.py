@@ -1,11 +1,11 @@
 """Tournament composite: hand-saved KenPom, Massey and Torvik ratings blended with the site's own.
 
-    python -m pipeline.composite --date 2027-03-14 --kenpom private/kenpom.txt \\
-        --massey private/massey.txt --torvik private/2027_team_results_daily.zip
+    python -m pipeline.composite --date 2027-03-14 --kenpom private/kenpom.mhtml \\
+        --massey private/massey.mhtml --torvik private/2027_team_results_daily.zip
 
 KenPom and Massey turn away automated requests and Torvik's robots.txt bars automated reading, so
-a person saves each table in a browser: copy the page into a text file, save the page as HTML, or
-use a CSV download. Nothing here fetches anything. The saved tables stay in /private/ (ignored by
+a person saves each page in a browser ("Save page as", single file or HTML; text copied from the
+page also works). Nothing here fetches anything. The saved tables stay in /private/ (ignored by
 git); only the blend is written to data/composite/.
 
 Each source is put on the same scale (the site's AdjEM: points per 100 possessions against an
@@ -17,6 +17,8 @@ from __future__ import annotations
 import argparse
 import csv
 import datetime as dt
+import email
+import email.utils
 import html
 import io
 import json
@@ -40,13 +42,27 @@ def key(name: str) -> str:
     return re.sub(r"\bstate\b", "st", s).strip()
 
 
+def load(raw: bytes) -> tuple[str, str]:
+    """A saved page's text, and the UTC date it was saved (single-file .mhtml only, else "")."""
+    if re.search(rb"^content-type:\s*multipart/related", raw[:4000], re.I | re.M):
+        msg = email.message_from_bytes(raw)
+        page = next(p for p in msg.walk() if p.get_content_type() == "text/html")   # the rest are ads
+        saved = email.utils.parsedate_to_datetime(msg["Date"]) if msg["Date"] else None
+        return (page.get_payload(decode=True).decode("utf-8", "replace"),
+                saved.astimezone(dt.timezone.utc).date().isoformat() if saved else "")
+    return raw.decode("utf-8-sig", "replace"), ""
+
+
 def rows(text: str) -> list[list[str]]:
-    """Table rows as cells, from saved HTML, pasted text (tabs) or CSV."""
+    """Table rows as cells, from saved HTML, pasted text (tabs) or CSV. A line break marks a new
+    block inside an HTML cell."""
     if re.search(r"<t[dr][\s>]", text, re.I):
         out = []
         for tr in re.findall(r"<tr[\s>].*?(?=<tr[\s>]|</table|\Z)", text, re.I | re.S):
             cells = re.findall(r"<t[dh][^>]*>(.*?)(?=<t[dh][\s>]|</t[dhr]>|\Z)", tr, re.I | re.S)
-            out.append([" ".join(html.unescape(re.sub(r"<[^>]+>", " ", c)).split()) for c in cells])
+            out.append(["\n".join(" ".join(html.unescape(re.sub(r"<[^>]+>", " ", b)).split())
+                                  for b in re.split(r"<div[^>]*>|<br\s*/?>", c, flags=re.I)).strip()
+                        for c in cells])
         return out
     lines = text.replace("\r\n", "\n").replace("\r", "\n").split("\n")
     if sum("\t" in ln for ln in lines) > len(lines) / 4:
@@ -86,8 +102,9 @@ def read_massey(text: str) -> dict[str, float]:
         if t is None or len(r) <= max(t, p):
             continue
         v = re.findall(r"[+\-]?\d+\.\d+", r[p])          # the rank may share the cell
-        if v and r[t]:
-            out[r[t]] = float(v[0])
+        name = r[t].split("\n")[0]                        # the conference is on the next line
+        if v and name:
+            out[name] = float(v[0])
     return out
 
 
@@ -192,7 +209,10 @@ def main(argv=None) -> int:
     got, as_of = {}, {"site": day}
     for s in ("kenpom", "massey"):
         if s in w:
-            text = getattr(a, s).read_text(encoding="utf-8-sig", errors="replace")
+            text, saved = load(getattr(a, s).read_bytes())
+            if saved and not 0 <= (dt.date.fromisoformat(saved) - d).days <= 5:
+                raise ValueError(f"the {s} page was saved on {saved}, not just after {a.date}")
+            as_of[s] = f"saved {saved}" if saved else "save date unknown"
             got[s] = names.match(s, {"kenpom": read_kenpom, "massey": read_massey}[s](text))
     if "torvik" in w:
         t, as_of["torvik"] = read_torvik(a.torvik.read_bytes(), a.date)

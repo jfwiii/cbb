@@ -40,3 +40,14 @@ def test_blend_puts_sources_on_one_scale():
     flipped = {1: -1.0, 2: 0.0, 3: 1.0}
     assert abs(c.blend({"kenpom": flipped}, site, {"kenpom": 0.25, "site": 0.75})[1] - 5) < 1e-9
     assert c.blend({"kenpom": {1: 1.0, 2: -1.0}}, site, {"kenpom": 0.5, "site": 0.5})[3] == -10
+
+
+def test_single_file_page():
+    page = ("<table><tr><th>Team</th><th>Rat</th><th>Pwr</th></tr><tr><td><a>Texas A&amp;M</a><div class=3D\"d\">"
+            "<a>Southeastern</a></div></td><td>1<div>9.10</div></td><td>2<div>55.30</div></td></tr></table>")
+    raw = ("From: <Saved by Blink>\r\nDate: Mon, 15 Mar 2027 02:00:00 +0000\r\nMIME-Version: 1.0\r\n"
+           "Content-Type: multipart/related;\r\n\ttype=\"text/html\";\r\n\tboundary=\"B\"\r\n\r\n--B\r\n"
+           "Content-Type: text/html\r\nContent-Transfer-Encoding: quoted-printable\r\n\r\n" + page +
+           "\r\n--B\r\nContent-Type: text/html\r\n\r\n<p>an ad</p>\r\n--B--\r\n").encode()
+    text, saved = c.load(raw)
+    assert saved == "2027-03-15" and c.read_massey(text) == {"Texas A&M": 55.3}
