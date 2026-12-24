@@ -24,7 +24,8 @@ As of 2026-12-24. Update this list as items finish.
 - Check D2 and D3 live scores and live Excitement on their next full slate.
 
 **Decide: the D1 tournament blend** (backtest: `reports/phase4/tournament-blend.md`)
-- The site's own rating predicted games as well as Torvik's from mid-January on, and averaging the two beat Torvik alone. Suggested: KenPom 50, Torvik 12.5, the site 12.5, Massey 25.
+- Fitted on 2021-2026 (`reports/phase4/tournament-weights.md`): any sensible blend beats KenPom alone, and sensible blends tie with each other. Suggested: KenPom 35, Torvik 25, the site 25, Massey 15.
+- Judge tournament predictions by Brier score, as Kaggle's March Machine Learning Mania does: on past tournaments first, then late-season games. A blend has to beat KenPom alone.
 - The ratings come by hand: no KenPom subscription or API. `pipeline/composite.py` reads the saved tables, matches team names and writes the blend to `data/composite/`; the saved tables stay in `/private/` (not in git). All three readers are proven on real files (2026-12-24): every one of the 365 D1 teams matched. KenPom and Massey are saved from the browser as a single-file page (.mhtml).
 - Save KenPom's and Massey's tables between the bracket's release and the first game: their pages show only current ratings. Torvik's daily file can be downloaded later. D2 needs Massey's D2 table after the D2 bracket.
 - Massey goes in by power rating. The 2026 page used only its rank, converted to points, which squeezed the gaps between top teams.
