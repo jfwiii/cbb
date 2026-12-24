@@ -19,6 +19,7 @@ from statistics import NormalDist
 
 import numpy as np
 
+from .bids import Bids, open_for
 from .ratings import predict
 
 SIMS = 10_000
@@ -58,12 +59,13 @@ def home_prob(g, fit: dict, rates: dict) -> tuple[float, bool]:
 
 
 def simulate(conn, sid: int, div: str, fit: dict, today: str, rates: dict, rng,
-             sims: int = SIMS) -> dict[int, dict]:
+             sims: int = SIMS, regions: dict | None = None) -> dict[int, dict]:
     """{team_id: projection} for a division, from the standings and schedule as they are now.
 
     proj_w / proj_l: mean final regular-season record; lo / hi: 80% range of final wins;
     dist: [[wins, share], ...]; c*: conference record; title: share of the regular-season
-    title (ties split it); top4: chance of a top-4 finish (ties broken at random)."""
+    title (ties split it); top4: chance of a top-4 finish (ties broken at random).
+    With `regions` ({conf_id: D2 region}), bid: NCAA tournament odds (bids.py)."""
     teams, conf = {}, {}
     for r in conn.execute("SELECT team_id, conf_id FROM team_seasons WHERE season_id=? AND "
                           "division=?", (sid, div)):
@@ -72,7 +74,7 @@ def simulate(conn, sid: int, div: str, fit: dict, today: str, rates: dict, rng,
             conf[r["team_id"]] = r["conf_id"]
     n = len(teams)
     W, L, CW, CL, left, cleft = (np.zeros(n, dtype=int) for _ in range(6))
-    todo = []
+    todo, done = [], []
     for g in conn.execute(
             """SELECT g.game_id, g.date, g.home_id, g.away_id, g.status, g.home_score, g.away_score,
                       COALESCE(g.neutral,0) neutral, g.is_conference, g.game_type,
@@ -88,6 +90,8 @@ def simulate(conn, sid: int, div: str, fit: dict, today: str, rates: dict, rng,
             if g["home_score"] is None or g["away_score"] is None or g["home_score"] == g["away_score"]:
                 continue
             won = g["home_score"] > g["away_score"]
+            if h is not None and a is not None:
+                done.append((h, a, won, bool(g["neutral"])))
             for t, w in ((h, won), (a, not won)):
                 if t is not None:
                     (W if w else L)[t] += 1
@@ -104,6 +108,11 @@ def simulate(conn, sid: int, div: str, fit: dict, today: str, rates: dict, rng,
     offset = rng.normal(0, TAU, (n, sims)).astype(np.float32)
     w = np.repeat(W[:, None], sims, axis=1).astype(np.int16)
     cw = np.repeat(CW[:, None], sims, axis=1).astype(np.int16)
+    bid = Bids(conn, sid, div, teams, conf, fit, offset, regions) \
+        if regions is not None and fit["teams"] and open_for(div, today) else None
+    if bid:
+        for h, a, won, neutral in done:
+            bid.game(h, a, np.full(sims, won), neutral)
     for g, h, a, is_conf in todo:
         p, rated = home_prob(g, fit, rates)
         if rated and h is not None and a is not None:
@@ -111,6 +120,8 @@ def simulate(conn, sid: int, div: str, fit: dict, today: str, rates: dict, rng,
             hw = m + offset[h] - offset[a] + rng.normal(0, noise, sims) > 0
         else:
             hw = rng.random(sims) < p
+        if bid and h is not None and a is not None:
+            bid.game(h, a, hw, bool(g["neutral"]))
         for t, won in ((h, hw), (a, ~hw)):
             if t is not None:
                 w[t] += won
@@ -131,6 +142,7 @@ def simulate(conn, sid: int, div: str, fit: dict, today: str, rates: dict, rng,
         np.put_along_axis(place, order, np.arange(len(ix))[:, None], axis=0)
         top4[ix] = (place < 4).mean(axis=1)
 
+    bids = bid.result(cw / np.maximum(CW + CL + cleft, 1)[:, None], noise, rng) if bid else {}
     out = {}
     for t, i in teams.items():
         games, cgames = int(W[i] + L[i] + left[i]), int(CW[i] + CL[i] + cleft[i])
@@ -142,5 +154,6 @@ def simulate(conn, sid: int, div: str, fit: dict, today: str, rates: dict, rng,
                   "dist": [[int(v), round(c / sims, 4)] for v, c in zip(vals, counts) if c / sims >= 0.002],
                   "cproj_w": round(pc, 1), "cproj_l": round(cgames - pc, 1), "cleft": int(cleft[i]),
                   "title": round(float(title[i]), 4) if t in conf else None,
-                  "top4": round(float(top4[i]), 4) if t in conf else None}
+                  "top4": round(float(top4[i]), 4) if t in conf else None,
+                  "bid": bids.get(t)}
     return out

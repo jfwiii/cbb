@@ -117,6 +117,30 @@ function Overview({ d }) {
   );
 }
 
+const BID = {
+  lock: ["Lock", "99% or better to get in even without winning the conference tournament"],
+  near: ["Near-Lock", "90-99% to get in even without winning the conference tournament"],
+  solid: ["Solidly In", "70-90% to get in without winning the conference tournament"],
+  bubble: ["On the Bubble", "30-70% to get in without winning the conference tournament"],
+  outside: ["Outside Looking In", "10-30% to get in without winning the conference tournament"],
+  mustwin: ["Must Win Conference Tournament", "Less than 10% to get in without winning the conference tournament"],
+};
+
+/** NCAA tournament odds: the label goes by the at-large chance, the big number is overall. */
+function Bid({ b }) {
+  if (!b) return null;
+  if (b.label === "ineligible") return <div className="bid"><span className="bidtag">Not Eligible</span><span className="muted">for this season&apos;s NCAA tournament (changing divisions)</span></div>;
+  const [name, why] = BID[b.label] || [];
+  if (!name) return null;
+  return (
+    <div className="bid">
+      <span className={`bidtag ${b.label}`} title={why}>{name}</span>
+      <span><b>{odds(b.in)}</b> to make the NCAA tournament</span>
+      <span className="muted">{odds(b.auto)} to win the automatic bid · {odds(b.al)} to get in without it</span>
+    </div>
+  );
+}
+
 /** Where the full-season simulation has this team finishing. */
 function Projection({ p, team }) {
   if (!p?.left) return null;
@@ -125,6 +149,7 @@ function Projection({ p, team }) {
   return (
     <div className="panel" style={{ gridColumn: "1 / -1" }}>
       <h3>Season projection <span className="lbl">10,000 simulations of the {p.left} regular-season games left</span></h3>
+      <Bid b={p.bid} />
       <div className="strip" style={{ margin: "4px 0 12px" }}>
         <S k="Average record" v={`${f1(p.proj_w)}-${f1(p.proj_l)}`} />
         <S k="80% range" v={p.lo === p.hi ? rec(p.lo) : `${rec(p.lo)} to ${rec(p.hi)}`} />

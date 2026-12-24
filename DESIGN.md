@@ -33,9 +33,9 @@ As of 2026-12-23. Update this list as items finish.
 - Check whether Stakes helps pick the best games; adjust its 30% weight if not.
 - If that holds up, remove the last beta tag (Best Games).
 
-**Before conference tournaments start in late February: tournament mode**
+**Before conference tournaments start (mid-February in D3, late February in D1 and D2): tournament mode**
 1. Collect each conference's bracket format: teams, byes, sites.
-2. Conference tournament simulations, with title odds beside the regular-season title odds.
+2. Conference tournament simulations, with title odds beside the regular-season title odds. Feed them into the tournament odds (`pipeline/bids.py`), which stop on February 12 (D3), February 22 (D2) and March 1 (D1) until then.
 3. D1 and D2 NCAA tournament pages; bid and seeding chances feed Stakes.
 
 ## Decisions locked
@@ -178,6 +178,8 @@ Oliver's 40/25/20/15 weights are only approximate. Instead, each division-season
 **Small samples:** the uncertainty band and rank range carry the small-sample warning; values are not greyed out. Player leaderboards default to at least 40% of team minutes, plus shooting minimums when sorting by a shooting percentage (per team game: 1.5 3PA, FTA or rim attempts; 1 mid-range attempt; 3 FGA for eFG% and TS%). Both are on by default and can be switched off; values below a shooting minimum are greyed. An NCAA option uses the official qualifiers (also Sports Reference's): per game played, 2.5 3PM for 3P%, 2.5 FTM for FT%, 5 FGM for eFG%, 10 PTS for TS%, and 75% of team games; Rim% and Mid% have no official standard and keep the site minimums.
 
 **Conference ratings:** each conference is ranked by its members' average AdjEM. Projected standings and title odds come from the season simulation.
+
+**Tournament odds** (`pipeline/bids.py`, shown on the team page's season projection): each simulated season plays generic conference tournaments and fills the field. D1 is 76 teams from 2027 (32 automatic, 44 at-large); D2 and D3 are 64, D2 by region. At-large bids go by wins above bubble plus logistic noise. Labels go by at-large chance: Lock 99%+, Near-Lock 90%, Solidly In 70%, On the Bubble 30%, Outside Looking In 10%, Must Win Conference Tournament below that; the overall chance is shown beside the label. Backtest: `reports/phase4/tournament-odds.md`. Yearly upkeep: `INELIGIBLE` and `FIELD`. The odds stop when conference tournaments start (`UNTIL`: D3 February 12, D2 February 22, D1 March 1); tournament mode takes over with real brackets.
 
 **Season simulation** (`pipeline/season_sim.py`): 10,000 runs of every remaining scheduled game, by division, every night. It gives each team a projected regular-season record with an 80% range and the chance of each win total, its projected conference record, title odds (ties share) and top-4 odds. Each run draws a strength offset for every team (standard deviation 3 points) that carries through all its games, while each game keeps its pregame win probability; without it the ranges were too narrow in the 2025-26 check (`reports/phase4/season-sim.md`). Games against another division use the historical win rate for that pairing and venue. Conference tournaments and the NCAA tournament aren't included until tournament mode.
 

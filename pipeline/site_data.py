@@ -314,7 +314,8 @@ def build(conn: sqlite3.Connection, site: Path, sid: int, factor_result: dict) -
         div_ctx[div] = {"cur": cur, "frow": frow, "fr": fr, "ft": ft, "meta": meta,
                         "usage_ref": usage_ref}
         sims[div] = simulate(conn, sid, div, load_fit(conn, sid, div, ds), today.isoformat(),
-                             xrates, np.random.default_rng(sid))
+                             xrates, np.random.default_rng(sid),
+                             regions={v["conf_id"]: v["region"] for v in teams.values()})
         for t in cur:
             team_json(conn, site, sid, div, t, teams, rec, conf_rec, cur, frow.get(t), ft.get(t),
                       fr, players.get(t, []), ppct, today, usage_ref, shoot.get(t), sims[div].get(t))
