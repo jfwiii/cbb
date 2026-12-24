@@ -46,7 +46,7 @@ const LIVE_EXC = "Where the game's Excitement is heading, from the play-by-play 
 function LiveExcitement({ e, over }) {
   return (
     <div className="gblk glive" title={over ? "From the play-by-play; the overnight update makes it official" : LIVE_EXC}>
-      <span className="hd">{over ? "Just ended" : "Live"}</span><span className="sub proj2">{over ? "" : "projected"}</span>
+      <span className="hd c2">{over ? "Just ended" : "Live"}</span>
       <span>Excitement</span><span className="v exc">{e.excitement}</span>
       <span>Quality</span><span className="v">{playedQuality(e)}</span>
       <span>Style</span><span className="v">{e.style}</span>

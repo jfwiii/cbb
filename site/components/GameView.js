@@ -12,11 +12,11 @@ function Bars({ c }) {
   return <div className="bars" style={{ width: 200 }}><B l="Quality" v={c.close_good} t="Quality: how likely a close game is, weighted toward two good teams" /><B l="Style" v={c.style} t="Style: how fast and high-scoring the game should be, from both teams' games so far, plus a little for a contrast of styles" /><B l="Stakes" v={c.stakes} /></div>;
 }
 
-function ExcitePanel({ e, live }) {
+function ExcitePanel({ e }) {
   const B = ({ l, v, t }) => (<><span title={t}>{l}</span><span className="bt"><span className="bf exc-bf" style={{ width: `${v}%`, display: "block" }} /></span></>);
   return (
     <div style={{ display: "flex", gap: 12, alignItems: "center", marginBottom: 10 }} title={excTitle(e)}>
-      <div style={{ textAlign: "center", minWidth: 76 }}><div className="wscore exc-score">{e.excitement ?? "—"}</div><div className="lbl" style={{ fontSize: 9 }}>Excitement</div>{live ? <div className="lbl" style={{ fontSize: 9, color: "var(--orange)" }}>{live}</div> : null}</div>
+      <div style={{ textAlign: "center", minWidth: 76 }}><div className="wscore exc-score">{e.excitement ?? "—"}</div><div className="lbl" style={{ fontSize: 9 }}>Excitement</div></div>
       <div className="bars" style={{ width: 200 }}>
         {e.q != null ? <B l="Quality" v={playedQuality(e)} t={QUALITY_T} /> : null}
         <B l="Style" v={e.style} t="Pace, both teams' scoring, threes, dunks and transition" />
@@ -28,7 +28,7 @@ function ExcitePanel({ e, live }) {
 
 function LiveExcite({ g, L }) {
   const [el, e] = useLiveExcitement(g, L);
-  return <div ref={el}>{e ? <ExcitePanel e={e} live={L.state === "final" ? null : "projected"} /> : null}</div>;
+  return <div ref={el}>{e ? <ExcitePanel e={e} /> : null}</div>;
 }
 
 function TeamHead({ s, final, other, live, ours, theirs }) {
