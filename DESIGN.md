@@ -17,7 +17,12 @@ Nov 26, 2026
 
 ## Next steps
 
-As of 2026-12-24. Update this list as items finish.
+As of 2026-12-25. Update this list as items finish.
+
+**For the owner**
+- Review the unlisted tournament pages, `/tournament/` and `/tournament/d2/`, and send notes. The 2025–26 replay shows every section with real times, sites and results.
+- Decide when to link them from the main site, probably once conference season is further along.
+- Optional: delete the old tournament site's earlier Netlify deploys. Keep the current one, which runs the redirect.
 
 **On the next full game days**
 - See the "Switch to this now" alert fire on a real close game, and judge whether it comes early enough.
@@ -33,7 +38,7 @@ As of 2026-12-24. Update this list as items finish.
 **Before conference tournaments start (February 16 in D3, late February in D1 and D2): tournament mode**
 1. All three divisions have real conference tournament formats (`data/reference/conference-tournaments-2027-*.csv`), title odds on team and conference pages, and tournament odds that run to selection day (`SELECTION`: D3 March 1, D2 March 7, D1 March 14).
 2. In early February, recheck the rows marked `open` or `2026`, the `start` dates (games from then on count as tournament games, so a wrong date puts them in the standings) and C2C's automatic bid (`NO_AUTO`; assumed to have none). D2: the hosts of the Great Northwest and PacWest (not found, treated as neutral), the GAC's site, and the eight formats carried over from 2026. D1: the SoCon's first 11-team bracket, the America East's dates, the MAC's opening-round sites, the UAC's final date, the byes in the Pac-12, WCC and ASUN (third-party reports), and the rows marked `2026`.
-3. D1 and D2 NCAA tournament pages; bid and seeding chances feed Stakes.
+3. D1 and D2 NCAA tournament pages are built and unlisted (2026-12-25). Still to do: bid and seeding chances feed Stakes, and the news scan for injuries in March (see Tournament mode).
 
 ## Decisions locked
 
