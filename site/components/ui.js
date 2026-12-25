@@ -163,3 +163,20 @@ export function ConfName({ short, name, mid, conf }) {
   if (!wide || wide === s) return <span title={name && name !== s ? name : undefined}>{s}</span>;
   return <span title={name}><span className="narrow-only">{s}</span><span className="wide-only">{wide}</span></span>;
 }
+
+/** Rotation players who missed the latest games, or are just back. Box scores say who didn't
+ *  play, not why. */
+export function Absences({ list }) {
+  if (!list?.length) return null;
+  const n = (k) => (k === 1 ? "last game" : `last ${k} games`);
+  return (
+    <ul className="gone">
+      {list.map((p) => (
+        <li key={p.name}>
+          <b>{p.name}</b> {p.kind === "out" ? `missed the ${n(p.missed)}` : `is back after missing ${p.missed} games`}
+          <span className="muted"> · {Math.round(p.min)} min{p.bpm == null ? "" : `, ${p.bpm > 0 ? "+" : ""}${p.bpm.toFixed(1)} BPM`}</span>
+        </li>
+      ))}
+    </ul>
+  );
+}

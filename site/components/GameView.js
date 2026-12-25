@@ -2,7 +2,7 @@
 import { useMemo, useState } from "react";
 import { liveOdds, useLiveExcitement, useLiveLines } from "@/lib/live";
 import { f1, fmtDate, pct0, pctColor, SHADE, signed, tipET, useData } from "@/lib/data";
-import { ConfName, DivPill, Loading, Stat, Tags, TeamLink, Th, QUALITY_T, excTitle, playedQuality } from "@/components/ui";
+import { Absences, ConfName, DivPill, Loading, Stat, Tags, TeamLink, Th, QUALITY_T, excTitle, playedQuality } from "@/components/ui";
 
 const GOOD_LOW = { tov: true }; // for the offense, lower is better
 
@@ -248,8 +248,16 @@ function ArchivedPregame({ g }) {
 
 function Body({ g, final }) {
   const [view, setView] = useState(final ? "Result" : "Pregame");
+  const gone = [g.away, g.home].filter((s) => s.absences?.length);
   const pregame = g.archived ? <ArchivedPregame g={g} /> : (
     <>
+      {gone.length ? (
+        <div className="panel" style={{ marginBottom: 14 }}>
+          <h3>Missing or just back</h3>
+          <div className="panels">{gone.map((s) => <div key={s.slug}><div className="lbl">{s.name}</div><Absences list={s.absences} /></div>)}</div>
+          <div className="legend">From box scores, for players averaging 20+ minutes; not an injury report. The projection doesn&apos;t adjust for them.</div>
+        </div>
+      ) : null}
       {g.blocks ? g.blocks.map((b) => <Block key={b.off} b={b} g={g} showActual={false} />) :
         <div className="disc">Teams in different divisions: the ratings are fitted per division, so there's no factor-by-factor projection for this game.</div>}
       <div className="panels">

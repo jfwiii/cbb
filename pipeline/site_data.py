@@ -21,6 +21,7 @@ import numpy as np
 
 from . import config, excitement
 from .factors import FACTORS
+from .absences import absences
 from .players import season_players
 from .names import conf_mid, conf_name, conf_region, conf_short, team_towns
 from .ratings import MODEL_VERSION, load_fit
@@ -156,6 +157,7 @@ def build(conn: sqlite3.Connection, site: Path, sid: int, factor_result: dict) -
     files.append("teams/index.json")
 
     players = season_players(conn, sid)
+    gone: dict[int, list[dict]] = {}              # missing and returning players
     try:
         from .pbp_season import team_shooting
         shooting_all = team_shooting(conn, sid)
@@ -291,6 +293,7 @@ def build(conn: sqlite3.Connection, site: Path, sid: int, factor_result: dict) -
         compute_bpm(conn, sid, {t: players.get(t, []) for t in cur},
                     {t: (v["adj_em"], v["adj_o"], v["adj_d"], div) for t, v in cur.items()},
                     {div: meta["mu"]})
+        gone.update(absences(conn, sid, {t: players.get(t, []) for t in cur}))
         div_players = [p for t in cur for p in players.get(t, [])
                        if p["min_pct"] >= LEADER_MIN_PCT]
         pkeys = {"ortg": True, "usg": None, "shots": None, "floor": True, "efg": True, "ts": True,
@@ -318,7 +321,8 @@ def build(conn: sqlite3.Connection, site: Path, sid: int, factor_result: dict) -
                              regions={v["conf_id"]: v["region"] for v in teams.values()})
         for t in cur:
             team_json(conn, site, sid, div, t, teams, rec, conf_rec, cur, frow.get(t), ft.get(t),
-                      fr, players.get(t, []), ppct, today, usage_ref, shoot.get(t), sims[div].get(t))
+                      fr, players.get(t, []), ppct, today, usage_ref, shoot.get(t), sims[div].get(t),
+                      gone.get(t))
         files.append(f"teams/<slug>.json ({len(cur)} {div} teams)")
 
     # ---- conferences + player leaderboards -------------------------------------------
@@ -332,7 +336,7 @@ def build(conn: sqlite3.Connection, site: Path, sid: int, factor_result: dict) -
         slate = tonight(conn, sid, d, teams, rec)
         _w(site / f"tonight/{d.isoformat()}.json", slate)
         for g in slate["games"]:
-            gd = game_detail(conn, sid, g, teams, rec, div_ctx, players)
+            gd = game_detail(conn, sid, g, teams, rec, div_ctx, players, gone)
             if gd:
                 _w(site / f"game/{g['id']}.json", gd)
                 n_detail += 1
@@ -413,7 +417,7 @@ def division_shooting(all_rows: dict, members) -> dict:
 
 
 def team_json(conn, site, sid, div, t, teams, rec, conf_rec, cur, frow, ft, fr, plist, ppct,
-              today, usage_ref=None, shoot=None, proj=None):
+              today, usage_ref=None, shoot=None, proj=None, gone=None):
     tm = teams[t]
     v = cur[t]
     sched = []
@@ -508,6 +512,7 @@ def team_json(conn, site, sid, div, t, teams, rec, conf_rec, cur, frow, ft, fr, 
         "weights": fr["weights"],
         "schedule": sched,
         "players": pl,
+        "absences": gone,
         "usage_ref": usage_ref,
         "shooting": shoot,
         "projection": proj,
@@ -604,7 +609,7 @@ MATCH_ROWS = [("eff", "Efficiency"), ("efg", "eFG%"), ("tov", "TOV%"), ("orb", "
 GOOD = {"eff": True, "efg": True, "tov": False, "orb": True, "ftr": True, "tpar": None}
 
 
-def game_detail(conn, sid, g, teams, rec, div_ctx, players) -> dict | None:
+def game_detail(conn, sid, g, teams, rec, div_ctx, players, gone) -> dict | None:
     """Matchup view data: each offense against the other defense, factor by factor, with a
     projected value for this game (division average + offense effect + defense effect)."""
     h, a = g["home"], g["away"]
@@ -622,6 +627,8 @@ def game_detail(conn, sid, g, teams, rec, div_ctx, players) -> dict | None:
                "conf": tm["conf_id"], "conf_short": tm["conf_short"], "conf_name": tm["conf_full"],
                "town": tm["town"], "w": rec[tid][0], "l": rec[tid][1],
                "players": key_players(players.get(tid, []))}
+        if g["status"] != "final" and gone.get(tid):
+            out["absences"] = gone[tid]
         if ctx and tid in ctx["cur"]:
             v = ctx["cur"][tid]
             out["ratings"] = {"rk": v["rank_em"], "em": r1(v["adj_em"]), "o": r1(v["adj_o"]),

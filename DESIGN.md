@@ -463,6 +463,7 @@ Items raised during the build and deliberately left for later. Each has its evid
 - **BPM-weighted returning talent in the preseason prior.** Returners' BPM lifts next-season team-rating R² from 0.678 to 0.699 (`reports/phase5/bpm.md`); the returning-minutes weight alone didn't help in Phase 3. Test it as a prior term in the backtest before next season.
 - **Late-season recency.** Tested on D1 games from January 15 on (`reports/phase4/blowouts-recency.md`): favoring recent games strongly is worse, and mildly is a tie, as is limiting blowouts. Both stay off. A mild decay helped a little in 2026, so retest after the 2027 season.
 - **Home underdogs.** After the conference-game adjustment, home teams given a 30–50% chance still win about 3.7 points more often than predicted (`reports/phase3/home-court.md`).
+- **Player availability in predictions.** Game and team pages list missing and returning players (`pipeline/absences.py`), but predictions ignore them: it only helps when tonight's lineup is known (`reports/phase5/absences.md`). Revisit for March if the NCAA publishes availability reports again.
 - **On/off.** Replaced by on-court ORtg / DRtg / net while bench samples are tiny; revisit late in the season when samples are larger.
 - **Tip times beyond Sidearm.** The school-page check reads Sidearm sites (about 80% of D2/D3 home teams); add PrestoSports and other platforms.
 - **2024-25 play-by-play.** Parse the older feed's "lineup change" events (lineups) if a backtest needs that season.

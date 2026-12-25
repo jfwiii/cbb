@@ -232,3 +232,4 @@ table.dense thead th { padding-left: 6px; padding-right: 6px; letter-spacing: 0.
 }
 .glink, .sd a { text-decoration: none; border-bottom: 1px solid var(--t3); }
 .glink:hover, .sd a:hover { color: var(--gold); border-color: var(--gold); }
+.gone { list-style: none; margin: 0; padding: 0; font-size: 13px; line-height: 1.7; }

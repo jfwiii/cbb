@@ -2,7 +2,7 @@
 import { useMemo, useState } from "react";
 import Link from "next/link";
 import { f1, fmtDate, odds, pct0, signed, tipET, todayET, useData } from "@/lib/data";
-import { CsvButton, DivPill, Excite, Loading, PercentileChip, Stat, TeamLink, Th, ValRank, excTitle } from "@/components/ui";
+import { Absences, CsvButton, DivPill, Excite, Loading, PercentileChip, Stat, TeamLink, Th, ValRank, excTitle } from "@/components/ui";
 import { useLiveLines } from "@/lib/live";
 import { FACTORS } from "@/components/FactorsView";
 import PlayerTable from "@/components/PlayerTable";
@@ -111,6 +111,11 @@ function Overview({ d }) {
         <GameList games={finals.slice(-5).reverse()} />
         <h3 style={{ marginTop: 14 }}>Next 3</h3>
         {next.length ? <GameList games={next} /> : <div className="muted">No scheduled games in the data yet.</div>}
+        {d.absences?.length ? <>
+          <h3 style={{ marginTop: 14 }}>Missing or just back</h3>
+          <Absences list={d.absences} />
+          <div className="legend">From box scores, for players averaging 20+ minutes; not an injury report.</div>
+        </> : null}
       </div>
       <Projection p={d.projection} team={d.team} />
     </div>
