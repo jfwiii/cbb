@@ -389,9 +389,17 @@ Every team and player table has a Download CSV button, and full-division files a
 
 ## Tournament mode
 
-Tournament mode brings tournament.jfwiii.net into the site as a template that rebuilds itself. Brackets load automatically, and the 200,000-run simulation reruns after every round, with no hand updates.
+Tournament mode brings tournament.jfwiii.net into the site as a template that rebuilds itself. Brackets load automatically, and the 50,000-run simulation reruns every night, with no hand updates.
 
 The saved tournament.jfwiii.net page is in `reference/tournament/`: the source for its sections, simulation logic and look.
+
+**Status (2026-12-25):** built for D1 and D2 (`pipeline/tournament.py`, `/tournament/` and `/tournament/d2/`), but unlisted: nothing links to the pages and search engines are asked to skip them. The owner will decide when to link them, probably once conference season is further along. The switch-over below isn't built.
+
+- **Before the bracket:** a projected field from the nightly bid simulation: each conference's likeliest champion, the best at-large candidates, and seeds from projected wins above bubble. In 2024-2026 that put 85% of D1 teams and 82% of D2 teams within one line of their real seed, given the real field.
+- **2027 D1 format:** 76 teams, with 12 opening-round games among the 12 lowest automatic qualifiers and the 12 lowest at-large teams.
+- **Past seasons:** `data/tournament/` holds finished tournaments with every stage. After the title game, save the season with `python -m pipeline.tournament --db cbb.sqlite --season 2027 --div d1` (and d2).
+- **Lineup news:** `data/availability.csv`, one row per player with a status, dates and a source. A player counts at half his estimated value. The page shows both sets of odds with a With/Without switch, only when a listed player's team is in the field. Lineups are never guessed from box scores (`reports/phase5/absences.md`).
+- **March news scan:** between Selection Sunday and the first game, search news for every team in the field for players out, doubtful or returning; record each with its source, and check it again before each round. Official NCAA availability reports take priority if they return for 2027.
 
 - **Conference tournament week (late February to Selection Sunday):** each conference page gets a bracket simulation with title and auto-bid odds. Tonight ranks tournament games higher through the Stakes component.
 - **Switch-over:** when the ncaa.com brackets endpoint returns a field for the current season, `/` redirects to `/tournament` until the day after the title game. A config date override is kept as a backup.
@@ -463,7 +471,8 @@ Items raised during the build and deliberately left for later. Each has its evid
 - **BPM-weighted returning talent in the preseason prior.** Returners' BPM lifts next-season team-rating R² from 0.678 to 0.699 (`reports/phase5/bpm.md`); the returning-minutes weight alone didn't help in Phase 3. Test it as a prior term in the backtest before next season.
 - **Late-season recency.** Tested on D1 games from January 15 on (`reports/phase4/blowouts-recency.md`): favoring recent games strongly is worse, and mildly is a tie, as is limiting blowouts. Both stay off. A mild decay helped a little in 2026, so retest after the 2027 season.
 - **Home underdogs.** After the conference-game adjustment, home teams given a 30–50% chance still win about 3.7 points more often than predicted (`reports/phase3/home-court.md`).
-- **Player availability in predictions.** Game and team pages list missing and returning players (`pipeline/absences.py`), but predictions ignore them: it only helps when tonight's lineup is known (`reports/phase5/absences.md`). Revisit for March if the NCAA publishes availability reports again.
+- **Player availability in predictions.** Game and team pages list missing and returning players (`pipeline/absences.py`), but regular-season predictions ignore them: guessing from box scores doesn't help enough (`reports/phase5/absences.md`). The tournament pages can use sourced news (`data/availability.csv`); extending that to regular-season games needs a reliable daily source.
+- **Teams that changed division.** Past seasons file a team under its current division (West Florida, West Georgia, Saint Francis (PA), Azusa Pacific), so their old games count as cross-division. Only old-season replays are affected.
 - **On/off.** Replaced by on-court ORtg / DRtg / net while bench samples are tiny; revisit late in the season when samples are larger.
 - **Tip times beyond Sidearm.** The school-page check reads Sidearm sites (about 80% of D2/D3 home teams); add PrestoSports and other platforms.
 - **2024-25 play-by-play.** Parse the older feed's "lineup change" events (lineups) if a backtest needs that season.

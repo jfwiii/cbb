@@ -164,6 +164,11 @@ def cmd_nightly(args) -> int:
 
     for d in daterange(w0, ahead):
         enrich_espn(conn, f, d, st)
+    try:   # brackets, and marking their games, before anything counts conference games
+        from . import tournament
+        tournament.fetch(client, conn, config.season_for(today), log=log)
+    except Exception as e:
+        st.errors.append(f"tournament brackets failed: {type(e).__name__}: {e}")
     repair_jerseys(conn, client, log=log)
     try:   # D2/D3 tip times from the home team's own schedule page (Phase 5)
         from . import tips

@@ -441,7 +441,8 @@ def finalize(conn: sqlite3.Connection, seasons: set[int]) -> None:
                               FROM team_seasons h, team_seasons a
                               WHERE h.team_id=games.home_id AND h.season_id=games.season_id
                                 AND a.team_id=games.away_id AND a.season_id=games.season_id),
-                 is_conference = (SELECT CASE WHEN h.conf_id IS NOT NULL AND h.conf_id=a.conf_id
+                 is_conference = (SELECT CASE WHEN games.game_type='ncaa' THEN 0
+                                            WHEN h.conf_id IS NOT NULL AND h.conf_id=a.conf_id
                                             AND h.division!='non-ncaa'
                                             AND h.conf_id NOT LIKE '%independent%'
                                             THEN 1 ELSE 0 END

@@ -173,7 +173,8 @@ class Bids:
                 b = None
             else:
                 b = {"in": round(float(inn[i]), 4), "auto": round(float(au[i]), 4),
-                     "al": round(float(al[i]), 4), "label": label(float(al[i]))}
+                     "al": round(float(al[i]), 4), "label": label(float(al[i])),
+                     "wab": round(float(self.wab[i].mean()), 2)}
                 if self.conf.get(t) in self.no_auto:    # winning the tournament wouldn't get it in
                     b.update(auto=None, label="longshot" if b["label"] == "mustwin" else b["label"])
             out[t] = {**(b or {}), **({"ct": ct[i]} if i in ct else {})} or None

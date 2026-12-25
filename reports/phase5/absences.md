@@ -26,3 +26,21 @@ to eleven -0.5, twelve or more +0.1. Standard errors are 0.1-0.2.
   in the 5% of games with a gap of 3+ points. Using the last game's lineup instead gives no real gain, so
   predictions are not adjusted. Worth revisiting for NCAA tournament games if official availability reports return.
 - Absences of several teammates overlap, so the rows are not independent.
+
+## Should predictions guess who will sit?
+
+No. A player's chance of playing the next game, by straight games missed (20+ minutes a game, all
+divisions, 2024-2026): none missed 97%, 1 missed 56%, 2 missed 37%, 3 missed 27%, 4-6 missed 16%,
+7-11 missed 7%, 12+ missed 2%. Weighting each player's value by those chances, over 21,376 games:
+
+| Lineup information | Average miss (points) |
+|---|---|
+| None | 9.053 |
+| Chance of sitting, from games missed | 9.045 |
+| Same lineup as last game | 9.045 |
+| Who really played | 9.035 |
+
+The guess gains 0.008 points a game overall and made D3 slightly worse (9.455 to 9.464). The chances
+were measured on the same games, which flatters it a little. The rating already contains the games a
+player missed, and box scores can't see a planned return. So only sourced news adjusts a prediction,
+at half the player's estimated value (`pipeline/availability.py`).
