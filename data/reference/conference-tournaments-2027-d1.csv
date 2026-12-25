@@ -1,0 +1,33 @@
+conf_id,teams,byes,entry,start,final,first,semis,final_site,reseed,status,note,source
+acc,15,,6/5/4,03-09,03-13,neutral,neutral,neutral,,2027 dates,Greensboro; 15 of 18 teams,theacc.com
+america-east,8,0,,03-03,,high,high,high,yes,2026,"highest seed left hosts; 2027 dates not found, so start is the day after the last conference game",americaeast.com
+american,10,,4/2/2/2,03-10,03-14,host:south-fla,host:south-fla,host:south-fla,,2027 dates,"Yuengling Center, South Florida's court",theamerican.org
+asun,8,,4/2/2,03-04,03-08,neutral,neutral,neutral,,2027 dates,Jacksonville; byes from one report; some reports say March 4-7,asunsports.org
+atlantic-10,14,,4/6/4,03-10,03-14,neutral,neutral,neutral,,2027 dates,Brooklyn; same byes as 2026,sportsbrackets.net
+big-12,16,,8/4/4,03-09,03-13,neutral,neutral,neutral,,2027 dates,Kansas City,kctv5.com
+big-east,11,5,,03-10,03-13,neutral,neutral,neutral,,2027 dates,"Madison Square Garden, treated as neutral although St. John's plays some home games there",sportsbrackets.net
+big-sky,11,,"[[[1,[9,[10,11]]],[4,5]],[[2,[7,8]],[3,6]]]",03-05,03-10,neutral,neutral,neutral,,2027 dates,"Boise; the 10 v 11 winner plays 9, then the 1 seed; 7 v 8 plays the 2 seed",bigskyconf.com
+big-south,9,7,,03-03,03-07,neutral,neutral,neutral,,2026,"Johnson City; 2027 dates, byes assumed",bigsouthsports.com
+big-ten,18,,4/6/4/4,03-09,03-14,neutral,neutral,neutral,,2026,"Indianapolis; 2027 dates, 2026 bracket",gainbridgefieldhouse.com
+big-west,8,,4/2/2,03-10,03-13,neutral,neutral,neutral,,2026,"Henderson; 2027 dates, 2026 byes",bigwest.org
+caa,13,,2/7/4,03-05,03-09,neutral,neutral,neutral,,2026,"Washington; 2027 dates, 2026 bracket",caasports.com
+cusa,10,6,,03-09,03-13,neutral,neutral,neutral,,2027 dates,Huntsville,conferenceusa.com
+horizon,11,,2/9/0,03-01,03-09,high/high/neutral,neutral,neutral,yes,2027 dates,"10 v 11, then five campus games; the two worst seeds left play for the last semifinal spot in Noblesville",horizonleague.org
+ivy-league,4,0,,03-13,03-14,host:penn,host:penn,host:penn,,2027 dates,"The Palestra, Penn's court",pennathletics.com
+mac,8,,4/2/2,03-10,03-13,neutral,neutral,neutral,,2027 dates,Cleveland; opening-round sites were still to be announced,miamiredhawks.com
+meac,8,0,,03-10,03-13,neutral,neutral,neutral,,2026,Norfolk; dates from a third party,meacsports.com
+metro,10,6,,03-04,03-09,neutral,neutral,neutral,,2026,"Atlantic City; 2027 dates, 2026 bracket",maacsports.com
+mountain-west,10,6,,03-10,03-13,host:unlv,host:unlv,host:unlv,,2027 dates,"Thomas & Mack Center, UNLV's court",themw.com
+mvc,10,,8/0/2,03-04,03-07,neutral,neutral,neutral,,2027 dates,St. Louis; 10 of 11 teams,mvc-sports.com
+nec,8,0,,03-03,03-09,high,high,high,yes,2027 dates,"March 3, 6 and 9",necsports.com
+ovc,8,,4/2/2,03-03,03-06,neutral,neutral,neutral,,2026,"Evansville; 2027 dates, 2026 bracket",ovcsports.com
+pac-12,9,,2/3/2/2,03-09,03-13,neutral,neutral,neutral,,2027 dates,Las Vegas; byes from third-party reports,pac-12.com
+patriot,10,6,,03-02,03-10,high,high,high,,2026,"2027 dates, 2026 bracket",goholycross.com
+sec,16,,8/4/4,03-10,03-14,neutral,neutral,neutral,,2027 dates,Nashville,si.com
+socon,11,5,,03-05,03-08,neutral,neutral,neutral,,open,"Asheville; first year with 11 teams, byes assumed",soconsports.com
+southland,8,,4/2/2,03-07,03-10,host:mcneese,host:mcneese,host:mcneese,,2026,"Lake Charles, McNeese's court; 2027 dates from a third party",southland.org
+summit-league,8,0,,03-04,03-07,neutral,neutral,neutral,,2027 dates,Sioux Falls; all eight teams,thesummitleague.org
+sun-belt,14,,4/2/2/2/2/2,03-02,03-08,neutral,neutral,neutral,,2026,"Pensacola; 2027 dates, 2026 ladder",sunbeltsports.org
+swac,10,,4/2/2/2,03-09,03-13,neutral,neutral,neutral,,2027 dates,Atlanta area; new format for 2027; dates from a third party,swac.org
+uac,8,,4/2/2,03-10,,neutral,neutral,neutral,,2027 dates,"Allen, Texas; reports differ on March 13 or 14 for the final",bvmsports.com
+wcc,10,,4/2/2/2,03-05,03-09,neutral,neutral,neutral,,2027 dates,Las Vegas; byes from third-party reports,wccsports.com

@@ -45,8 +45,8 @@ better on D3 in 2024-2026.
 ## Limits
 
 - These tests used a generic seeded bracket: D1 at neutral sites, D2 and D3 with a home edge for the
-  better seed. D2 and D3 now use real formats (`conference-tournaments.md`).
+  better seed. All three divisions now use real formats (`conference-tournaments.md`).
 - D1 is 76 teams from 2027 (44 at-large); the tests used the 68-team fields of the time.
 - D3 2027 automatic bids are assumed to be one per conference with four or more eligible teams (43).
 - Postseason bans are not included. Schools changing divisions are (`INELIGIBLE`).
-- The odds stop on February 12 (D3), February 22 (D2) and March 1 (D1).
+- The odds stop on selection day: March 1 (D3), March 7 (D2) and March 14 (D1).

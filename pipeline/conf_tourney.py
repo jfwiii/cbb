@@ -11,14 +11,18 @@ game), where each round is played and whether the bracket reseeds. Sites:
 
 `first` covers every round before the semifinals; when they differ it lists them ("high/neutral").
 `entry` is for byes of different lengths: how many teams enter in each round ("6/3/1/2": seeds
-7-12 start in round one, 4-6 in round two, 3 in round three, and 1-2 in the semifinals).
+7-12 start in round one, 4-6 in round two, 3 in round three, and 1-2 in the semifinals). An
+odd bracket can be written out instead, as nested pairs of seeds: [1,[8,9]] is the 1 seed
+against the winner of 8 v 9.
 
 ncaa.com lists these games as ordinary conference games, so tag() marks them; standings,
 regular-season title odds and Stakes leave the marked games out.
 """
 from __future__ import annotations
 
+import collections
 import csv
+import json
 import math
 from pathlib import Path
 
@@ -43,8 +47,18 @@ def describe(f: dict, host: str | None = None) -> str:
     """One line for the conference page: field, byes, sites, final date, and how sure we are."""
     if not f["teams"]:
         return "No conference tournament: the regular-season champion gets the automatic bid."
-    byes = 2 ** math.ceil(math.log2(f["teams"])) - f["teams"]
-    entry = [int(x) for x in (f.get("entry") or "").split("/") if x]
+    o = slots(f["teams"], f.get("entry"))
+    waits = collections.Counter()                   # {rounds sat out: teams}
+    for i, s in enumerate(o):
+        if s >= 0:
+            k = 0
+            while i % 2 ** (k + 1) == 0 and max(o[i + 1:i + 2 ** (k + 1)], default=0) < 0:
+                k += 1
+            waits[k] += 1
+    sat = max(waits)
+    left = len(o) >> sat                            # places in the round the top seeds enter
+    byes = (f", top {waits[sat]} go straight to the {'semifinals' if left == 4 else 'quarterfinals'}" if sat > 1 and left in (4, 8)
+            else f", top {f['teams'] - waits[0]} get byes" if sat else "")
     where = {"high": "at the higher seed", "top": "at the top seed" + (" left" if f["teams"] > 4 else ""), "neutral": "at a neutral site"}
     # rounds that share a site are described together
     first = f["first"].split("/")
@@ -60,8 +74,7 @@ def describe(f: dict, host: str | None = None) -> str:
             groups.append([[n], s])
     at = [("every game" if len(groups) == 1 else ", ".join(n[:-1]) + " and " * (len(n) > 1) + n[-1]) + " "
           + (f"at {host or 'one school'}" if s.startswith("host:") else where[s]) for n, s in groups]
-    out = f"Conference tournament: {f['teams']} teams" + (f", top {entry[-1]} go straight to the semifinals" if entry
-                                                              else f", top {byes} get byes" if byes else "") + "; " + ", ".join(at)
+    out = f"Conference tournament: {f['teams']} teams{byes}; " + ", ".join(at)
     if f.get("final"):
         m, d = f["final"].split("-")
         out += f"; final {['January', 'February', 'March'][int(m) - 1]} {int(d)}"
@@ -108,8 +121,23 @@ def bracket(n: int) -> list[int]:
     return o
 
 
+def _depth(t) -> int:
+    return 0 if isinstance(t, int) else 1 + max(map(_depth, t))
+
+
+def _flat(t, depth: int) -> list[int]:
+    if isinstance(t, int):
+        return [t - 1] + [-1] * (2 ** depth - 1)
+    return _flat(t[0], depth - 1) + _flat(t[1], depth - 1)
+
+
 def slots(teams: int, entry: str | None = "") -> list[int]:
     """The bracket's first-round slots: seeds (from 0), or -1 where there is a bye."""
+    if (entry or "").startswith("["):
+        tree = json.loads(entry)
+        if len(leaves := _flat(tree, _depth(tree))) and max(leaves) == teams - 1:
+            return leaves
+        entry = ""
     e = [int(x) for x in (entry or "").split("/") if x]
     if sum(e) != teams:                             # the usual bracket: byes to the top seeds
         return [s if s < teams else -1 for s in bracket(2 ** math.ceil(math.log2(max(teams, 2))))]
@@ -118,7 +146,7 @@ def slots(teams: int, entry: str | None = "") -> list[int]:
         wait = sum(e[r + 1:])
         rounds.append((alive, wait))
         alive = wait + (alive - wait) // 2
-    o = bracket(alive)
+    o = slots(alive)                                # reseeding fills in from here if it isn't 4 or 8
     for alive, wait in reversed(rounds):            # best against worst; the winner takes the better spot
         o = [x for s in o for x in ((s, -1) if s < wait else (s, alive - 1 - (s - wait)))]
     return o
@@ -171,7 +199,8 @@ def play(fmt: dict, seeds: np.ndarray, strength: np.ndarray, edge: float, noise:
             out[a if w else h] = True
     seen = [t for h, a, _ in real for t in (h, a)]
     over = [t for h, a, w in real if w is not None for t in (h, a)]
-    last = len((fmt.get("entry") or "6/2").split("/"))      # the round the last teams enter
+    e = fmt.get("entry") or "6/2"                   # the round the last teams enter
+    last = _depth(json.loads(e)) - 2 if e[0] == "[" else len(e.split("/"))
     if over and max(map(over.count, set(over))) >= last:    # it has been played: no more byes
         out[:n] |= ~np.isin(np.arange(n), seen)
     q = min(len(seeds), fmt["teams"])
@@ -184,7 +213,7 @@ def play(fmt: dict, seeds: np.ndarray, strength: np.ndarray, edge: float, noise:
     while True:
         k = len(T)
         site = fmt["final_site"] if k == 2 else fmt["semis"] if k == 4 else early[min(int(math.log2(size // k)), len(early) - 1)]
-        if fmt["reseed"] and k < size:              # best seed left against the worst left
+        if fmt["reseed"] and k < size and k <= 8:              # best seed left against the worst left
             o = np.argsort(R, axis=0)
             pair = np.array([i for j in range(k // 2) for i in (j, k - 1 - j)])
             T, R = np.take_along_axis(T, o, 0)[pair], np.take_along_axis(R, o, 0)[pair]

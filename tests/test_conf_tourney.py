@@ -19,7 +19,7 @@ def _play(fmt, n=6, real=(), strength=None, edge=0.0):
 
 
 def test_every_conference_has_a_usable_format():
-    for div, n in (("d2", 23), ("d3", 43)):
+    for div, n in (("d1", 32), ("d2", 23), ("d3", 43)):
         formats = ct.load(2027, div)
         assert len(formats) == n
         for c, f in formats.items():
@@ -28,7 +28,9 @@ def test_every_conference_has_a_usable_format():
                 continue
             sites = {*f["first"].split("/"), f["semis"], f["final_site"]}
             assert f["start"] and all(s in ("high", "top", "neutral") or s.startswith("host:") for s in sites), c
-            if f.get("entry"):
+            if f.get("entry", "").startswith("["):
+                assert sorted(x for x in ct.slots(f["teams"], f["entry"]) if x >= 0) == list(range(f["teams"])), c
+            elif f.get("entry"):
                 assert sum(map(int, f["entry"].split("/"))) == f["teams"], c
             else:
                 assert f["teams"] + int(f["byes"]) in (4, 8, 16), c
@@ -47,6 +49,32 @@ def test_byes_of_different_lengths():
     seeds = ct.seed(np.repeat(np.linspace(.9, .1, 12)[:, None], SIMS, 1), np.arange(12), 12,
                     [(9, 8, True)], np.random.default_rng(1), "6/3/1/2")
     assert (np.sort(seeds, axis=0) == np.arange(12)[:, None]).all()
+
+
+def test_an_odd_bracket_written_out():
+    big_sky = "[[[1,[9,[10,11]]],[4,5]],[[2,[7,8]],[3,6]]]"
+    p, _, games = _play({"teams": 11, "entry": big_sky}, 11)
+    assert sum(live.sum() for *_, live in games) == 10 * SIMS
+    for s, share in ((0, 1 / 8), (5, 1 / 8), (7, 1 / 16), (8, 1 / 16), (10, 1 / 32)):
+        assert abs(p[s] - share) < .02
+    p = _play({"teams": 11, "entry": big_sky}, 11, [(9, 10, False), (6, 7, False), (8, 10, True)])[0]
+    assert p[9] == p[10] == p[6] == 0 and p[0] > .1 and p[2] > .1
+
+
+def test_reseeding_with_five_teams_left():
+    # Horizon League: 10 v 11, five games, then the two worst seeds left play for the last semifinal spot
+    p, _, games = _play({"teams": 11, "entry": "2/9/0", "reseed": True, "semis": "neutral",
+                         "final_site": "neutral", "first": "high/high/neutral"}, 11, strength=[400 * (11 - i) for i in range(11)])
+    assert p[0] == 1 and sum(live.sum() for *_, live in games) == 10 * SIMS
+    assert [(int(x[0]), int(y[0])) for x, y, live in games if live.all()] == \
+        [(9, 10), (0, 9), (3, 6), (4, 5), (1, 8), (2, 7), (3, 4), (0, 3), (1, 2), (0, 1)]
+
+
+def test_byes_in_words():
+    say = lambda n, e="": ct.describe({**FMT, "teams": n, "entry": e, "status": ""}).split(";")[0].split(", ")[1:]
+    assert say(8) == [] and say(10) == ["top 6 get byes"] and say(11, "2/9/0") == ["top 9 get byes"]
+    assert say(8, "4/2/2") == ["top 2 go straight to the semifinals"]
+    assert say(18, "4/6/4/4") == ["top 4 go straight to the quarterfinals"]
 
 
 def test_long_byes_survive_the_early_rounds():
