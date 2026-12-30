@@ -2,6 +2,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { addDays, pct0, tipTBA, todayET, useData } from "@/lib/data";
 import { project, winProb } from "@/lib/excite.mjs";
+import { mergeFeed } from "@/lib/feed.mjs";
 
 const URL_ = process.env.NEXT_PUBLIC_LIVE_URL || "/api/live";
 const MIN = 60000, POLL = MIN, IDLE = 15 * MIN, STUCK = 5 * 60 * MIN, EARLY = 10 * MIN;
@@ -36,7 +37,7 @@ export function useLive(games, now) {
       if (document.hidden || Date.now() - last < POLL / 2) return;
       last = Date.now();
       fetch(URL_).then((r) => (r.ok ? r.json() : null))
-        .then((x) => { if (on && x?.games) { setD(x); setGot(Date.now()); } }).catch(() => {});
+        .then((x) => { if (on && x?.games) { const t = Date.now(); setD((old) => mergeFeed(old, x, t, 5 * MIN)); setGot(t); } }).catch(() => {});
     };
     load();
     const i = setInterval(load, every);
