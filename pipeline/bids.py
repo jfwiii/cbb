@@ -59,16 +59,26 @@ def cdf(v):
     return np.interp(v, _x, _y)
 
 
-def swing(good: np.ndarray, won: np.ndarray, met: np.ndarray | None = None) -> float:
-    """How far a game moves the chance of `good`: its share of the runs where the team won, less its
-    share where it lost. Differences no bigger than the simulation's own noise shrink to 0."""
-    a, b = (won, ~won) if met is None else (won & met, ~won & met)
-    n, m = int(a.sum()), int(b.sum())
-    if min(n, m) < 50:
-        return 0.0
-    p, q = float(good[a].mean()), float(good[b].mean())
-    d, var = p - q, p * (1 - p) / n + q * (1 - q) / m
-    return d * max(0.0, 1 - 2 * var / d ** 2) if d > 0 else 0.0
+def swing(good: np.ndarray, won: np.ndarray, chance: np.ndarray | None = None,
+          met: np.ndarray | None = None) -> tuple[float, float, float]:
+    """(how far a game moves the chance of `good`, the chance with a win, with a loss), over the runs
+    where the team won and lost. `chance` is its chance of winning in each run, given how good it and
+    its opponent are in that run: weighting by it leaves only what the result does. Without it, a win
+    also picks out the runs where the team is better than we think, which doubled the swings
+    (reports/phase5/stakes.md). Moves no bigger than the simulation's own noise shrink to 0."""
+    out, var = [], 0.0
+    for side, p in ((won, chance), (~won, None if chance is None else 1 - chance)):
+        w = side.astype(float) if p is None else side / np.clip(p, 0.02, 1)
+        if met is not None:
+            w = w * met
+        total = w.sum()
+        if not total or total ** 2 / (w ** 2).sum() < 50:            # too few runs to say
+            return 0.0, 0.0, 0.0
+        x = float((w * good).sum() / total)
+        out.append(x)
+        var += float((w ** 2 * (good - x) ** 2).sum()) / total ** 2
+    d = out[0] - out[1]
+    return (d * max(0.0, 1 - 2 * var / d ** 2) if d > 0 else 0.0), *out
 
 
 def label(p: float) -> str:
@@ -107,8 +117,7 @@ class Bids:
             site = next((s for s in (*f["first"].split("/"), f["semis"], f["final_site"]) if s.startswith("host:")), "")
             f["host"] = teams.get(ids.get(site[5:]), -2)
         self.no_auto = NO_AUTO.get(sid, set())
-        self.watch: dict = {}                           # {game_id: (home, away, home won, runs where it happens)}
-        self.stakes: dict[int, tuple[float, float]] = {}    # {game_id: larger swing in bid and top-seed chances}
+        self.watch: dict = {}                           # conference tournament games: {game_id: (home, away, home won, runs where it happens)}
         self.coming: dict[tuple, int] = {}              # conference tournament games to come: {(home, away): game_id}
         self.real = []                                  # conference tournament games: (home, away, home won)
         self.field = (FIELD if sid >= 2027 else FIELD_BEFORE_2027)[div]
@@ -185,13 +194,11 @@ class Bids:
             line = left[np.clip(k, 1, len(ix)) - 1, rows]
             good[ix] = (score[ix] >= line) & (k > 0) & np.isfinite(score[ix])
         inside = auto | good
-        if self.watch:
-            top = np.zeros((n, self.sims), bool)
-            for ix, _ in pools:
-                s = np.where(inside[ix], score[ix], -np.inf)
-                top[ix] = np.isfinite(s) & (s >= np.sort(s, axis=0)[::-1][min(TOP[self.div], len(ix)) - 1])
-            for gid, (h, a, won, met) in self.watch.items():
-                self.stakes[gid] = tuple(max(swing(g[h], won, met), swing(g[a], ~won, met)) for g in (inside, top))
+        self.top = np.zeros((n, self.sims), bool)
+        for ix, _ in pools:
+            x = np.where(inside[ix], score[ix], -np.inf)
+            self.top[ix] = np.isfinite(x) & (x >= np.sort(x, axis=0)[::-1][min(TOP[self.div], len(ix)) - 1])
+        self.inside = inside
         inn, au = inside.mean(axis=1), auto.mean(axis=1)
         lost = (~auto).sum(axis=1)                     # at-large chance: the runs it didn't win
         al = np.where(lost >= 50, (good & ~auto).sum(axis=1) / np.maximum(lost, 1), good.mean(axis=1))

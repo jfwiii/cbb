@@ -20,7 +20,7 @@ from statistics import NormalDist
 import numpy as np
 
 from . import conf_tourney
-from .bids import Bids, open_for
+from .bids import Bids, cdf, open_for, swing
 from .ratings import predict
 
 SIMS = 10_000
@@ -68,7 +68,8 @@ def simulate(conn, sid: int, div: str, fit: dict, today: str, rates: dict, rng,
     dist: [[wins, share], ...]; c*: conference record; title: share of the regular-season
     title (ties split it); top4: chance of a top-4 finish (ties broken at random).
     With `regions` ({conf_id: D2 region}), bid: NCAA tournament odds (bids.py). `stakes` is filled
-    with {game_id: (swing in bid chances, in top-seed chances)} for the games in `horizon`."""
+    with {game_id: {"title", "bid", "top"}} for the games in `horizon`, each bids.swing for (home,
+    away): the conference regular-season title, the NCAA bid and a top seed."""
     teams, conf = {}, {}
     for r in conn.execute("SELECT team_id, conf_id FROM team_seasons WHERE season_id=? AND "
                           "division=?", (sid, div)):
@@ -77,6 +78,7 @@ def simulate(conn, sid: int, div: str, fit: dict, today: str, rates: dict, rng,
             conf[r["team_id"]] = r["conf_id"]
     n = len(teams)
     W, L, CW, CL, left, cleft = (np.zeros(n, dtype=int) for _ in range(6))
+    watch: dict = {}                        # games in `horizon`: (home, away, home won, its chance in each run, conference)
     todo, done, real = [], [], []           # real: conference tournament games
     coming = {}
     for g in conn.execute(
@@ -133,13 +135,15 @@ def simulate(conn, sid: int, div: str, fit: dict, today: str, rates: dict, rng,
         p, rated = home_prob(g, fit, rates)
         if rated and h is not None and a is not None:
             m = sigma * _z(min(max(p, 1e-6), 1 - 1e-6))
-            hw = m + offset[h] - offset[a] + rng.normal(0, noise, sims) > 0
+            lean = m + offset[h] - offset[a]
+            hw = lean + rng.normal(0, noise, sims) > 0
         else:
+            lean = None
             hw = rng.random(sims) < p
         if bid and h is not None and a is not None:
             bid.game(h, a, hw, bool(g["neutral"]))
-            if horizon and g["game_id"] in horizon:
-                bid.watch[g["game_id"]] = (h, a, hw, np.ones(sims, bool))
+        if stakes is not None and horizon and g["game_id"] in horizon and h is not None and a is not None:
+            watch[g["game_id"]] = (h, a, hw, None if lean is None else cdf(lean / noise), is_conf)
         for t, won in ((h, hw), (a, ~hw)):
             if t is not None:
                 w[t] += won
@@ -147,6 +151,7 @@ def simulate(conn, sid: int, div: str, fit: dict, today: str, rates: dict, rng,
                     cw[t] += won
 
     title, top4 = np.zeros(n), np.zeros(n)
+    share = np.zeros((n, sims), np.float32)
     groups = collections.defaultdict(list)
     for t, c in conf.items():
         groups[c].append(teams[t])
@@ -154,15 +159,23 @@ def simulate(conn, sid: int, div: str, fit: dict, today: str, rates: dict, rng,
         ix = np.array(ix)
         pct = cw[ix] / np.maximum(CW + CL + cleft, 1)[ix][:, None]
         best = pct >= pct.max(axis=0) - 1e-9
-        title[ix] = (best / best.sum(axis=0)).mean(axis=1)
+        share[ix] = best / best.sum(axis=0)
+        title[ix] = share[ix].mean(axis=1)
         order = np.argsort(-(pct + rng.random(pct.shape) * 1e-6), axis=0)
         place = np.empty_like(order)
         np.put_along_axis(place, order, np.arange(len(ix))[:, None], axis=0)
         top4[ix] = (place < 4).mean(axis=1)
 
     bids = bid.result(cw / np.maximum(CW + CL + cleft, 1)[:, None], noise, rng) if bid else {}
-    if bid and stakes is not None:
-        stakes.update(bid.stakes)
+    if stakes is not None:
+        # a title needs the whole conference schedule: until a round robin is listed, one game looks like everything
+        full = {i for ix in groups.values() if len(ix) >= 3 and np.mean((CW + CL + cleft)[ix]) >= len(ix) - 1 for i in ix}
+        seasons = [("bid", bid.inside), ("top", bid.top)] if bid else []
+        for gid, (h, a, won, p, is_conf) in watch.items():
+            goals = seasons + ([("title", share)] if is_conf and h in full else [])
+            stakes[gid] = {k: (swing(x[h], won, p), swing(x[a], ~won, None if p is None else 1 - p)) for k, x in goals}
+        for gid, (h, a, won, met) in (bid.watch if bid else {}).items():
+            stakes[gid] = {k: (swing(x[h], won, None, met), swing(x[a], ~won, None, met)) for k, x in seasons}
     out = {}
     for t, i in teams.items():
         games, cgames = int(W[i] + L[i] + left[i]), int(CW[i] + CL[i] + cleft[i])

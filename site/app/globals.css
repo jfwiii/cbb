@@ -291,3 +291,9 @@ td.tvo { max-width: 130px; overflow: hidden; text-overflow: ellipsis; }
 /* five headings on a phone */
 @media (max-width: 600px) { nav.five .wide { display: none; } nav.five .tab { padding-left: clamp(2px, 1.3vw, 8px); padding-right: clamp(2px, 1.3vw, 8px); font-size: clamp(9px, 2.8vw, 11.5px); letter-spacing: .3px; } }
 @media (max-width: 600px) { .ttabs { flex-wrap: wrap; } }
+/* the note behind a number */
+.why { font: inherit; color: inherit; background: none; border: 0; padding: 0; cursor: help; text-decoration: underline dotted rgba(148,163,184,.7); text-underline-offset: 3px; position: relative; }
+.why::after { content: ""; position: absolute; inset: -5px -12px; } .why:hover, .why[aria-expanded="true"] { color: var(--gold); }
+.whybox { position: fixed; z-index: 50; width: min(310px, calc(100vw - 16px)); background: var(--surf); border: 1px solid #4a6282; box-shadow: 0 8px 24px rgba(0,0,0,.5); padding: 10px 13px; font-size: 13px; line-height: 1.45; color: var(--t1); pointer-events: none; }
+.whybox b { font-family: 'Bebas Neue', sans-serif; font-weight: 400; font-size: 17px; letter-spacing: .5px; color: var(--gold); } .whybox p { margin: 4px 0 0; }
+.bars.three { grid-template-columns: max-content 1fr 24px; } .bars .bn { text-align: right; }

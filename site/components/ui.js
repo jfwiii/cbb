@@ -180,10 +180,3 @@ export function Absences({ list }) {
     </ul>
   );
 }
-
-/** What a game's Stakes are made of, for tooltips. */
-export function stakesText(c) {
-  const parts = [["conference title", c?.title_swing], ["NCAA tournament bid", c?.bid_swing], ["top seed", c?.top_swing]]
-    .filter(([, v]) => v >= 0.01).map(([l, v]) => `${l} ${Math.round(100 * v)}`);
-  return `Stakes: how much the result could move the bigger picture. ${parts.length ? `Points of chance on the line: ${parts.join(", ")}.` : "Little on the line here."}`;
-}

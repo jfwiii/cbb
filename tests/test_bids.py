@@ -69,12 +69,25 @@ def test_stakes_are_highest_on_the_bubble_and_zero_when_nothing_can_change(monke
     season_sim.simulate(conn, 2027, "d1", fit, "2027-01-01", {}, np.random.default_rng(1), sims=4000, regions={},
                         horizon={9001, 9002, 9003}, stakes=out)
     assert set(out) == {9001, 9002, 9003}
-    assert out[9001][0] > 0.08 and out[9002][0] < 0.04 and out[9003][0] < 0.04
+    assert max(out[9001]["bid"])[0] > 0.08 and max(out[9002]["bid"])[0] < 0.04 and max(out[9003]["bid"])[0] < 0.04
 
 
 def test_swing_ignores_noise():
     rng = np.random.default_rng(3)
     good, won = rng.random(4000) < 0.5, rng.random(4000) < 0.5
-    assert bids.swing(good, won) < 0.02
-    assert abs(bids.swing(won | good, won) - 0.5) < 0.05
-    assert bids.swing(good, np.ones(4000, bool)) == 0
+    assert bids.swing(good, won)[0] < 0.02
+    assert abs(bids.swing(won | good, won)[0] - 0.5) < 0.05
+    assert bids.swing(good, np.ones(4000, bool))[0] == 0
+    d, p, q = bids.swing(won | good, won)
+    assert p == 1 and abs(q - 0.5) < 0.05
+
+
+def test_swing_leaves_out_what_a_win_says_about_the_team():
+    rng = np.random.default_rng(5)
+    form = rng.normal(0, 1, 40000)                          # how good the team turns out to be
+    chance = bids.cdf(form)
+    won = rng.random(40000) < chance
+    late = form + rng.normal(0, 1, 40000)
+    assert bids.swing(late > 0, won)[0] > 0.3               # the game doesn't matter, but winners are better teams
+    assert bids.swing(late > 0, won, chance)[0] < 0.03
+    assert abs(bids.swing(late + won > 0.5, won, chance)[0] - 0.27) < 0.04      # and here a win is worth one point

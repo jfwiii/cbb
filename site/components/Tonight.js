@@ -4,7 +4,9 @@ import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { addDays, fmtDate, onNow, pct0, tipET, todayET, useData } from "@/lib/data";
 import { feedCovers, liveLine, liveOdds, useLive, useLiveExcitement } from "@/lib/live";
-import { stakesText, ConfName, DivPill, Loading, Tags, TeamLink, QUALITY_T, playedQuality } from "@/components/ui";
+import { ConfName, DivPill, Loading, Tags, TeamLink, QUALITY_T, playedQuality } from "@/components/ui";
+import Why from "@/components/Why";
+import { playedWhy, qualityWhy, stakesWhy, stylePlayedWhy, styleWhy } from "@/lib/why.mjs";
 
 const n100 = (v) => (v == null ? "—" : Math.round(100 * v));
 const val = (v) => (v == null ? "—" : v);
@@ -31,11 +33,11 @@ function Postgame({ g }) {
       <span className="hd">Postgame</span><span className="hd lnk"><Link href={`/game/?id=${g.id}`}>Result ›</Link></span>
       <span title="The Watch Score formula with what actually happened: Quality and Style as played, Stakes from before the game">Excitement</span><span className="v exc">{val(e?.excitement)}</span>
       <span className="sub c2 l2">Ratings</span><span className="sub v" title={pctTitle}>Pct</span>
-      <span title={QUALITY_T}>Quality</span><span className="v">{val(playedQuality(e))}</span>
+      <span title={QUALITY_T}>Quality</span><span className="v"><Why title="Quality" lines={playedWhy(e)}>{val(playedQuality(e))}</Why></span>
       <span className="l2">ORtg</span><span {...rate("away")}>{val(eff("away")[0]?.toFixed(1))}</span><span className="v dim" title={pctTitle}>{val(eff("away")[1])}</span>
-      <span title="Pace, efficiency, threes, dunks and transition">Style</span><span className="v">{val(e?.style)}</span>
+      <span title="Pace, efficiency, threes, dunks and transition">Style</span><span className="v"><Why title="Style" lines={stylePlayedWhy(e, b)}>{val(e?.style)}</Why></span>
       <span className="l2">ORtg</span><span {...rate("home")}>{val(eff("home")[0]?.toFixed(1))}</span><span className="v dim" title={pctTitle}>{val(eff("home")[1])}</span>
-      <span title="How much the result could move conference title, NCAA tournament and top-seed chances, from before the game">Stakes</span><span className="v">{val(e?.stakes)}</span>
+      <span title="How much the result could move conference title, NCAA tournament and top-seed chances, from before the game">Stakes</span><span className="v"><Why title="Stakes, before the game" lines={e?.stakes == null ? [] : stakesWhy(g, g.components)}>{val(e?.stakes)}</Why></span>
       <span className="l2" title="Possessions per team">Poss</span><span className="v">{val(b?.poss?.toFixed(1))}</span><span className="v dim" title={pctTitle}>{val(b?.poss_pct)}</span>
     </div>
   );
@@ -43,14 +45,14 @@ function Postgame({ g }) {
 
 const LIVE_EXC = "Where the game's Excitement is heading, from the play-by-play so far: the final number if the rest goes as expected from here. Updates every two minutes";
 
-function LiveExcitement({ e, over }) {
+function LiveExcitement({ g, e, over }) {
   return (
     <div className="gblk glive" title={over ? "From the play-by-play; the overnight update makes it official" : LIVE_EXC}>
       <span className="hd c2">{over ? "Just ended" : "Live"}</span>
       <span>Excitement</span><span className="v exc">{e.excitement}</span>
-      <span>Quality</span><span className="v">{playedQuality(e)}</span>
-      <span>Style</span><span className="v">{e.style}</span>
-      <span>Stakes</span><span className="v">{e.stakes}</span>
+      <span>Quality</span><span className="v"><Why title="Quality" lines={playedWhy(e, !over)}>{playedQuality(e)}</Why></span>
+      <span>Style</span><span className="v"><Why title="Style" lines={stylePlayedWhy(e, null, !over)}>{e.style}</Why></span>
+      <span>Stakes</span><span className="v"><Why title="Stakes, before the game" lines={stakesWhy(g, g.components)}>{e.stakes}</Why></span>
     </div>
   );
 }
@@ -62,11 +64,11 @@ function Pregame({ g, final }) {
     <div className="gblk gpre">
       <span className="hd">Pregame</span><span className="hd lnk">{final ? null : <Link href={`/game/?id=${g.id}`}>Matchup ›</Link>}</span>
       <span className="sub">Watch Score</span><span className="v watch">{g.watch == null ? "—" : Math.round(g.watch)}</span><span className="sub proj">Projection</span>
-      <span title="How likely a close game is, weighted toward two good teams">Quality</span><span className="v">{n100(c.close_good)}</span>
+      <span title="How likely a close game is, weighted toward two good teams">Quality</span><span className="v"><Why title="Quality" lines={qualityWhy(g, c)}>{n100(c.close_good)}</Why></span>
       <span className="proj" title={fav?.[0].name}>{fav ? fav[0].name : g.crossover ? "Crossover" : "—"}</span>
-      <span title="How fast and high-scoring the game should be, plus a little for a contrast of styles">Style</span><span className="v">{n100(c.style)}</span>
+      <span title="How fast and high-scoring the game should be, plus a little for a contrast of styles">Style</span><span className="v"><Why title="Style" lines={styleWhy(g, c)}>{n100(c.style)}</Why></span>
       <span className="proj">{fav ? pct0(fav[1]) : g.crossover ? "records only" : ""}</span>
-      <span title={stakesText(c)}>Stakes</span><span className="v">{n100(c.stakes)}</span>
+      <span title="How much the result could move conference title, NCAA tournament and top-seed chances">Stakes</span><span className="v"><Why title="Stakes" lines={stakesWhy(g, c)}>{n100(c.stakes)}</Why></span>
       <span className="proj">{g.poss ? `${Math.round(g.poss)} poss` : ""}</span>
     </div>
   );
@@ -114,7 +116,7 @@ function WatchCard({ g, date, live, line }) {
         {pts(g.home, g.away)}<TeamLine s={g.home} won={won(g.home, g.away)} />
         <span /><Tags tags={g.tags} max={3} />
       </div>
-      {final ? <Postgame g={g} /> : exc ? <LiveExcitement e={exc} over={over} /> : null}
+      {final ? <Postgame g={g} /> : exc ? <LiveExcitement g={g} e={exc} over={over} /> : null}
       <Pregame g={g} final={final} />
     </div>
   );
