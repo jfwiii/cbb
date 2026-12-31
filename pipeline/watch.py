@@ -13,9 +13,13 @@ X: style. 80% expected style: how fast and high-scoring the game should be, from
    predicts the game's realized Style at r 0.50; the old extremes-only X managed 0.06,
    scoring slow games as high as fast ones and leaning toward blowouts (mismatch tags
    averaged Drama in the low 30s). Mismatch tags still show but add nothing.
-S: stakes. Phase 2 measures the swing in conference regular-season title odds between a
-   win and a loss (Monte Carlo of the remaining conference schedule); NCAA-bid and seeding
-   stakes join in Phase 4 with the full season simulation. Nonconference games score 0.
+S: stakes. How far the result moves three chances, win against loss: a share of the conference
+   regular-season title, an NCAA tournament bid, and a top seed (No. 4 or better in D1, No. 1 in
+   the region in D2, the top 16 in D3). Each takes the larger swing of the two teams, and they
+   add up; 50 points in all scores 1. The title comes from a Monte Carlo of the remaining
+   conference schedule, the others from the full season simulation (season_sim.py, bids.py), so
+   nonconference games and conference tournaments count too. Bids and top seeds joined on
+   2026-12-30, when the full score went from 25 points to 50 to stay as rare as it was.
 
 Only games between two teams in the same division get a score; no team is boosted.
 """
@@ -29,7 +33,8 @@ import sqlite3
 
 import numpy as np
 
-from . import config, excitement
+from . import config, excitement, season_sim
+from .names import conf_region
 from .ratings import MODEL_VERSION, load_fit, predict
 
 W_CQ, W_X, W_S, GAMMA = 0.35, 0.35, 0.30, 1.5
@@ -40,7 +45,8 @@ XS_COEF = (0.0154, 0.0040, 0.5946, -1.7287)
 XS_MU, XS_SD = -0.0232, 0.2926   # its mean and sd over 2025-26 games
 XS_PRIOR_GAMES = 4       # last season's average counts as this many games...
 XS_PRIOR_KEEP = 0.6      # ...after regressing it 40% toward average
-S_FULL_SWING = 0.25      # a 25-point swing in title odds scores S = 1
+S_FULL_SWING = 0.50      # swings in title, bid and top-seed chances adding to 50 points score S = 1
+BACKFILL_SIMS = 4000
 SIMS = 4000
 FACTOR_NAME = {"efg": "shooting", "tov": "turnovers", "orb": "the glass", "ftr": "the line"}
 # What "top 10%" means on each side of a factor, for tag descriptions
@@ -273,6 +279,28 @@ def title_stakes(conn, sid: int, div: str, fit: dict, horizon: set[int], rng,
     return out
 
 
+def bid_stakes(conn, sid: int, div: str, fit: dict, horizon: set[int], rates: dict,
+               today: str, asof: str | None = None) -> dict[int, tuple[float, float]]:
+    """{game_id: (swing in NCAA bid chances, in top-seed chances)} from the season simulation.
+    With `asof`, the season is simulated as it stood that morning."""
+    regions = {r[0]: conf_region(r[0]) for r in conn.execute(
+        "SELECT DISTINCT conf_id FROM team_seasons WHERE season_id=? AND division=? AND conf_id IS NOT NULL", (sid, div))}
+    out: dict = {}
+    if asof:
+        day = dt.date.fromisoformat(asof).isoformat()
+        cols = [r[1] for r in conn.execute("PRAGMA main.table_info(games)")]
+        hide = {"home_score": "NULL", "away_score": "NULL", "status": "CASE WHEN status='final' THEN 'scheduled' ELSE status END"}
+        conn.execute("CREATE TEMP VIEW games AS SELECT " + ", ".join(
+            f"CASE WHEN date>='{day}' THEN {hide[c]} ELSE {c} END AS {c}" if c in hide else c for c in cols) + " FROM main.games")
+    try:
+        season_sim.simulate(conn, sid, div, fit, asof or today, rates, np.random.default_rng(sid),
+                            sims=BACKFILL_SIMS if asof else season_sim.SIMS, regions=regions, horizon=horizon, stakes=out)
+    finally:
+        if asof:
+            conn.execute("DROP VIEW temp.games")
+    return out
+
+
 # --------------------------------------------------------------------------- #
 def _slate(conn, sid: int, div: str, lo: str, hi: str) -> list:
     return conn.execute(
@@ -289,7 +317,7 @@ def _slate(conn, sid: int, div: str, lo: str, hi: str) -> list:
 
 
 def _score(conn, g, fit: dict, prof: dict, ts: TeamStyle, stakes: dict, names: dict,
-           now: str) -> bool:
+           now: str, bids: dict | None = None) -> bool:
     """Score one game and store it. `prof` may lack style data (the first days of a season,
     before enough games for adjusted factors): then there are no tags and no contrast."""
     a, b = g["home_id"], g["away_id"]
@@ -306,11 +334,13 @@ def _score(conn, g, fit: dict, prof: dict, ts: TeamStyle, stakes: dict, names: d
     x_exp = expected_style(ts, a, b, g["date"], g["poss"], g["total"])
     x = (1 - EXTREME_SHARE) * x_exp + EXTREME_SHARE * x_con
     s_raw = stakes.get(g["game_id"], 0.0)
-    s = min(1.0, s_raw / S_FULL_SWING)
+    bid, top = (bids or {}).get(g["game_id"], (0.0, 0.0))
+    s = min(1.0, (s_raw + bid + top) / S_FULL_SWING)
     score = 100 * (W_CQ * c * q ** GAMMA + W_X * x + W_S * s)
     comps = {"close_good": round(c * q ** GAMMA, 3), "c": round(c, 3), "q": round(q, 3),
              "style": round(x, 3), "style_exp": round(x_exp, 3), "style_contrast": round(x_con, 3),
-             "stakes": round(s, 3), "title_swing": round(s_raw, 3)}
+             "stakes": round(s, 3), "title_swing": round(s_raw, 3),
+             "bid_swing": round(bid, 3), "top_swing": round(top, 3)}
     conn.execute("INSERT OR REPLACE INTO watch_scores (game_id, score, components, tags, "
                  "computed_at) VALUES (?,?,?,?,?)",
                  (g["game_id"], round(score, 1), json.dumps(comps), json.dumps(tags), now))
@@ -330,6 +360,7 @@ def run(conn: sqlite3.Connection, sid: int, factor_result: dict, days_back: int 
     names = dict(conn.execute("SELECT team_id, name FROM teams").fetchall())
     rng = np.random.default_rng(20261128)
     ts = TeamStyle(conn, sid)
+    rates = season_sim.crossover_rates(conn)
     now = dt.datetime.now(dt.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
     n = 0
     for div in config.DIVISIONS:
@@ -346,8 +377,10 @@ def run(conn: sqlite3.Connection, sid: int, factor_result: dict, days_back: int 
         # Stakes, which only cover games still to come.
         games = [g for g in _slate(conn, sid, div, lo, hi) if not g["scored"]
                  or (g["status"] != "final" and g["date"] >= today.isoformat())]
-        stakes = title_stakes(conn, sid, div, fit, {g["game_id"] for g in games}, rng)
-        n += sum(_score(conn, g, fit, prof, ts, stakes, names, now) for g in games)
+        horizon = {g["game_id"] for g in games}
+        stakes = title_stakes(conn, sid, div, fit, horizon, rng)
+        bids = bid_stakes(conn, sid, div, fit, horizon, rates, today.isoformat())
+        n += sum(_score(conn, g, fit, prof, ts, stakes, names, now, bids) for g in games)
     conn.commit()
     log(f"watch scores: {n} games ({lo} .. {hi})")
     return n
@@ -362,6 +395,7 @@ def backfill(conn: sqlite3.Connection, sid: int, before: str, log=print) -> int:
     names = dict(conn.execute("SELECT team_id, name FROM teams").fetchall())
     rng = np.random.default_rng(20261128)
     ts = TeamStyle(conn, sid)
+    rates = season_sim.crossover_rates(conn)
     now = dt.datetime.now(dt.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
     n = 0
     for div in config.DIVISIONS:
@@ -386,9 +420,10 @@ def backfill(conn: sqlite3.Connection, sid: int, before: str, log=print) -> int:
                 if not fit:
                     continue
                 prof = _profile(fit, fac)
-                stakes = title_stakes(conn, sid, div, fit, {g["game_id"] for g in games}, rng,
-                                      asof=d)
-                n += sum(_score(conn, g, fit, prof, ts, stakes, names, now) for g in games)
+                horizon = {g["game_id"] for g in games}
+                stakes = title_stakes(conn, sid, div, fit, horizon, rng, asof=d)
+                bids = bid_stakes(conn, sid, div, fit, horizon, rates, d, asof=d)
+                n += sum(_score(conn, g, fit, prof, ts, stakes, names, now, bids) for g in games)
         log(f"watch backfill {sid} {div}: {len(by_date)} dates")
     conn.commit()
     log(f"watch backfill: {n} games before {before}")

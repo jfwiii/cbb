@@ -26,7 +26,7 @@ from pathlib import Path
 
 import numpy as np
 
-from . import availability
+from . import availability, profiles
 from .names import conf_region, conf_short
 from .ratings import load_fit, phi
 from .season_sim import TAU
@@ -354,6 +354,12 @@ def composite(sid: int, div: str, sunday: str, folder: Path = ROOT / "composite"
     return best
 
 
+def model(fit: dict, drift: float = 0.0) -> dict:
+    """What the site needs to play games itself (any matchup, and the bracket optimizer): averages,
+    and in points how far results stray (sigma), how unsure a rating is (tau) and may still move (drift)."""
+    return {"mu": round(fit["mu"], 2), "mu_t": round(fit["mu_t"], 2), "sigma": round(fit["sigma"], 2), "tau": TAU, "drift": round(drift, 2)}
+
+
 def build(conn: sqlite3.Connection, sid: int, div: str, teams: dict[int, dict], bracket: dict | None,
           today: str, factors: dict[int, dict] | None = None, avg: dict | None = None,
           blend: dict | None = None, rows: list[dict] | None = None, seed: int = 1) -> dict | None:
@@ -484,16 +490,20 @@ def build(conn: sqlite3.Connection, sid: int, div: str, teams: dict[int, dict], 
             "tops": {k: teams[ids[v]]["name"] for k, v in (bracket.get("top") or {}).items()},
             "last_in": [who(s) for s in bracket.get("last_in", [])], "first_out": [who(s) for s in bracket.get("first_out", [])],
             "avg": {k: round(avg[k], 1) for k in ("efg", "tov", "orb", "ftr") if avg and avg.get(k) is not None},
+            "model": model(base, drift),
             "teams": tl, "games": glist, "stages": stage_out}
 
 
 def publish(conn: sqlite3.Connection, site: Path, sid: int, teams: dict, rec: dict, sims: dict,
-            factor_result: dict, today: dt.date) -> list[str]:
+            factor_result: dict, today: dt.date, players: dict | None = None, shooting: dict | None = None) -> list[str]:
     """tournament/{div}-{season}.json for this season, plus the saved past ones and an index. A
     failure here must not stop the nightly site, so it is reported and skipped."""
     out, seasons = [], {"d1": [], "d2": []}
     folder = site / "tournament"
-    folder.mkdir(parents=True, exist_ok=True)
+    (folder / "teams").mkdir(parents=True, exist_ok=True)
+    for f in sorted((ROOT / "tournament" / "teams").glob("d[12]-*.json")):
+        (folder / "teams" / f.name).write_text(f.read_text())
+        out.append(f"tournament/teams/{f.name}")
     for f in sorted((ROOT / "tournament").glob("d[12]-*.json")):
         (folder / f.name).write_text(f.read_text())
         seasons[f.name[:2]].append(int(f.stem[3:]))
@@ -518,6 +528,12 @@ def publish(conn: sqlite3.Connection, site: Path, sid: int, teams: dict, rec: di
                     bracket["when"] = when(body, div)
             fr = factor_result.get(div) or {}
             data = build(conn, sid, div, info, bracket, today.isoformat(), fr.get("teams"), fr.get("avg"))
+            about = None
+            if data and fr.get("teams"):
+                ds = conn.execute("SELECT MAX(date) FROM model_meta WHERE season_id=? AND division=?", (sid, div)).fetchone()[0]
+                ids = {v["slug"]: t for t, v in teams.items()}
+                about = profiles.build(load_fit(conn, sid, div, ds), {t: x["adjusted"] for t, x in fr["teams"].items()}, fr["avg"],
+                                       fr["weights"], players or {}, shooting or {}, {t["slug"]: ids[t["slug"]] for t in data["teams"]}, ds)
         except Exception as e:
             import traceback
             traceback.print_exc()
@@ -527,6 +543,9 @@ def publish(conn: sqlite3.Connection, site: Path, sid: int, teams: dict, rec: di
             (folder / f"{div}-{sid}.json").write_text(json.dumps(data, separators=(",", ":")))
             seasons[div].append(sid)
             out.append(f"tournament/{div}-{sid}.json")
+            if about:
+                (folder / "teams" / f"{div}-{sid}.json").write_text(json.dumps(about, separators=(",", ":")))
+                out.append(f"tournament/teams/{div}-{sid}.json")
     (folder / "index.json").write_text(json.dumps({d: sorted(s, reverse=True) for d, s in seasons.items()}))
     return out + ["tournament/index.json"]
 
@@ -566,6 +585,32 @@ def blend_2026(conn, day: str, weights: dict) -> dict:
     return {"weights": weights, "ratings": {slug[t]: sum(w * z[k][i] for k, w in weights.items()) for i, t in enumerate(ids)}}
 
 
+def save_profiles(conn, sid: int, div: str, field: list[str], first: str, rows: list[dict], tab: dict, day: str) -> None:
+    """The field's team profiles for a finished tournament, from games before it began."""
+    from . import bpm, factors
+    from .pbp_season import team_shooting
+    from .players import season_players
+    fit = load_fit(conn, sid, div, day)
+    conn.execute(f"CREATE TEMP VIEW games AS SELECT * FROM main.games WHERE date < '{dt.date.fromisoformat(first)}'")
+    try:                                            # everything below reads games through the view
+        players = season_players(conn, sid)
+        lost, shots = conn.execute("SELECT SUM(t.unknown_a), SUM(t.rim_a + t.jumper_a + t.three_a) FROM pbp_team_game t "
+                                   "JOIN pbp_game p USING (game_id) JOIN games g USING (game_id) WHERE p.reconciled=1 AND g.season_id=?", (sid,)).fetchone()
+        # 2025-26 play-by-play gives no location for 9% of shots, nearly all misses: no shot mix then
+        shooting = team_shooting(conn, sid) if (lost or 0) < 0.01 * (shots or 0) else {}
+        bpm.compute(conn, sid, {t: players.get(t, []) for t in fit["teams"]},
+                    {t: (v["adj_em"], v["adj_o"], v["adj_d"], div) for t, v in fit["teams"].items()}, {div: fit["mu"]})
+    finally:
+        conn.execute("DROP VIEW temp.games")
+    ids = {s: t for t, s in conn.execute("SELECT team_id, slug FROM teams")}
+    data = profiles.build(fit, {t: x["adjusted"] for t, x in tab.items()}, factors.aggregate(rows)["off"], factors.weights(rows),
+                          players, shooting, {s: ids[s] for s in field}, day)
+    out = ROOT / "tournament" / "teams" / f"{div}-{sid}.json"
+    out.parent.mkdir(exist_ok=True)
+    out.write_text(json.dumps(data, separators=(",", ":")))
+    print(f"wrote {out}")
+
+
 def main(argv=None) -> int:
     """python -m pipeline.tournament --db cbb.sqlite --season 2026 --div d1 --feed bracket.json"""
     from . import factors
@@ -600,6 +645,7 @@ def main(argv=None) -> int:
     out = ROOT / "tournament" / f"{a.div}-{a.season}.json"
     out.write_text(json.dumps(data, separators=(",", ":")))
     print(f"wrote {out}")
+    save_profiles(conn, a.season, a.div, [t["slug"] for t in data["teams"]], first, rows, tab, day)
     return 0
 
 

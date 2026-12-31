@@ -2,14 +2,14 @@
 import { useMemo, useState } from "react";
 import { liveOdds, useLiveExcitement, useLiveLines } from "@/lib/live";
 import { f1, fmtDate, pct0, pctColor, SHADE, signed, tipET, useData } from "@/lib/data";
-import { Absences, ConfName, DivPill, Loading, Stat, Tags, TeamLink, Th, QUALITY_T, excTitle, playedQuality } from "@/components/ui";
+import { stakesText, Absences, ConfName, DivPill, Loading, Stat, Tags, TeamLink, Th, QUALITY_T, excTitle, playedQuality } from "@/components/ui";
 
 const GOOD_LOW = { tov: true }; // for the offense, lower is better
 
 function Bars({ c }) {
   if (!c) return null;
   const B = ({ l, v, t }) => (<><span title={t}>{l}</span><span className="bt"><span className="bf" style={{ width: `${Math.round(100 * (v || 0))}%`, display: "block" }} /></span></>);
-  return <div className="bars" style={{ width: 200 }}><B l="Quality" v={c.close_good} t="Quality: how likely a close game is, weighted toward two good teams" /><B l="Style" v={c.style} t="Style: how fast and high-scoring the game should be, from both teams' games so far, plus a little for a contrast of styles" /><B l="Stakes" v={c.stakes} /></div>;
+  return <div className="bars" style={{ width: 200 }}><B l="Quality" v={c.close_good} t="Quality: how likely a close game is, weighted toward two good teams" /><B l="Style" v={c.style} t="Style: how fast and high-scoring the game should be, from both teams' games so far, plus a little for a contrast of styles" /><B l="Stakes" v={c.stakes} t={stakesText(c)} /></div>;
 }
 
 function ExcitePanel({ e }) {
@@ -20,7 +20,7 @@ function ExcitePanel({ e }) {
       <div className="bars" style={{ width: 200 }}>
         {e.q != null ? <B l="Quality" v={playedQuality(e)} t={QUALITY_T} /> : null}
         <B l="Style" v={e.style} t="Pace, both teams' scoring, threes, dunks and transition" />
-        {e.stakes != null ? <B l="Stakes" v={e.stakes} t="Pregame Stakes: how much the game could move the conference title odds" /> : null}
+        {e.stakes != null ? <B l="Stakes" v={e.stakes} t="Pregame Stakes: how much the result could move conference title, NCAA tournament and top-seed chances" /> : null}
       </div>
     </div>
   );

@@ -157,7 +157,9 @@ def test_tournament_games_stay_out_of_the_regular_season(tmp_path, monkeypatch):
                      "VALUES (?,2027,?,?,?,0,?,?,?,1,'x',?,'x')",
                      (900 + i, f"2027-03-0{2 + i // 2}", h, a, st, hs, 70 if hs else None, str(900 + i)))
     assert ct.tag(conn, 2027) == 3
-    out = season_sim.simulate(conn, 2027, "d1", fit, "2027-03-03", {}, np.random.default_rng(1), sims=1000, regions={})
+    out = season_sim.simulate(conn, 2027, "d1", fit, "2027-03-03", {}, np.random.default_rng(1), sims=1000, regions={},
+                              horizon={902}, stakes=(stakes := {}))
+    assert stakes[902][0] > 0.9                         # winner takes the bid; the loser is far from an at-large
     assert out[1]["cproj_w"] == 3 and out[1]["left"] == 0 and out[1]["title"] == 1
     b = {t: out[t]["bid"] for t in (1, 9, 17, 25)}
     assert b[1]["ct"] == {"in": 1.0, "win": 0.0} and b[1]["auto"] == 0 and b[17]["ct"]["win"] == 0

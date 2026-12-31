@@ -60,13 +60,15 @@ def home_prob(g, fit: dict, rates: dict) -> tuple[float, bool]:
 
 
 def simulate(conn, sid: int, div: str, fit: dict, today: str, rates: dict, rng,
-             sims: int = SIMS, regions: dict | None = None) -> dict[int, dict]:
+             sims: int = SIMS, regions: dict | None = None, horizon: set[int] | None = None,
+             stakes: dict | None = None) -> dict[int, dict]:
     """{team_id: projection} for a division, from the standings and schedule as they are now.
 
     proj_w / proj_l: mean final regular-season record; lo / hi: 80% range of final wins;
     dist: [[wins, share], ...]; c*: conference record; title: share of the regular-season
     title (ties split it); top4: chance of a top-4 finish (ties broken at random).
-    With `regions` ({conf_id: D2 region}), bid: NCAA tournament odds (bids.py)."""
+    With `regions` ({conf_id: D2 region}), bid: NCAA tournament odds (bids.py). `stakes` is filled
+    with {game_id: (swing in bid chances, in top-seed chances)} for the games in `horizon`."""
     teams, conf = {}, {}
     for r in conn.execute("SELECT team_id, conf_id FROM team_seasons WHERE season_id=? AND "
                           "division=?", (sid, div)):
@@ -76,6 +78,7 @@ def simulate(conn, sid: int, div: str, fit: dict, today: str, rates: dict, rng,
     n = len(teams)
     W, L, CW, CL, left, cleft = (np.zeros(n, dtype=int) for _ in range(6))
     todo, done, real = [], [], []           # real: conference tournament games
+    coming = {}
     for g in conn.execute(
             """SELECT g.game_id, g.date, g.home_id, g.away_id, g.status, g.home_score, g.away_score,
                       COALESCE(g.neutral,0) neutral, g.is_conference, g.game_type,
@@ -92,6 +95,8 @@ def simulate(conn, sid: int, div: str, fit: dict, today: str, rates: dict, rng,
             real.append((g["date"], h, a, hs > s if g["status"] == "final" and hs != s
                          and None not in (hs, s) else None))
             if g["status"] != "final":
+                if horizon and g["game_id"] in horizon and None not in (h, a):
+                    coming[h, a] = g["game_id"]
                 continue
         if g["status"] == "final":
             if g["home_score"] is None or g["away_score"] is None or g["home_score"] == g["away_score"]:
@@ -121,6 +126,7 @@ def simulate(conn, sid: int, div: str, fit: dict, today: str, rates: dict, rng,
         if regions is not None and fit["teams"] and open_for(div, today) else None
     if bid:
         bid.real = conf_tourney.settle(real)
+        bid.coming = coming
         for h, a, won, neutral in done:
             bid.game(h, a, np.full(sims, won), neutral)
     for g, h, a, is_conf in todo:
@@ -132,6 +138,8 @@ def simulate(conn, sid: int, div: str, fit: dict, today: str, rates: dict, rng,
             hw = rng.random(sims) < p
         if bid and h is not None and a is not None:
             bid.game(h, a, hw, bool(g["neutral"]))
+            if horizon and g["game_id"] in horizon:
+                bid.watch[g["game_id"]] = (h, a, hw, np.ones(sims, bool))
         for t, won in ((h, hw), (a, ~hw)):
             if t is not None:
                 w[t] += won
@@ -153,6 +161,8 @@ def simulate(conn, sid: int, div: str, fit: dict, today: str, rates: dict, rng,
         top4[ix] = (place < 4).mean(axis=1)
 
     bids = bid.result(cw / np.maximum(CW + CL + cleft, 1)[:, None], noise, rng) if bid else {}
+    if bid and stakes is not None:
+        stakes.update(bid.stakes)
     out = {}
     for t, i in teams.items():
         games, cgames = int(W[i] + L[i] + left[i]), int(CW[i] + CL[i] + cleft[i])

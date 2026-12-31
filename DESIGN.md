@@ -20,14 +20,14 @@ Nov 26, 2026
 As of 2026-12-30. Update this list as items finish.
 
 **For the owner**
-- Review the unlisted tournament pages, `/tournament/` and `/tournament/d2/`, and send notes. The 2025–26 replay shows every section with real times, sites and results.
+- Review the unlisted tournament pages, `/tournament/` and `/tournament/d2/`, and send notes, including the matchup pages (from TV Guide) and the Bracket Optimizer tab. The 2025–26 replay shows every section with real times, sites and results.
 - Decide when to link them from the main site, probably once conference season is further along.
 - Optional: delete the old tournament site's earlier Netlify deploys. Keep the current one, which runs the redirect.
 
 **On the next full game days**
 - "Switch to this now" fires: seen on Air Force at Utah, Dec 29. It would have come on with 8:00 left (tied), then gone quiet from 5:55 to 0:45 while Air Force came back from 10 down. A "lead shrinking fast" trigger was considered and passed on (owner, Dec 29). Still to judge on more games: whether it comes early enough, given a feed a minute or two behind.
 - Live scores lost whole divisions after 8 PM ET; fixed Dec 29 and checked with three and six scoreboards. If it recurs, `why` in `/api/live` gives the error.
-- Check live Excitement on D2 and D3 games.
+- Live Excitement works on D2 and D3 games (checked Dec 30): shown on every live game with a Watch Score, and on 29 of 30 finals within a point of the published rating. It now shows nothing when a play-by-play feed skips more than 12 points, seen in 3 of 135 games.
 
 **The D1 tournament blend: KenPom 35, Torvik 25, the site 25, Massey 15** (decided 2026-12-24)
 - Fitted on 2021-2026 (`reports/phase4/tournament-weights.md`): any sensible blend beats KenPom alone, and sensible blends tie with each other.
@@ -39,7 +39,7 @@ As of 2026-12-30. Update this list as items finish.
 **Before conference tournaments start (February 16 in D3, late February in D1 and D2): tournament mode**
 1. All three divisions have real conference tournament formats (`data/reference/conference-tournaments-2027-*.csv`), title odds on team and conference pages, and tournament odds that run to selection day (`SELECTION`: D3 March 1, D2 March 7, D1 March 14).
 2. In early February, recheck the rows marked `open` or `2026`, the `start` dates (games from then on count as tournament games, so a wrong date puts them in the standings) and C2C's automatic bid (`NO_AUTO`; assumed to have none). D2: the hosts of the Great Northwest and PacWest (not found, treated as neutral), the GAC's site, and the eight formats carried over from 2026. D1: the SoCon's first 11-team bracket, the America East's dates, the MAC's opening-round sites, the UAC's final date, the byes in the Pac-12, WCC and ASUN (third-party reports), and the rows marked `2026`.
-3. D1 and D2 NCAA tournament pages are built and unlisted (2026-12-25). Still to do: bid and seeding chances feed Stakes, and the news scan for injuries in March (see Tournament mode).
+3. D1 and D2 NCAA tournament pages are built and unlisted (2026-12-25). Bid and top-seed chances feed Stakes (Dec 30). Matchup pages and the bracket optimizer are up for the owner's review. Still to do: the news scan for injuries in March (see Tournament mode).
 
 ## Decisions locked
 
@@ -184,7 +184,7 @@ Oliver's 40/25/20/15 weights are only approximate. Instead, each division-season
 
 **Tournament odds** (`pipeline/bids.py`, shown on the team page's season projection): each simulated season plays the conference tournaments (`pipeline/conf_tourney.py`: real formats where collected, otherwise generic) and fills the field. D1 is 76 teams from 2027 (32 automatic, 44 at-large); D2 and D3 are 64, D2 by region. At-large bids go by wins above bubble plus logistic noise. Labels go by at-large chance: Lock 99%+, Near-Lock 90%, Solidly In 70%, On the Bubble 30%, Outside Looking In 10%, Must Win Conference Tournament below that; the overall chance is shown beside the label. Backtest: `reports/phase4/tournament-odds.md`. Yearly upkeep: `INELIGIBLE` and `FIELD`. With real formats (all three divisions in 2027) the odds use actual results and run to selection day (`SELECTION`); a season without them stops when conference tournaments start (`UNTIL`).
 
-**Season simulation** (`pipeline/season_sim.py`): 10,000 runs of every remaining scheduled game, by division, every night. It gives each team a projected regular-season record with an 80% range and the chance of each win total, its projected conference record, title odds (ties share) and top-4 odds. Each run draws a strength offset for every team (standard deviation 3 points) that carries through all its games, while each game keeps its pregame win probability; without it the ranges were too narrow in the 2025-26 check (`reports/phase4/season-sim.md`). Games against another division use the historical win rate for that pairing and venue. Conference tournament games are tagged `conf_tourney` and left out of regular-season records, title odds and Stakes.
+**Season simulation** (`pipeline/season_sim.py`): 10,000 runs of every remaining scheduled game, by division, every night. It gives each team a projected regular-season record with an 80% range and the chance of each win total, its projected conference record, title odds (ties share) and top-4 odds. Each run draws a strength offset for every team (standard deviation 3 points) that carries through all its games, while each game keeps its pregame win probability; without it the ranges were too narrow in the 2025-26 check (`reports/phase4/season-sim.md`). Games against another division use the historical win rate for that pairing and venue. Conference tournament games are tagged `conf_tourney` and left out of regular-season records and title odds; in Stakes they count for bids and top seeds.
 
 ## Watch Score
 
@@ -200,7 +200,7 @@ Each component runs from 0 to 1. Weights and γ live in a config file so they ca
 | --- | --- | --- | --- |
 | C × Q^γ — Quality (close and good) | 35% | A likely close game between two good teams | C = 1 − 2·\|p − 0.5\|, where p is the predicted win probability. Q = the geometric mean of the two teams' AdjEM percentiles within the division. Raising Q to γ = 1.5 means a toss-up between two top-20 teams far outscores a toss-up between two sub-200 teams. |
 | X — Style | 35% | Expected style (80%) and style contrast (20%) | Expected style: each team's average realized Excitement Style in its games so far (last season's average, regressed 40%, counts as 4 games), plus predicted possessions and total points, fitted to realized Style and mapped to 0–1. Style contrast: each team's z-scores within its division for AdjT, adjusted eFG% (offense and defense), TOV% forced, ORB%, 3PA rate and AdjD; the largest \|z\| in the game, scaled from 0 at 1σ to 1 at 3σ, plus 0.15 (capped at 1) for a strength-vs-strength pairing or a tempo tug-of-war. December 2026 tuning pass: the old extremes-only X predicted realized Style at r 0.06 and leaned toward blowouts; the new X, r 0.50 (fit on 2025-26, tested on 2026-27). Mismatch tags still show but add nothing. |
-| S — Stakes | 30% | How much the game changes seeding or placement | From the nightly season simulation: for each team, the gap between its odds if it wins and if it loses, summed over the outcomes that matter (conference regular-season title, top-4 seed or bye in the conference tournament, NCAA bid, NCAA seed line; D2 uses the top-8 regional ranking as the bid proxy). Take the larger of the two teams, then scale against the division's distribution for that date. It rises naturally from November to March. |
+| S — Stakes | 30% | How much the result changes what a team is playing for | The gap between a team's chances if it wins and if it loses, for three things: a share of the conference regular-season title, an NCAA bid, and a top seed (No. 4 or better in D1, No. 1 in the region in D2, top 16 in D3). Each takes the larger of the two teams' gaps, they add up, and 50 points scores 100. Title gaps come from the conference schedule simulation, the others from the nightly season simulation. NCAA tournament games score 0 for now. |
 
 **Style tags** appear as pills, in three kinds, and each names the factor involved. Only strength-vs-strength tags and Tempo Tug-of-War add to the Watch Score (the style-contrast bonus); the other mismatches are shown as descriptions only, since they predicted blowouts (Drama in the low 30s for Open Season and Second-Chance Feast).
 
@@ -404,6 +404,8 @@ The saved tournament.jfwiii.net page is in `reference/tournament/`: the source f
 - **Before the bracket:** a projected field from the nightly bid simulation: each conference's likeliest champion, the best at-large candidates, and seeds from projected wins above bubble. In 2024-2026 that put 85% of D1 teams and 82% of D2 teams within one line of their real seed, given the real field.
 - **2027 D1 format:** 76 teams, with 12 opening-round games among the 12 lowest automatic qualifiers and the 12 lowest at-large teams.
 - **Past seasons:** `data/tournament/` holds finished tournaments with every stage. After the title game, save the season with `python -m pipeline.tournament --db cbb.sqlite --season 2027 --div d1` (and d2).
+- **Matchup pages** (`/tournament/matchup/?div=&season=&a=&b=`): any two teams in the field, with notes, each four-factor matchup both ways, shot mix, key players and chances by round. Team and player numbers come from `tournament/teams/{div}-{season}.json` (`pipeline/profiles.py`); the sentences from `site/lib/matchup.mjs`, which avoids repeating a phrase on a page. Shot mix is left out of 2025-26: about 9% of that season's shots, nearly all misses, have no location.
+- **Bracket optimizer** (D1): the bracket most likely to win a pool of a given size and scoring, with overrides. Public picks are our estimate (`reports/phase5/bracket-optimizer.md`).
 - **Lineup news:** `data/availability.csv`, one row per player with a status, dates and a source. A player counts at half his estimated value. The page shows both sets of odds with a With/Without switch, only when a listed player's team is in the field. Lineups are never guessed from box scores (`reports/phase5/absences.md`).
 - **March news scan:** between Selection Sunday and the first game, search news for every team in the field for players out, doubtful or returning; record each with its source, and check it again before each round. Official NCAA availability reports take priority if they return for 2027.
 
@@ -412,7 +414,7 @@ The saved tournament.jfwiii.net page is in `reference/tournament/`: the source f
 - **D1 tournament:** keep the existing sections (Methodology, Team Probabilities, Full Bracket, Path Analysis, TV Guide) and the stage selector. Build with the 35% KenPom / 25% Torvik / 25% site / 15% Massey composite and show the site's own AdjEM as a comparison column. TV Guide matchup matrices use the site's own adjusted factors.
 - **D2 tournament:** the same template at `/tournament/d2`, with the D2 field of 64 in eight regions. The simulation gives home court to regional hosts. The composite is the site's own AdjEM blended with Massey.
 - **D3:** the same template, only if D3 passes Phase 0.
-- **Value Report / public pick rates:** left out of the public build, as on the current public tournament site. A private flag can turn it back on.
+- **Value Report / public pick rates:** left out of the public build, as on the current public tournament site. A private flag can turn it back on. The optimizer shows only our own estimate of public picks, no outside pick data.
 - **Regenerated by the nightly job:** sim results by stage, so the stage selector history is kept automatically.
 
 ## Operations

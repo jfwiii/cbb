@@ -83,7 +83,7 @@ function Archive({ d, div }) {
           {th("exc", "Excitement", "Excitement, 0-100: 35% quality, 35% style, 30% stakes")}
           {th("quality", "Quality", QUALITY_T)}
           {th("style", "Style", "Pace, scoring, threes, dunks and transition")}
-          {th("stakes", "Stakes", "Pregame Stakes: how much the game could move the conference title odds")}
+          {th("stakes", "Stakes", "Pregame Stakes: how much the result could move conference title, NCAA tournament and top-seed chances")}
           {th("watch", "Watch", "Pregame Watch Score")}
           {th("lc", "Lead changes", "Lead changes")}
           {th("run", "Longest run", "Longest run of unanswered points")}

@@ -22,6 +22,7 @@ def test_played_games_keep_their_pregame_score(monkeypatch):
     monkeypatch.setattr(watch, "load_fit", lambda *a: {"teams": {}})
     monkeypatch.setattr(watch, "style_profiles", lambda *a: {"good": 1})
     monkeypatch.setattr(watch, "title_stakes", lambda *a, **k: {})
+    monkeypatch.setattr(watch, "bid_stakes", lambda *a, **k: {})
     monkeypatch.setattr(watch, "_score", lambda conn, g, *a: seen.append(g["game_id"]) or True)
     watch.run(conn, 2027, {"d1": {"teams": {}}}, log=lambda *a: None)
     assert sorted(seen) == [2, 3]        # unscored final, and today's game

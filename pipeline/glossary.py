@@ -30,7 +30,7 @@ GLOSSARY = [
     ("Luck", "Luck", "Actual wins − the sum of pregame win probabilities (in-division games)"),
     ("Rk", "Rank", "Rank by AdjEM within the division; hover for the 80% range"),
     ("Factor contribution", "Points per 100 from each factor", "(Team factor − division average) × that factor's regression weight; the eight add up to roughly AdjEM"),
-    ("Watch", "Watch Score", "0–100: 35% close game between good teams, 35% style extremes, 30% stakes"),
+    ("Watch", "Watch Score", "0–100: 35% close game between good teams, 35% style extremes, 30% stakes (how far the result could move title, NCAA bid and top-seed chances)"),
     ("Win %", "Win probability", "Pregame probability from the ratings, frozen before tip"),
     # Players
     ("Min%", "Minutes %", "Minutes / (team minutes ÷ 5)"),

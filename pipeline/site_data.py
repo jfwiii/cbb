@@ -327,7 +327,7 @@ def build(conn: sqlite3.Connection, site: Path, sid: int, factor_result: dict) -
 
     # ---- NCAA tournament pages (unlisted for now) ----------------------------------
     from . import tournament
-    files += tournament.publish(conn, site, sid, teams, rec, sims, factor_result, today)
+    files += tournament.publish(conn, site, sid, teams, rec, sims, factor_result, today, players, shooting_all)
 
     # ---- conferences + player leaderboards -------------------------------------------
     from .conferences import build as build_conferences

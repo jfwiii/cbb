@@ -56,3 +56,25 @@ def test_odds_stop_when_conference_tournaments_start(monkeypatch):
 def test_labels():
     assert [bids.label(p) for p in (1, .99, .95, .7, .5, .1, .05)] == \
         ["lock", "lock", "near", "solid", "bubble", "outside", "mustwin"]
+
+
+def test_stakes_are_highest_on_the_bubble_and_zero_when_nothing_can_change(monkeypatch):
+    monkeypatch.setitem(bids.FIELD, "d1", 14)
+    monkeypatch.setitem(bids.BUBBLE_RANK, "d1", 14)
+    conn, fit = _season()
+    for gid, h, a in ((9001, 13, 14), (9002, 31, 32), (9003, 1, 32)):
+        conn.execute("INSERT INTO games (game_id, season_id, date, home_id, away_id, neutral, status, is_conference, source, "
+                     "source_game_id, updated_at) VALUES (?,2027,'2027-01-05',?,?,1,'scheduled',0,'x',?,'x')", (gid, h, a, str(gid)))
+    out = {}
+    season_sim.simulate(conn, 2027, "d1", fit, "2027-01-01", {}, np.random.default_rng(1), sims=4000, regions={},
+                        horizon={9001, 9002, 9003}, stakes=out)
+    assert set(out) == {9001, 9002, 9003}
+    assert out[9001][0] > 0.08 and out[9002][0] < 0.04 and out[9003][0] < 0.04
+
+
+def test_swing_ignores_noise():
+    rng = np.random.default_rng(3)
+    good, won = rng.random(4000) < 0.5, rng.random(4000) < 0.5
+    assert bids.swing(good, won) < 0.02
+    assert abs(bids.swing(won | good, won) - 0.5) < 0.05
+    assert bids.swing(good, np.ones(4000, bool)) == 0

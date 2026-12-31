@@ -4,7 +4,7 @@ import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { addDays, fmtDate, onNow, pct0, tipET, todayET, useData } from "@/lib/data";
 import { feedCovers, liveLine, liveOdds, useLive, useLiveExcitement } from "@/lib/live";
-import { ConfName, DivPill, Loading, Tags, TeamLink, QUALITY_T, playedQuality } from "@/components/ui";
+import { stakesText, ConfName, DivPill, Loading, Tags, TeamLink, QUALITY_T, playedQuality } from "@/components/ui";
 
 const n100 = (v) => (v == null ? "—" : Math.round(100 * v));
 const val = (v) => (v == null ? "—" : v);
@@ -35,7 +35,7 @@ function Postgame({ g }) {
       <span className="l2">ORtg</span><span {...rate("away")}>{val(eff("away")[0]?.toFixed(1))}</span><span className="v dim" title={pctTitle}>{val(eff("away")[1])}</span>
       <span title="Pace, efficiency, threes, dunks and transition">Style</span><span className="v">{val(e?.style)}</span>
       <span className="l2">ORtg</span><span {...rate("home")}>{val(eff("home")[0]?.toFixed(1))}</span><span className="v dim" title={pctTitle}>{val(eff("home")[1])}</span>
-      <span title="What the game meant for the conference title race, from before it">Stakes</span><span className="v">{val(e?.stakes)}</span>
+      <span title="How much the result could move conference title, NCAA tournament and top-seed chances, from before the game">Stakes</span><span className="v">{val(e?.stakes)}</span>
       <span className="l2" title="Possessions per team">Poss</span><span className="v">{val(b?.poss?.toFixed(1))}</span><span className="v dim" title={pctTitle}>{val(b?.poss_pct)}</span>
     </div>
   );
@@ -66,7 +66,7 @@ function Pregame({ g, final }) {
       <span className="proj" title={fav?.[0].name}>{fav ? fav[0].name : g.crossover ? "Crossover" : "—"}</span>
       <span title="How fast and high-scoring the game should be, plus a little for a contrast of styles">Style</span><span className="v">{n100(c.style)}</span>
       <span className="proj">{fav ? pct0(fav[1]) : g.crossover ? "records only" : ""}</span>
-      <span title="What the game means for the conference title race">Stakes</span><span className="v">{n100(c.stakes)}</span>
+      <span title={stakesText(c)}>Stakes</span><span className="v">{n100(c.stakes)}</span>
       <span className="proj">{g.poss ? `${Math.round(g.poss)} poss` : ""}</span>
     </div>
   );

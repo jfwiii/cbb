@@ -110,12 +110,23 @@ function pct(curve, v) {
   return i - 1 + (v - curve[i - 1]) / (curve[i] - curve[i - 1]);
 }
 
+/** The most points that go by between two entries of the score timeline. Normal feeds stay at 5 or
+ *  less; some schools' feeds skip whole stretches of a game (24 to 78 points in 3 of 135 games on
+ *  2026-12-30), and the swing in them can't be measured. */
+const HOLE = 12;
+export function hole(r) {
+  let most = 0, was = 0;
+  for (const [, h, a] of r.timeline) { most = Math.max(most, h + a - was); was = h + a; }
+  return Math.max(most, r.home + r.away - was);
+}
+
 /** The game's projected final Excitement, in the shape of the postgame one: {excitement, drama,
  *  style, q, stakes}. `r` is readGame's result, `ref` excitement/live.json, `c` the pregame Watch
  *  Score components, `score` [away, home] from the scoreboard (some play-by-play has the teams the
- *  other way round). null without a pregame Watch Score or before anything has happened. */
+ *  other way round). null without a pregame Watch Score, before anything has happened, or when
+ *  the play-by-play has a hole in it. */
 export function project(r, ref, c, spread, score, over = false) {
-  if (!r?.el || !r.poss || !ref || c?.q == null || c.stakes == null) return null;
+  if (!r?.el || !r.poss || !ref || c?.q == null || c.stakes == null || hole(r) > HOLE) return null;
   const off = (h, a) => Math.abs(h - score[1]) + Math.abs(a - score[0]);
   const sgn = score && off(r.away, r.home) < off(r.home, r.away) ? -1 : 1;
   const end = 2400 + 300 * Math.max(0, r.period - 2), m = sgn * (r.home - r.away);

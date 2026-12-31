@@ -35,6 +35,8 @@ SELECTION = {"d1": "03-14", "d2": "03-07", "d3": "03-01"}   # with real ones: se
 REGULAR_SEASON_BID = {"uaa"}                      # no conference tournament
 PTS = 0.7                                         # rating margin (per 100) to points per game
 GAME_SD = 11.0
+TOP = {"d1": 16, "d2": 1, "d3": 16}               # a top seed: No. 4 or better in D1 (stays closest to home),
+                                                  # No. 1 in the region in D2 and the top 16 in D3 (both host)
 LABELS = (("lock", 0.99), ("near", 0.90), ("solid", 0.70), ("bubble", 0.30), ("outside", 0.10),
           ("mustwin", 0.0))
 
@@ -55,6 +57,18 @@ _y = np.array([NormalDist().cdf(v) for v in _x])
 
 def cdf(v):
     return np.interp(v, _x, _y)
+
+
+def swing(good: np.ndarray, won: np.ndarray, met: np.ndarray | None = None) -> float:
+    """How far a game moves the chance of `good`: its share of the runs where the team won, less its
+    share where it lost. Differences no bigger than the simulation's own noise shrink to 0."""
+    a, b = (won, ~won) if met is None else (won & met, ~won & met)
+    n, m = int(a.sum()), int(b.sum())
+    if min(n, m) < 50:
+        return 0.0
+    p, q = float(good[a].mean()), float(good[b].mean())
+    d, var = p - q, p * (1 - p) / n + q * (1 - q) / m
+    return d * max(0.0, 1 - 2 * var / d ** 2) if d > 0 else 0.0
 
 
 def label(p: float) -> str:
@@ -93,6 +107,9 @@ class Bids:
             site = next((s for s in (*f["first"].split("/"), f["semis"], f["final_site"]) if s.startswith("host:")), "")
             f["host"] = teams.get(ids.get(site[5:]), -2)
         self.no_auto = NO_AUTO.get(sid, set())
+        self.watch: dict = {}                           # {game_id: (home, away, home won, runs where it happens)}
+        self.stakes: dict[int, tuple[float, float]] = {}    # {game_id: larger swing in bid and top-seed chances}
+        self.coming: dict[tuple, int] = {}              # conference tournament games to come: {(home, away): game_id}
         self.real = []                                  # conference tournament games: (home, away, home won)
         self.field = (FIELD if sid >= 2027 else FIELD_BEFORE_2027)[div]
 
@@ -114,6 +131,11 @@ class Bids:
         seeds = conf_tourney.seed(pct, m, min(fmt["teams"], len(m)), real, rng, fmt.get("entry"))
 
         def on_game(x, y, xw, live):
+            for (h, a), gid in self.coming.items():
+                hx, ax = (x == h) & (y == a), (x == a) & (y == h)
+                met = (hx | ax) & live
+                if met.any():
+                    self.watch[gid] = (h, a, np.where(hx, xw, ~xw), met)
             for z, opp, won in ((x, y, xw), (y, x, ~xw)):
                 self.wab[z[live], rows[live]] += (
                     won - cdf((self.bubble - self.strength[opp, rows]) / GAME_SD))[live]
@@ -162,7 +184,15 @@ class Bids:
             k = size - auto[ix].sum(axis=0)
             line = left[np.clip(k, 1, len(ix)) - 1, rows]
             good[ix] = (score[ix] >= line) & (k > 0) & np.isfinite(score[ix])
-        inn, au = (auto | good).mean(axis=1), auto.mean(axis=1)
+        inside = auto | good
+        if self.watch:
+            top = np.zeros((n, self.sims), bool)
+            for ix, _ in pools:
+                s = np.where(inside[ix], score[ix], -np.inf)
+                top[ix] = np.isfinite(s) & (s >= np.sort(s, axis=0)[::-1][min(TOP[self.div], len(ix)) - 1])
+            for gid, (h, a, won, met) in self.watch.items():
+                self.stakes[gid] = tuple(max(swing(g[h], won, met), swing(g[a], ~won, met)) for g in (inside, top))
+        inn, au = inside.mean(axis=1), auto.mean(axis=1)
         lost = (~auto).sum(axis=1)                     # at-large chance: the runs it didn't win
         al = np.where(lost >= 50, (good & ~auto).sum(axis=1) / np.maximum(lost, 1), good.mean(axis=1))
         out = {}

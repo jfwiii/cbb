@@ -3,19 +3,21 @@ import Link from "next/link";
 import { useEffect, useMemo, useState } from "react";
 import { f1, fmtDate, odds, pct0, signed, useData } from "@/lib/data";
 import { Loading, TeamLink } from "@/components/ui";
+import OptimizerView from "@/components/OptimizerView";
+import { blurb, facts } from "@/lib/matchup.mjs";
 
 const COLORS = ["#60a5fa", "#34d399", "#f87171", "#c084fc", "#f59e0b", "#22d3ee", "#f472b6", "#a3e635"];
-const TABS = [["odds", "Team Probabilities"], ["bracket", "Full Bracket"], ["paths", "Path Analysis"], ["tv", "TV Guide"]];
-const FACTORS = [["efg", "eFG%", 1.4], ["tov", "TOV%", -1.3], ["orb", "ORB%", 0.65], ["ftr", "FTr", 0.2]];
-const seasonName = (y) => `${y - 1}–${String(y).slice(2)}`;
-const clock = (t) => {
+const TABS = [["odds", "Team Probabilities"], ["bracket", "Full Bracket"], ["paths", "Path Analysis"], ["tv", "TV Guide"], ["pool", "Bracket Optimizer"]];
+const FACTORS = [["efg", "eFG%", 1], ["tov", "TOV%", -1], ["orb", "ORB%", 1], ["ftr", "FTr", 1]];
+export const seasonName = (y) => `${y - 1}–${String(y).slice(2)}`;
+export const clock = (t) => {
   if (!t) return null;
   const [h, m] = t.split(":").map(Number);
   return `${h % 12 || 12}:${String(m).padStart(2, "0")} ${h < 12 ? "AM" : "PM"} ET`;
 };
 
 /** The chosen stage as one object: who has played what, everyone's odds, and who is where. */
-function useStage(d, stage, news) {
+export function useStage(d, stage, news) {
   return useMemo(() => {
     if (!d) return null;
     const over = stage >= d.stages.length;                 // every result in
@@ -65,15 +67,37 @@ export default function TournamentView({ div }) {
   const [tab, setTab] = useState("odds");
   const [region, setRegion] = useState("");
   const [news, setNews] = useState(true);
+  // the season, tab and stage live in the address, so Back from a matchup returns to the same place
+  const [start, setStart] = useState(null);
   useEffect(() => {
-    if (!d) return;
+    const q = new URLSearchParams(window.location.search);
+    if (Number(q.get("season"))) setSeason(Number(q.get("season")));
+    if (TABS.some(([k]) => k === q.get("tab")) && (div === "d1" || q.get("tab") !== "pool")) setTab(q.get("tab"));
+    setStart({ stage: q.get("stage") });
+  }, [div]);
+  useEffect(() => {
+    if (!d || !start) return;
     setRegion("");
-    setStage(d.finished ? 0 : d.stages.length - 1);
-  }, [d]);
+    const want = start.stage == null ? NaN : Number(start.stage);
+    setStage(want >= 0 && want < d.stages.length + (d.finished ? 1 : 0) ? want : d.finished ? 0 : d.stages.length - 1);
+    if (start.stage != null) setStart({ stage: null });
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [d, !start]);
+  useEffect(() => {
+    if (!d || !start || start.stage != null) return;
+    const q = new URLSearchParams();
+    if (yr !== seasons[0]) q.set("season", yr);
+    if (tab !== "odds") q.set("tab", tab);
+    if (stage !== (d.finished ? 0 : d.stages.length - 1)) q.set("stage", stage);
+    window.history.replaceState(window.history.state, "", `${window.location.pathname}${q.size ? `?${q}` : ""}`);
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [d, start, tab, stage, yr]);
   const v = useStage(d, stage, news);
   const color = (r) => COLORS[Math.max(0, d.regions.indexOf(r)) % COLORS.length];
   const regionName = (r) => (d.tops?.[r] ? `${d.tops[r]}'s region` : r);
-  const ctx = { d, v, div, color, regionName, region, current: yr === seasons[0] };
+  const link = (a, b) => `/tournament/matchup/?div=${div}&season=${yr}&a=${d.teams[a].slug}&b=${d.teams[b].slug}${v.news || !v.s.news ? "" : "&news=0"}&stage=${stage}`;
+  const ctx = { d, v, div, color, regionName, region, link, current: yr === seasons[0] };
+  const pool = tab === "pool";
   const stages = d ? [...d.stages.map((s) => s.short), ...(d.finished ? ["Final results"] : [])] : [];
   return (
     <>
@@ -99,21 +123,21 @@ export default function TournamentView({ div }) {
       <Loading state={idx.data && !seasons.length ? { error: { message: "No bracket yet" } } : d ? { data: d } : { loading: !state.error && !idx.error, error: state.error || idx.error }}>
         {() => (d && v ? (
           <>
-            {stages.length > 1 ? (
+            {stages.length > 1 && !pool ? (
               <div className="tbl-ctrl"><span className="lbl">Stage</span><span className="fbtns">
                 {stages.map((s, i) => <button key={s} className={`fb ${i === stage ? "on" : ""}`} aria-pressed={i === stage} onClick={() => setStage(i)}>{s}</button>)}
               </span></div>) : null}
             {v.news && !v.over ? <News {...ctx} /> : null}
             <div className="ttabs" role="tablist">
-              {TABS.map(([k, l]) => <button key={k} role="tab" aria-selected={tab === k} className={`tab ${tab === k ? "active" : ""}`} onClick={() => setTab(k)}>{l}</button>)}
+              {TABS.filter(([k]) => k !== "pool" || div === "d1").map(([k, l]) => <button key={k} role="tab" aria-selected={tab === k} className={`tab ${tab === k ? "active" : ""}`} onClick={() => setTab(k)}>{l}</button>)}
             </div>
-            <div className="tbl-ctrl"><span className="fbtns">
+            {pool ? null : <div className="tbl-ctrl"><span className="fbtns">
               {["", ...d.regions].map((r) => (
                 <button key={r} className={`fb ${region === r ? "on" : ""}`} aria-pressed={region === r} onClick={() => setRegion(r)}>
                   {r ? <><i className="rdot" style={{ background: color(r) }} />{regionName(r)}</> : "All regions"}
                 </button>))}
-            </span></div>
-            {tab === "odds" ? <Odds {...ctx} /> : tab === "bracket" ? <Bracket {...ctx} /> : tab === "paths" ? <Paths {...ctx} /> : <Guide {...ctx} />}
+            </span></div>}
+            {pool ? <OptimizerView {...ctx} /> : tab === "odds" ? <Odds {...ctx} /> : tab === "bracket" ? <Bracket {...ctx} /> : tab === "paths" ? <Paths {...ctx} /> : <Guide {...ctx} />}
             <Method d={d} div={div} />
           </>) : null)}
       </Loading>
@@ -133,7 +157,7 @@ function News({ d, v }) {
   );
 }
 
-const Team = ({ d, t, color }) => {
+export const Team = ({ d, t, color }) => {
   const x = d.teams[t];
   return <span className="tteam"><span className="tseed" style={{ borderColor: color(x.region) }}>{x.seed}</span><TeamLink slug={x.slug} name={x.name} /></span>;
 };
@@ -188,7 +212,7 @@ function Odds({ d, v, color, regionName, region }) {
 }
 const p1 = (x) => (x <= 0 ? "0%" : x < 0.001 ? "<0.1%" : x >= 1 ? "100%" : `${(100 * x).toFixed(1)}%`);
 
-function Game({ g, d, v, color }) {
+function Game({ g, d, v, color, link }) {
   const done = v.shown(g), w = v.win(g), sure = v.known(g);
   return (
     <div className="bg">
@@ -200,11 +224,12 @@ function Game({ g, d, v, color }) {
             <Team d={d} t={s.t} color={color} /><b>{right}</b>
           </div>);
       })}
+      {sure ? <Link className="bmore" href={link(g.teams[0], g.teams[1])}>Matchup →</Link> : null}
     </div>
   );
 }
 
-function Bracket({ d, v, color, regionName, region }) {
+function Bracket({ d, v, color, regionName, region, link }) {
   const national = d.games.filter((g) => !g.region && g.round > d.first_round + 1);
   const opening = d.rounds[0].key === "open" ? d.games.filter((g) => g.round === 0) : [];
   const start = opening.length ? 1 : 0;
@@ -212,12 +237,12 @@ function Bracket({ d, v, color, regionName, region }) {
   const Cols = ({ gs }) => (
     <div className="bwrap"><div className="bcols">{by(gs).map((r) => (
       <div key={r} className="bcol"><div className="lbl">{d.rounds[r].name}{d.rounds[r].when ? <span className="muted"> {d.rounds[r].when}</span> : null}</div>
-        <div className="bstack">{gs.filter((g) => g.round === r).map((g) => <Game key={g.pos} {...{ g, d, v, color }} />)}</div></div>))}</div></div>);
+        <div className="bstack">{gs.filter((g) => g.round === r).map((g) => <Game key={g.pos} {...{ g, d, v, color, link }} />)}</div></div>))}</div></div>);
   const inRegion = (g) => !region || g.teams?.some((t) => d.teams[t].region === region) || g.slots.some(([k, x]) => k === "t" && d.teams[x].region === region);
   return (
     <>
       <div className="legend" style={{ marginBottom: 10 }}>A set matchup shows each team's chance to win it. Teams in italics are the likeliest to get that far, with the chance they do.</div>
-      {opening.filter(inRegion).length ? <><div className="h2">{d.rounds[0].name}</div><div className="bgrid">{opening.filter(inRegion).map((g) => <Game key={g.pos} {...{ g, d, v, color }} />)}</div></> : null}
+      {opening.filter(inRegion).length ? <><div className="h2">{d.rounds[0].name}</div><div className="bgrid">{opening.filter(inRegion).map((g) => <Game key={g.pos} {...{ g, d, v, color, link }} />)}</div></> : null}
       {d.regions.filter((r) => !region || r === region).map((r) => (
         <section key={r}><div className="h2"><i className="rdot" style={{ background: color(r) }} />{regionName(r)}</div>
           <Cols gs={d.games.filter((g) => g.region === r && g.round >= start)} /></section>))}
@@ -273,30 +298,23 @@ function Paths({ d, v, color, regionName, region }) {
   );
 }
 
-/** The factor most out of line in a matchup, in points per 100 possessions. */
-function edge(d, a, b) {
-  let top = null;
-  for (const [x, y] of [[a, b], [b, a]]) {
-    const o = d.teams[x].f, e = d.teams[y].f;
-    if (!o || !e) return null;
-    for (const [k, , w] of FACTORS) {
-      const dev = (o.off[k] + e.def[k] - 2 * d.avg[k]) * w;
-      if (!top || Math.abs(dev) > Math.abs(top.dev)) top = { dev, k, off: x, def: y, o: o.off[k], e: e.def[k] };
-    }
-  }
-  const N = { efg: "shooting", tov: "ball handling", orb: "offensive rebounding", ftr: "free throws" }[top.k];
-  const D = { efg: "shot defense", tov: "pressure", orb: "defensive rebounding", ftr: "foul discipline" }[top.k];
-  const A = d.teams[top.off].name, B = d.teams[top.def].name;
-  return top.dev > 0
-    ? `Biggest edge: ${A}'s ${N} against ${B}, worth about ${f1(top.dev)} points per 100 possessions over an average matchup.`
-    : `Biggest edge: ${B}'s ${D} against ${A}, worth about ${f1(-top.dev)} points per 100 possessions over an average matchup.`;
-}
-
-function Guide({ d, v, color, region, current }) {
+function Guide({ d, v, div, color, region, current, link }) {
   const [day, setDay] = useState("");
   const [hide, setHide] = useState(true);
   const list = d.games.filter((g) => v.known(g) && (!region || g.teams.some((t) => d.teams[t].region === region)))
     .sort((a, b) => (a.date || "").localeCompare(b.date || "") || (a.time || "99").localeCompare(b.time || "99") || a.pos - b.pos);
+  const prof = useData(`tournament/teams/${div}-${d.season}.json`).data;
+  // written for the whole list in order, so cards don't repeat each other's phrases
+  const notes = useMemo(() => {
+    if (!prof) return {};
+    const used = {}, out = {};
+    for (const g of d.games.filter((x) => x.teams)) {
+      const t = g.teams.map((i) => d.teams[i]), P = t.map((x) => prof.teams[x.slug]);
+      if (P.every(Boolean)) out[g.pos] = blurb(facts(prof, t, P, { ...v.win(g), poss: g.poss }, div.toUpperCase()), used, t[0].slug + t[1].slug);
+    }
+    return out;
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [d, prof, div, v.news]);
   const undone = list.filter((g) => !v.shown(g));
   const use = hide && undone.length ? undone : list;
   const groups = [...new Set(use.map((g) => g.date || `r${g.round}`))];
@@ -322,14 +340,14 @@ function Guide({ d, v, color, region, current }) {
                 <b>{done ? g.score?.[i] : pct0(p)}</b></div>))}
             <div className="muted tvsite">{done ? `Our pick was ${w.p >= 0.5 ? A.name : B.name}, ${pct0(Math.max(w.p, 1 - w.p))}` : `Projected ${A.name} ${Math.round(w.pred[0])}, ${B.name} ${Math.round(w.pred[1])} · ${Math.round(g.poss)} possessions`}</div>
             {A.f && B.f ? <>
-              <div className="psum">{edge(d, a, b)}</div>
+              {notes[g.pos] ? <div className="psum">{notes[g.pos]}</div> : null}
               <div className="tw"><table className="ff"><thead><tr><th className="tl">Offense vs. defense</th>{FACTORS.map(([k, l]) => <th key={k}>{l}</th>)}</tr></thead>
                 <tbody>{[[A, B], [B, A]].map(([x, y]) => (
                   <tr key={x.slug}><td className="tl tvo">{x.name}</td>{FACTORS.map(([k, , s]) => {
                     const e = x.f.off[k] + y.f.def[k] - avg[k], good = (e - avg[k]) * Math.sign(s);
                     return <td key={k} title={`${x.name} offense ${f1(x.f.off[k])}, ${y.name} defense ${f1(y.f.def[k])}, average ${f1(avg[k])}`}>{f1(e)}<span className={good > 0 ? "tup" : "tdn"}>{signed(e - avg[k])}</span></td>;
                   })}</tr>))}</tbody></table></div></> : null}
-            {g.id && current ? <Link className="muted" href={`/game/?id=${g.id}`}>Game page →</Link> : null}
+            <div className="tvlinks"><Link className="tlink" href={link(a, b)}>Full matchup →</Link>{g.id && current ? <Link className="tlink" href={`/game/?id=${g.id}`}>Game page →</Link> : null}</div>
           </div>);
       })}</div>
       <div className="legend">Factor numbers are what to expect in this matchup, next to the difference from the division average. Orange helps that offense and blue helps the defense.</div>
