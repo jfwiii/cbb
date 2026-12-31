@@ -17,7 +17,7 @@ Nov 26, 2026
 
 ## Next steps
 
-As of 2026-12-25. Update this list as items finish.
+As of 2026-12-30. Update this list as items finish.
 
 **For the owner**
 - Review the unlisted tournament pages, `/tournament/` and `/tournament/d2/`, and send notes. The 2025–26 replay shows every section with real times, sites and results.
@@ -25,8 +25,9 @@ As of 2026-12-25. Update this list as items finish.
 - Optional: delete the old tournament site's earlier Netlify deploys. Keep the current one, which runs the redirect.
 
 **On the next full game days**
-- See the "Switch to this now" alert fire on a real close game, and judge whether it comes early enough.
-- Check D2 and D3 live scores and live Excitement on their next full slate.
+- "Switch to this now" fires: seen on Air Force at Utah, Dec 29. It would have come on with 8:00 left (tied), then gone quiet from 5:55 to 0:45 while Air Force came back from 10 down. A "lead shrinking fast" trigger was considered and passed on (owner, Dec 29). Still to judge on more games: whether it comes early enough, given a feed a minute or two behind.
+- Live scores lost whole divisions after 8 PM ET; fixed Dec 29 and checked with three and six scoreboards. If it recurs, `why` in `/api/live` gives the error.
+- Check live Excitement on D2 and D3 games.
 
 **The D1 tournament blend: KenPom 35, Torvik 25, the site 25, Massey 15** (decided 2026-12-24)
 - Fitted on 2021-2026 (`reports/phase4/tournament-weights.md`): any sensible blend beats KenPom alone, and sensible blends tie with each other.
