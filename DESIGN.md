@@ -403,7 +403,7 @@ The saved tournament.jfwiii.net page is in `reference/tournament/`: the source f
 
 **Calendar** (owner, 2026-12-30; `site/lib/calendar.mjs`, by the visitor's clock in Eastern time, so no deploy is needed):
 
-- **"Tournament" in the main navigation:** January 1 through October 31. The end date is our default: the finished bracket stays up over the offseason and leaves when the next season starts.
+- **"Tournament" in the main navigation, and the pages themselves:** January 1 through September 30. The finished bracket stays up over the summer and comes down before the first game of the new season, so two seasons never overlap (owner). Games have started as early as October 25. Old links then say the section returns January 1.
 - **Bracket Optimizer tab:** January 1 until noon on the first Thursday of the tournament (March 18 in 2027), when the big contests lock. Then it's gone until January 1, for past seasons too. The Round of 64 still opens on that Thursday with 76 teams (ncaa.com, checked 2026-12-30), but ESPN, CBS and NCAA hadn't published 2027 contest rules.
 
 - **Before the bracket:** a projected field from the nightly bid simulation: each conference's likeliest champion, the best at-large candidates, and seeds from projected wins above bubble. In 2024-2026 that put 85% of D1 teams and 82% of D2 teams within one line of their real seed, given the real field.
