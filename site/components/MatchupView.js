@@ -52,9 +52,10 @@ function Page({ d, P, v, div, i, j, at, go }) {
     return predict(d.model, pr[0], pr[1], v.em[x], v.em[y]);
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [game, v, x, y]);
-  const notes = useMemo(() => pick(facts(P, T, pr, g, D), 6, {}, T[0].slug + T[1].slug),
+  const news = v.news ? [x, y].map((t) => v.s.adjust[t]) : [];
+  const notes = useMemo(() => pick(facts(P, T, pr, g, D, news), 6, {}, T[0].slug + T[1].slug),
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [P, g, x, y]);
+    [P, g, x, y, v]);
   const when = game ? [game.region && !d.projected ? game.region : null, d.rounds[game.round].name, game.date ? fmtDate(game.date) : null, clock(game.time), game.tv].filter(Boolean) : ["Hypothetical matchup, on a neutral court"];
   const back = `/tournament/${div === "d2" ? "d2/" : ""}?${new URLSearchParams({ season: d.season, tab: "tv", stage: at })}`;
   return (
@@ -79,7 +80,7 @@ function Page({ d, P, v, div, i, j, at, go }) {
         <Factors P={P} X={pr[1]} Y={pr[0]} x={say[1]} y={say[0]} D={D} />
       </div>
       {pr.every((p) => p.shots) ? <div className="mgrid"><Shots P={P} X={pr[0]} Y={pr[1]} x={say[0]} y={say[1]} /><Shots P={P} X={pr[1]} Y={pr[0]} x={say[1]} y={say[0]} /></div> : null}
-      <div className="mgrid">{T.map((t, k) => <Players key={t.slug} name={say[k]} p={pr[k].players} />)}</div>
+      <div className="mgrid">{T.map((t, k) => <Players key={t.slug} name={say[k]} p={pr[k].players} news={news[k]?.players} />)}</div>
       <div className="legend">Team and player numbers run through {fmtDate(P.through, { month: "long", day: "numeric" })}. Ranks are among {P.n} {D} teams. Factors are adjusted for opponents; the win chance comes from the ratings, which already include them, so the notes explain the pick rather than change it.</div>
     </>
   );
@@ -137,13 +138,15 @@ function Shots({ P, X, Y, x, y }) {
   );
 }
 
-function Players({ name, p }) {
+const Listed = ({ p }) => (p ? <span className="lnews" title={`${p.source === "official" ? "Official report" : `Reported by ${p.source}`}; ${signed(p.pts)} points a game in the odds`}>{p.status}</span> : null);
+
+function Players({ name, p, news = [] }) {
   return (
     <div className="panel"><h3>{name} players</h3>
       <div className="tw" style={{ border: "none" }}><table>
         <thead><tr><th className="tl">Player</th><th title="Minutes a game">Min</th><th title="Points a game">Pts</th><th title="Rebounds a game">Reb</th><th title="Assists a game">Ast</th><th title="Share of the team's possessions he uses while on the floor">Usg%</th><th title="Points per shooting attempt, counting free throws, as a percentage">TS%</th><th title="Three-point percentage">3P%</th><th title="Box plus/minus: points per 100 possessions better than an average player in the division">BPM</th></tr></thead>
         <tbody>{p.map((q) => (
-          <tr key={q.id}><td className="name">{q.name}<span className="rk">{[q.pos, q.cls].filter(Boolean).join(", ")}</span></td>
+          <tr key={q.id}><td className="name">{q.name}<span className="rk">{[q.pos, q.cls].filter(Boolean).join(", ")}</span><Listed p={news.find((l) => l.name === q.name)} /></td>
             <td>{f1(q.min)}</td><td className="eff">{f1(q.pts)}</td><td>{f1(q.reb)}</td><td>{f1(q.ast)}</td><td>{f1(q.usg)}</td><td>{f1(q.ts)}</td><td>{q.tpa >= 10 ? f1(q.tp_pct) : "—"}</td>
             <td title={q.rk?.bpm ? `${ord(q.rk.bpm)} in the division` : undefined}>{signed(q.bpm)}</td></tr>))}</tbody>
       </table></div></div>

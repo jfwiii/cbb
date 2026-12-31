@@ -310,11 +310,11 @@ function Guide({ d, v, div, color, region, current, link }) {
     const used = {}, out = {};
     for (const g of d.games.filter((x) => x.teams)) {
       const t = g.teams.map((i) => d.teams[i]), P = t.map((x) => prof.teams[x.slug]);
-      if (P.every(Boolean)) out[g.pos] = blurb(facts(prof, t, P, { ...v.win(g), poss: g.poss }, div.toUpperCase()), used, t[0].slug + t[1].slug);
+      if (P.every(Boolean)) out[g.pos] = blurb(facts(prof, t, P, { ...v.win(g), poss: g.poss }, div.toUpperCase(), v.news ? g.teams.map((i) => v.s.adjust[i]) : []), used, t[0].slug + t[1].slug);
     }
     return out;
   // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [d, prof, div, v.news]);
+  }, [d, prof, div, v.news, v.s]);
   const undone = list.filter((g) => !v.shown(g));
   const use = hide && undone.length ? undone : list;
   const groups = [...new Set(use.map((g) => g.date || `r${g.round}`))];

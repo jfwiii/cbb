@@ -117,8 +117,29 @@ export function factorNote(r, x, y, D, used) {
 
 const posName = (p) => ({ G: "guard", F: "forward", C: "center" }[(p || "")[0]] || "player");
 
-/** Every note worth making about A against B. teams: [{name, seed}], P: profiles, g: {p, pred, poss}. */
-export function facts(prof, named, P, g, D = "D1") {
+const UNSURE = new Set(["out", "doubtful", "questionable"]);
+const names = (l) => (l.length > 1 ? `${l.slice(0, -1).join(", ")} and ${l.at(-1)}` : l[0]);
+/** A team's lineup news in sentences: who is out, in doubt or back. x: the team, l: its listed
+ *  players, all: its profile's players, for their scoring. */
+function lineup(x, l, all) {
+  const big = l.filter((p) => p.min >= 10).sort((a, b) => b.min - a.min), of = (...s) => big.filter((p) => s.includes(p.status));
+  const avg = (p) => { const q = all.find((o) => o.name === p.name); return q ? `${f1(q.pts)} points` : `${Math.round(p.min)} minutes`; };
+  const gone = of("out"), iffy = of("doubtful", "questionable"), back = of("back"), out = [];
+  const why = (ps) => 58 + Math.min(34, ps.reduce((a, p) => a + p.min, 0));
+  if (gone.length === 1) { const p = gone[0]; out.push(["out", why(gone), [() => `${x} is without ${p.name}, who averages ${avg(p)}.`,
+    () => `${p.name} is out for ${x}, which has to replace his ${avg(p)} a game.`]]); }
+  else if (gone.length) out.push(["out", why(gone), [() => `${x} is shorthanded, with ${names(gone.map((p) => p.name))} out.`]]);
+  if (iffy.length === 1) { const p = iffy[0]; out.push(["iffy", why(iffy) - 6, [() => `Check on ${p.name} before tipoff. He averages ${avg(p)} for ${x} and is ${p.status}.`,
+    () => `${p.name} (${avg(p)} a game) is ${p.status} for ${x}.`]]); }
+  else if (iffy.length) out.push(["iffy", why(iffy) - 6, [() => `${x} has lineup questions: ${names(iffy.map((p) => `${p.name} is ${p.status}`))}.`]]);
+  if (back.length) out.push(["back", why(back) - 10, [() => `${x} gets ${names(back.map((p) => p.name))} back.`]]);
+  return out;
+}
+
+/** Every note worth making about A against B. teams: [{name, seed}], P: profiles, g: {p, pred, poss},
+ *  news: each team's entry in a stage's `adjust`, when the odds shown count lineup news. Players
+ *  who may not play are named only in the lineup notes. */
+export function facts(prof, named, P, g, D = "D1", news = []) {
   const teams = spoken(named);
   const N = prof.n, q = (r) => 1 - (r - 1) / (N - 1), out = [], [a, b] = teams.map((t) => t.name);
   const add = (group, key, score, list, side = null) => out.push({ group, key, score, list, side });
@@ -200,7 +221,10 @@ export function facts(prof, named, P, g, D = "D1") {
       () => `Late free throws would favor ${teams[hi].name}, a ${pc(P[hi].ft[0])} team against ${poss(teams[1 - hi].name)} ${pc(P[1 - hi].ft[0])}.`]);
   }
   // players
-  const main = P.map((t) => t.players.filter((p) => p.min_pct >= 45));
+  const listed = P.map((_, i) => news[i]?.players || []);
+  listed.forEach((l, i) => lineup(teams[i].name, l, P[i].players).forEach(([k, score, list]) => add(`news${i}${k}`, `news${k}`, score, list, i)));
+  const doubt = listed.map((l) => new Set(l.filter((p) => UNSURE.has(p.status)).map((p) => p.name)));
+  const main = P.map((t, i) => t.players.filter((p) => p.min_pct >= 45 && !doubt[i].has(p.name)));
   const stars = main.map((l) => [...l].filter((p) => p.bpm != null && p.usg >= 18).sort((x, y) => y.bpm - x.bpm)[0]);
   const line = (p) => {
     const v = [`${f1(p.pts)} points`, p.reb >= 7 ? `${f1(p.reb)} rebounds` : null, p.ast >= 4.5 ? `${f1(p.ast)} assists` : null].filter(Boolean);
@@ -252,7 +276,7 @@ const family = (g) => (GLASS.has(g) ? "glass" : STAR.has(g) ? "star" : THREE.has
 /** The n notes that stand out most, one per subject, going easy on what the page already said. */
 export function pick(list, n, used = null, seed = "", keep = () => true) {
   const out = [], seen = new Set();
-  const cost = (f) => (used?.[f.key] || 0) * 7 + (used?.[family(f.group)] || 0) * 2;
+  const cost = (f) => f.key.startsWith("news") ? 0 : (used?.[f.key] || 0) * 7 + (used?.[family(f.group)] || 0) * 2;
   while (out.length < n) {
     let best = null;
     for (const f of list) {
