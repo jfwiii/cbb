@@ -20,8 +20,7 @@ Nov 26, 2026
 As of 2026-12-30. Update this list as items finish.
 
 **For the owner**
-- Review the unlisted tournament pages, `/tournament/` and `/tournament/d2/`, and send notes, including the matchup pages (from TV Guide) and the Bracket Optimizer tab. The 2025–26 replay shows every section with real times, sites and results.
-- Decide when to link them from the main site, probably once conference season is further along.
+- Send any notes on the tournament pages. They go in the main navigation on January 1, 2027.
 - Optional: delete the old tournament site's earlier Netlify deploys. Keep the current one, which runs the redirect.
 
 **On the next full game days**
@@ -39,7 +38,8 @@ As of 2026-12-30. Update this list as items finish.
 **Before conference tournaments start (February 16 in D3, late February in D1 and D2): tournament mode**
 1. All three divisions have real conference tournament formats (`data/reference/conference-tournaments-2027-*.csv`), title odds on team and conference pages, and tournament odds that run to selection day (`SELECTION`: D3 March 1, D2 March 7, D1 March 14).
 2. In early February, recheck the rows marked `open` or `2026`, the `start` dates (games from then on count as tournament games, so a wrong date puts them in the standings) and C2C's automatic bid (`NO_AUTO`; assumed to have none). D2: the hosts of the Great Northwest and PacWest (not found, treated as neutral), the GAC's site, and the eight formats carried over from 2026. D1: the SoCon's first 11-team bracket, the America East's dates, the MAC's opening-round sites, the UAC's final date, the byes in the Pac-12, WCC and ASUN (third-party reports), and the rows marked `2026`.
-3. D1 and D2 NCAA tournament pages are built and unlisted (2026-12-25). Bid and top-seed chances feed Stakes (Dec 30). Matchup pages and the bracket optimizer are up for the owner's review. Still to do: the news scan for injuries in March (see Tournament mode).
+3. D1 and D2 NCAA tournament pages are built (2026-12-25) and go in the navigation on January 1. Bid and top-seed chances feed Stakes (Dec 30). Matchup pages and the bracket optimizer are done. Still to do: the news scan for injuries in March (see Tournament mode).
+4. In early March, confirm when the big bracket contests lock for the 76-team field. If they lock at the opening round (March 16) instead, change `lockTime` in `site/lib/calendar.mjs`.
 
 ## Decisions locked
 
@@ -399,7 +399,12 @@ Tournament mode brings tournament.jfwiii.net into the site as a template that re
 
 The saved tournament.jfwiii.net page is in `reference/tournament/`: the source for its sections, simulation logic and look.
 
-**Status (2026-12-25):** built for D1 and D2 (`pipeline/tournament.py`, `/tournament/` and `/tournament/d2/`), but unlisted: nothing links to the pages and search engines are asked to skip them. The owner will decide when to link them, probably once conference season is further along. The switch-over below isn't built.
+**Status (2026-12-30):** built for D1 and D2 (`pipeline/tournament.py`, `/tournament/` and `/tournament/d2/`). The switch-over below isn't built.
+
+**Calendar** (owner, 2026-12-30; `site/lib/calendar.mjs`, by the visitor's clock in Eastern time, so no deploy is needed):
+
+- **"Tournament" in the main navigation:** January 1 through October 31. The end date is our default: the finished bracket stays up over the offseason and leaves when the next season starts.
+- **Bracket Optimizer tab:** January 1 until noon on the first Thursday of the tournament (March 18 in 2027), when the big contests lock. Then it's gone until January 1, for past seasons too. The Round of 64 still opens on that Thursday with 76 teams (ncaa.com, checked 2026-12-30), but ESPN, CBS and NCAA hadn't published 2027 contest rules.
 
 - **Before the bracket:** a projected field from the nightly bid simulation: each conference's likeliest champion, the best at-large candidates, and seeds from projected wins above bubble. In 2024-2026 that put 85% of D1 teams and 82% of D2 teams within one line of their real seed, given the real field.
 - **2027 D1 format:** 76 teams, with 12 opening-round games among the 12 lowest automatic qualifiers and the 12 lowest at-large teams.

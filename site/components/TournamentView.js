@@ -4,6 +4,7 @@ import { useEffect, useMemo, useState } from "react";
 import { f1, fmtDate, odds, pct0, signed, useData } from "@/lib/data";
 import { Loading, TeamLink } from "@/components/ui";
 import OptimizerView from "@/components/OptimizerView";
+import { optimizerOpen } from "@/lib/calendar.mjs";
 import { blurb, facts } from "@/lib/matchup.mjs";
 
 const COLORS = ["#60a5fa", "#34d399", "#f87171", "#c084fc", "#f59e0b", "#22d3ee", "#f472b6", "#a3e635"];
@@ -64,7 +65,9 @@ export default function TournamentView({ div }) {
   const state = useData(yr ? `tournament/${div}-${yr}.json` : null);
   const d = state.data?.season === yr ? state.data : null;
   const [stage, setStage] = useState(0);
-  const [tab, setTab] = useState("odds");
+  const [picked, setTab] = useState("odds");
+  const canPool = div === "d1" && optimizerOpen();
+  const tab = picked === "pool" && !canPool ? "odds" : picked;
   const [region, setRegion] = useState("");
   const [news, setNews] = useState(true);
   // the season, tab and stage live in the address, so Back from a matchup returns to the same place
@@ -72,7 +75,7 @@ export default function TournamentView({ div }) {
   useEffect(() => {
     const q = new URLSearchParams(window.location.search);
     if (Number(q.get("season"))) setSeason(Number(q.get("season")));
-    if (TABS.some(([k]) => k === q.get("tab")) && (div === "d1" || q.get("tab") !== "pool")) setTab(q.get("tab"));
+    if (TABS.some(([k]) => k === q.get("tab")) && (q.get("tab") !== "pool" || canPool)) setTab(q.get("tab"));
     setStart({ stage: q.get("stage") });
   }, [div]);
   useEffect(() => {
@@ -129,7 +132,7 @@ export default function TournamentView({ div }) {
               </span></div>) : null}
             {v.news && !v.over ? <News {...ctx} /> : null}
             <div className="ttabs" role="tablist">
-              {TABS.filter(([k]) => k !== "pool" || div === "d1").map(([k, l]) => <button key={k} role="tab" aria-selected={tab === k} className={`tab ${tab === k ? "active" : ""}`} onClick={() => setTab(k)}>{l}</button>)}
+              {TABS.filter(([k]) => k !== "pool" || canPool).map(([k, l]) => <button key={k} role="tab" aria-selected={tab === k} className={`tab ${tab === k ? "active" : ""}`} onClick={() => setTab(k)}>{l}</button>)}
             </div>
             {pool ? null : <div className="tbl-ctrl"><span className="fbtns">
               {["", ...d.regions].map((r) => (

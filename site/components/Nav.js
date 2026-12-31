@@ -2,6 +2,7 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
+import { tournamentOpen } from "@/lib/calendar.mjs";
 
 const SECTIONS = [["ratings", "Team Ratings", ["ratings", "factors"]], ["conferences", "Conferences", ["conferences", "conf"]], ["players", "Players", ["players"]]];
 
@@ -10,6 +11,8 @@ const SECTIONS = [["ratings", "Team Ratings", ["ratings", "factors"]], ["confere
 export default function Nav() {
   const path = usePathname() || "/";
   const [div, setDiv] = useState("d1");
+  const [dance, setDance] = useState(false);          // by today's date, so not in the static page
+  useEffect(() => { setDance(tournamentOpen()); }, [path]);
   useEffect(() => {
     const m = path.match(/^\/(d[123])\//);
     try {
@@ -19,12 +22,13 @@ export default function Nav() {
   }, [path]);
   const section = path.match(/^\/d[123]\/(ratings|factors|conferences|conf|players|excitement)/)?.[1];
   return (
-    <nav className="site">
+    <nav className={`site ${dance ? "five" : ""}`}>
       <Menu label="Games" active={path === "/" || section === "excitement"} path={path}
         items={[["/", "Scoreboard", path === "/"], [`/${div}/excitement/`, "Best Games", section === "excitement"]]} />
       {SECTIONS.map(([k, label, keys]) => (
-        <Link key={k} href={`/${div}/${k}/`} className={`tab ${keys.includes(section) ? "active" : ""}`}>{label}</Link>
+        <Link key={k} href={`/${div}/${k}/`} className={`tab ${keys.includes(section) ? "active" : ""}`}>{dance && k === "ratings" ? <><span className="wide">Team </span>Ratings</> : label}</Link>
       ))}
+      {dance ? <Link href={div === "d2" ? "/tournament/d2/" : "/tournament/"} className={`tab ${path.startsWith("/tournament") ? "active" : ""}`}>Tournament</Link> : null}
     </nav>
   );
 }
