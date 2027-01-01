@@ -57,7 +57,7 @@ STATE_TZ = {
     **{s: "America/Chicago" for s in "AL AR IL IA KS LA MN MS MO NE ND OK SD TN TX WI".split()},
     **{s: "America/Denver" for s in "CO ID MT NM UT WY".split()},
     **{s: "America/Los_Angeles" for s in "CA NV OR WA".split()},
-    "AZ": "America/Phoenix", "AK": "America/Anchorage", "HI": "Pacific/Honolulu",
+    "AZ": "America/Phoenix", "BC": "America/Vancouver", "AK": "America/Anchorage", "HI": "Pacific/Honolulu",
     "PR": "America/Puerto_Rico",
 }
 CITY_TZ = {   # split states: cities off their state's main zone
@@ -107,9 +107,35 @@ def parse_events(body: str) -> list[dict]:
             if not m:
                 continue
             hh, mm = m.group(2), m.group(3)
-            home = bool(re.search(r"\bvs\.?\b", name, re.I)) and not re.search(r"\bat\b", name, re.I)
+            home = bool(re.search(r"(^|\s)vs\.?\s", name, re.I))   # schools can have "at" in their names
             out.append({"date": m.group(1), "name": name.strip(), "home": home,
                         "time": None if not hh or (hh == "00" and mm == "00") else f"{hh}:{mm}"})
+    return out
+
+
+def parse_cards(body: str, sid: int) -> list[dict]:
+    """The same from Sidearm's newer layout, which has no schema.org data: one card per game with
+    'vs' or 'at', a date without a year ('Jan 2') and a time ('3:00 PM', '7 PM', 'Noon', 'TBA')."""
+    import html
+    import re
+    months = "Jan Feb Mar Apr May Jun Jul Aug Sep Oct Nov Dec".split()
+    out = []
+    for c in re.split(r'data-test-id="s-game-card-standard__root', body)[1:]:
+        def text(test_id: str) -> str:
+            m = re.search(rf'data-test-id="{test_id}"[^>]*>(.*?)</(?:p|div)>', c, re.S)
+            return " ".join(html.unescape(re.sub(r"<!--.*?-->|<[^>]+>", " ", m.group(1))).split()) if m else ""
+        side = text("s-stamp__root").lower().rstrip(".")
+        day = re.match(r"([A-Z][a-z]{2})[a-z]* (\d{1,2})\b", text("s-game-card-standard__header-game-date"))
+        if side not in ("vs", "at") or not day or day.group(1) not in months:
+            continue
+        mon = months.index(day.group(1)) + 1
+        raw = text("s-game-card-standard__header-game-time").lower()
+        m = re.search(r"\b(\d{1,2})(?::(\d{2}))?\s*([ap])\.?m", raw)
+        tm = f"{int(m.group(1)) % 12 + (12 if m.group(3) == 'p' else 0):02d}:{m.group(2) or '00'}" if m else \
+            "12:00" if "noon" in raw else None
+        out.append({"date": f"{sid - (mon >= 8)}-{mon:02d}-{int(day.group(2)):02d}",
+                    "name": f"{side} {text('s-game-card-standard__header-team-event-info')}"[:80],
+                    "home": side == "vs", "time": tm})
     return out
 
 
@@ -117,7 +143,7 @@ def school_page(site: str, sid: int) -> tuple[str | None, list[dict]]:
     for plat, url in schedule_urls(site, sid):
         code, body = fetch(url)
         if code == 200 and len(body) > 5000:
-            ev = parse_events(body)
+            ev = parse_events(body) or parse_cards(body, sid)
             if ev:
                 return url, ev
     return None, []
@@ -233,7 +259,7 @@ def probe_site(slug: str, hosts: list[str], sid: int) -> list[str]:
                 continue
             title = re.search(r"<title[^>]*>(.*?)</title>", body, re.S)
             title = html.unescape(re.sub(r"\s+", " ", title.group(1))).strip()[:90] if title else ""
-            ev = parse_events(body)
+            ev = parse_events(body) or parse_cards(body, sid)
             lines.append(f"PROBE {slug} {host} {plat} ok n={len(ev)} title={title!r} "
                          + " ".join(f"{e['date'][2:]}{'H' if e['home'] else 'A'}{e['time'] or '-'}" for e in ev))
             if ev:
