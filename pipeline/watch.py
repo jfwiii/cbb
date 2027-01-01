@@ -1,9 +1,10 @@
 """Watch Score and style tags (DESIGN.md, "Watch Score").
 
-    W = 100 * (0.35 * C * Q^1.5 + 0.35 * X + 0.30 * S)
+    W = 100 * (0.35 * C * (0.25 + 0.75 * Q) + 0.35 * X + 0.30 * S)
 
 C: closeness, 1 - 2|p - 0.5| from the pregame win probability.
-Q: quality, geometric mean of the two teams' AdjEM percentiles within the division.
+Q: quality, geometric mean of the two teams' AdjEM percentiles within the division. A quarter
+   of C counts whoever is playing and the rest scales with Q (reports/phase5/quality-discount.md).
 X: style. 80% expected style: how fast and high-scoring the game should be, from each team's
    average realized Style (pipeline/excitement.py) in its games so far this season (early on,
    mostly last season's), plus the predicted possessions and total points; mapped to 0-1 with
@@ -36,7 +37,8 @@ from . import config, excitement, season_sim
 from .names import conf_region
 from .ratings import MODEL_VERSION, load_fit
 
-W_CQ, W_X, W_S, GAMMA = 0.35, 0.35, 0.30, 1.5
+W_CQ, W_X, W_S = 0.35, 0.35, 0.30
+Q_FLOOR = 0.25           # share of closeness (or Drama) kept whatever the teams; also in site/lib/quality.mjs
 PAIRING_BONUS = 0.15
 EXTREME_SHARE = 0.20     # share of X from style contrast; the rest is expected style
 # Expected realized style_raw = a*poss + b*total + c*(home team avg + away team avg) + d
@@ -53,6 +55,11 @@ OFF_PHRASE = {"efg": "shooting", "tov": "ball security", "orb": "offensive rebou
 DEF_PHRASE = {"efg": "shot defense", "tov": "forcing turnovers", "orb": "defensive rebounding",
               "ftr": "defending without fouling"}
 WEAK_DEF = {"efg": "shot defense", "orb": "defensive rebounding", "ftr": "fouling"}
+
+
+def quality(c: float, q: float) -> float:
+    """Closeness (or Drama, in Excitement) discounted for team quality; q in 0-1."""
+    return c * (Q_FLOOR + (1 - Q_FLOOR) * q)
 
 
 def _pct(values: dict, higher_better=True) -> dict:
@@ -262,8 +269,8 @@ def _score(conn, g, fit: dict, prof: dict, ts: TeamStyle, stakes: dict, names: d
     s_raw, bid, top = (parts[k][side[k]][0] for k in ("title", "bid", "top"))
     why = {k: [side[k], *(round(x, 3) for x in parts[k][side[k]][1:])] for k in parts if parts[k][side[k]][0] >= 0.01}
     s = min(1.0, (s_raw + bid + top) / S_FULL_SWING)
-    score = 100 * (W_CQ * c * q ** GAMMA + W_X * x + W_S * s)
-    comps = {"close_good": round(c * q ** GAMMA, 3), "c": round(c, 3), "q": round(q, 3),
+    score = 100 * (W_CQ * quality(c, q) + W_X * x + W_S * s)
+    comps = {"close_good": round(quality(c, q), 3), "c": round(c, 3), "q": round(q, 3),
              "style": round(x, 3), "style_exp": round(x_exp, 3), "style_contrast": round(x_con, 3),
              "stakes": round(s, 3), "title_swing": round(s_raw, 3),
              "bid_swing": round(bid, 3), "top_swing": round(top, 3), "why": why}
@@ -276,6 +283,24 @@ def _score(conn, g, fit: dict, prof: dict, ts: TeamStyle, stakes: dict, names: d
 def _profile(fit: dict, fac: dict) -> dict:
     prof = style_profiles(fit, fac) if fac else {}
     return prof or {"em_pct": _pct({t: fit["teams"][t]["adj_em"] for t in fit["teams"]})}
+
+
+def reweight(conn: sqlite3.Connection, sid: int) -> int:
+    """Put every stored score of the season on the current formula, from its stored components,
+    which stay as they were. Scores already on it are left alone."""
+    new = []
+    for gid, score, comps in conn.execute(
+            "SELECT w.game_id, w.score, w.components FROM watch_scores w JOIN games g ON g.game_id=w.game_id "
+            "WHERE g.season_id=? AND w.components IS NOT NULL", (sid,)).fetchall():
+        k = json.loads(comps)
+        if any(k.get(x) is None for x in ("c", "q", "style", "stakes")):
+            continue
+        cq = quality(k["c"], k["q"])
+        s = 100 * (W_CQ * cq + W_X * k["style"] + W_S * k["stakes"])
+        if abs(s - score) > 0.2 or abs(cq - k["close_good"]) > 0.002:      # beyond rounding
+            new.append((round(s, 1), json.dumps({**k, "close_good": round(cq, 3)}), gid))
+    conn.executemany("UPDATE watch_scores SET score=?, components=? WHERE game_id=?", new)
+    return len(new)
 
 
 def run(conn: sqlite3.Connection, sid: int, factor_result: dict, days_back: int = 3,
@@ -305,8 +330,9 @@ def run(conn: sqlite3.Connection, sid: int, factor_result: dict, days_back: int 
         horizon = {g["game_id"] for g in games}
         stakes = game_stakes(conn, sid, div, fit, horizon, rates, today.isoformat())
         n += sum(_score(conn, g, fit, prof, ts, stakes, names, now) for g in games)
+    moved = reweight(conn, sid)
     conn.commit()
-    log(f"watch scores: {n} games ({lo} .. {hi})")
+    log(f"watch scores: {n} games ({lo} .. {hi}); {moved} moved to the current formula")
     return n
 
 

@@ -192,14 +192,14 @@ Oliver's 40/25/20/15 weights are only approximate. Instead, each division-season
 Every upcoming game gets a 0–100 Watch Score built from the owner's viewing preferences: a close game between good teams, an unusual style, and stakes. No team is pinned or boosted; favorite teams' games rank on the same terms as everyone else's.
 
 ```latex
-W = 100 \cdot \left( 0.35 \, C \, Q^{\gamma} + 0.35 \, X + 0.30 \, S \right), \quad \gamma = 1.5
+W = 100 \cdot \left( 0.35 \, C \, (0.25 + 0.75 \, Q) + 0.35 \, X + 0.30 \, S \right)
 ```
 
-Each component runs from 0 to 1. Weights and γ live in a config file so they can be tuned.
+Each component runs from 0 to 1. The weights and the 0.25 floor are constants in `pipeline/watch.py`.
 
 | Component | Weight | What it measures | How it's computed |
 | --- | --- | --- | --- |
-| C × Q^γ — Quality (close and good) | 35% | A likely close game between two good teams | C = 1 − 2·\|p − 0.5\|, where p is the predicted win probability. Q = the geometric mean of the two teams' AdjEM percentiles within the division. Raising Q to γ = 1.5 means a toss-up between two top-20 teams far outscores a toss-up between two sub-200 teams. |
+| C × (0.25 + 0.75Q) — Quality (close and good) | 35% | A likely close game between two good teams | C = 1 − 2·\|p − 0.5\|, where p is the predicted win probability. Q = the geometric mean of the two teams' AdjEM percentiles within the division. A quarter of C counts whoever is playing and the rest scales with Q (owner's choice, January 2027, replacing Q^1.5, which all but erased close games between weaker teams: `reports/phase5/quality-discount.md`). |
 | X — Style | 35% | Expected style (80%) and style contrast (20%) | Expected style: each team's average realized Excitement Style in its games so far (last season's average, regressed 40%, counts as 4 games), plus predicted possessions and total points, fitted to realized Style and mapped to 0–1. Style contrast: each team's z-scores within its division for AdjT, adjusted eFG% (offense and defense), TOV% forced, ORB%, 3PA rate and AdjD; the largest \|z\| in the game, scaled from 0 at 1σ to 1 at 3σ, plus 0.15 (capped at 1) for a strength-vs-strength pairing or a tempo tug-of-war. December 2026 tuning pass: the old extremes-only X predicted realized Style at r 0.06 and leaned toward blowouts; the new X, r 0.50 (fit on 2025-26, tested on 2026-27). Mismatch tags still show but add nothing. |
 | S — Stakes | 30% | How much the result changes what a team is playing for | The gap between a team's chances if it wins and if it loses, for three things: a share of the conference regular-season title, an NCAA bid, and a top seed (No. 4 or better in D1, No. 1 in the region in D2, top 16 in D3). Each takes the larger of the two teams' gaps, they add up, and 35 points scores 100. All come from the nightly season simulation, counting only what the result itself does (`reports/phase5/stakes.md`). NCAA tournament games score 0 for now. |
 
@@ -213,9 +213,9 @@ Each component runs from 0 to 1. Weights and γ live in a config file so they ca
 
 **Why a number is what it is.** Hovering over or tapping Quality, Style or Stakes on the Scoreboard and game pages opens a note (`site/components/Why.js`, sentences in `site/lib/why.mjs`). Stakes notes give a team's chances with a win and with a loss, saved as `why` in the Watch Score's components.
 
-**Names on the site.** Live and postgame Excitement use the Watch Score's three terms: Quality (`Drama * Q^1.5`), Style and Stakes. "Drama" and "team quality" are names for the code, data files and this document only.
+**Names on the site.** Live and postgame Excitement use the Watch Score's three terms: Quality (`Drama * (0.25 + 0.75 * Q)`), Style and Stakes. "Drama" and "team quality" are names for the code, data files and this document only.
 
-**Excitement.** After the final, `100 * (0.35 * Drama * Q^1.5 + 0.35 * Style + 0.30 * S)`: the Watch Score formula with realized Drama (win-probability movement) for C and realized Style for X. Q and S are the pregame values stored with the Watch Score, which is frozen once a game's day arrives. Games without a Watch Score (between divisions) get Drama and Style only. Because Q and S are shared, the Best Games panel reports the correlation with Excitement and, separately, of the predictions alone: the average of C and X against the average of Drama and Style.
+**Excitement.** After the final, `100 * (0.35 * Drama * (0.25 + 0.75 * Q) + 0.35 * Style + 0.30 * S)`: the Watch Score formula with realized Drama (win-probability movement) for C and realized Style for X. Q and S are the pregame values stored with the Watch Score, which is frozen once a game's day arrives. Games without a Watch Score (between divisions) get Drama and Style only. Because Q and S are shared, the Best Games panel reports the correlation with Excitement and, separately, of the predictions alone: the average of C and X against the average of Drama and Style.
 
 **Feedback loop (Phase 5).** The Excitement rating goes into an archive, like watchingbaseball.com's. It makes it possible to check whether the pregame score picked the right games and adjust the weights.
 

@@ -31,3 +31,15 @@ differed by 0.2 points or less):
 | Final | 1.00 | 0.6 | 1 |
 
 Shown from five minutes in. The overnight pipeline run sets the official number.
+
+**Rechecked January 2027** after the team-quality discount changed (`quality-discount.md`), on 1,664 rated games from
+December 8-31, none used above. The softer discount lets Drama count for more, so the misses grow slightly:
+
+| Elapsed | Error, old discount | Error, new discount | Correlation | 90% within |
+|---|---|---|---|---|
+| 5:00 | 7.8 | 8.5 | 0.73 | 17 |
+| 10:00 | 7.1 | 7.7 | 0.78 | 16 |
+| Halftime | 5.3 | 5.7 | 0.88 | 12 |
+| 30:00 | 3.7 | 4.0 | 0.94 | 8 |
+| 35:00 | 2.7 | 2.9 | 0.97 | 6 |
+| 38:00 | 2.0 | 2.1 | 0.98 | 5 |

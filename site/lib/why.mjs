@@ -19,7 +19,7 @@ export function qualityWhy(g, c) {
     out.push(`${n100(w) <= 52 ? `It's nearly a coin flip, with ${f.name} at ${pc(w)}` : `${f.name} ${w >= 0.9 ? "is a heavy favorite" : "is favored"} at ${pc(w)}`}, which scores ${n100(c.c)} for closeness.`);
   }
   const [a, b] = [g.away, g.home], ranks = g.status !== "final" && rank(a) && rank(b) ? `${a.name} ranks ${ord(rank(a))} and ${b.name} ${ord(rank(b))}, so team quality scores ${n100(c.q)}` : `Team quality scores ${n100(c.q)}`;
-  out.push(`${ranks}. A close game between weaker teams scores lower.`);
+  out.push(`${ranks}. A quarter of the closeness counts whoever is playing; the rest depends on team quality.`);
   return out;
 }
 
@@ -28,7 +28,7 @@ export function playedWhy(e, live = false) {
   if (e?.drama == null || e.q == null) return [];
   const bits = [e.lead_changes != null ? `${e.lead_changes} lead change${e.lead_changes === 1 ? "" : "s"}` : null, e.max_run ? `a longest run of ${e.max_run}-0` : null].filter(Boolean);
   return [`The win chances ${live ? "are on pace to swing" : "swung"} more than in ${e.drama}% of games${bits.length ? `, with ${bits.join(" and ")}` : ""}.`,
-    `The teams' pregame quality is ${e.q} of 100, and weaker teams pull the score down.`];
+    `A quarter of that counts whoever is playing; the rest depends on the teams' pregame quality, ${e.q} of 100.`];
 }
 
 export function styleWhy(g, c) {

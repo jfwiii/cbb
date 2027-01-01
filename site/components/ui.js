@@ -1,6 +1,7 @@
 "use client";
 import Link from "next/link";
 import { f1, pctColor, useGlossary, downloadCsv } from "@/lib/data";
+import { discounted } from "@/lib/quality.mjs";
 
 export function DivPill({ div }) {
   if (!div) return null;
@@ -117,9 +118,9 @@ export function DivTabs({ div, base }) {
 }
 
 /** Quality as it turned out (0-100), the counterpart of the Watch Score's: how much the result was
- *  in doubt ("Drama" in the data and pipeline), weighted toward two good teams with the same 1.5
+ *  in doubt ("Drama" in the data and pipeline), discounted for the teams by
  *  power. null without a pregame Watch Score. */
-export const playedQuality = (e) => (e?.drama == null || e.q == null ? null : Math.round(e.drama * (e.q / 100) ** 1.5));
+export const playedQuality = (e) => (e?.drama == null || e.q == null ? null : Math.round(discounted(e.drama, e.q / 100)));
 export const QUALITY_T = "Quality: how much the result was in doubt, weighted toward two good teams";
 
 /** Post-game Excitement (0-100): the Watch Score formula on what happened, with the breakdown on hover. */

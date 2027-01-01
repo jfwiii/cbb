@@ -5,7 +5,7 @@ import { hole, project } from "../site/lib/excite.mjs";
 const line = Array.from({ length: 30 }, (_, i) => [i * 40, 2 * i + (i % 2), 2 * i, 1]);
 const r = { el: 1200, period: 1, poss: 35, threes: 5, dunks: 1, trans: 6, home: 59, away: 58, timeline: line };
 const curve = Array.from({ length: 101 }, (_, i) => i / 20);
-const ref = { swing: 3, drama: curve, style: curve, stats: { pace: [70, 5] }, cap: 3, style_sec: 600, style_prior: 1, w: [0.35, 0.35, 0.3], gamma: 1.5 };
+const ref = { swing: 3, drama: curve, style: curve, stats: { pace: [70, 5] }, cap: 3, style_sec: 600, style_prior: 1, w: [0.35, 0.35, 0.3] };
 const c = { q: 0.6, stakes: 0.1, style: 0.5 };
 
 test("a game with a steady timeline gets a rating", () => {
