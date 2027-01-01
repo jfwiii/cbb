@@ -17,7 +17,7 @@ Nov 26, 2026
 
 ## Next steps
 
-As of 2026-12-30. Update this list as items finish.
+As of 2026-12-31. Update this list as items finish.
 
 **For the owner**
 - Send any notes on the tournament pages. They go in the main navigation on January 1, 2027.
@@ -40,6 +40,7 @@ As of 2026-12-30. Update this list as items finish.
 2. In early February, recheck the rows marked `open` or `2026`, the `start` dates (games from then on count as tournament games, so a wrong date puts them in the standings) and C2C's automatic bid (`NO_AUTO`; assumed to have none). D2: the hosts of the Great Northwest and PacWest (not found, treated as neutral), the GAC's site, and the eight formats carried over from 2026. D1: the SoCon's first 11-team bracket, the America East's dates, the MAC's opening-round sites, the UAC's final date, the byes in the Pac-12, WCC and ASUN (third-party reports), and the rows marked `2026`.
 3. D1 and D2 NCAA tournament pages are built (2026-12-25) and go in the navigation on January 1. Bid and top-seed chances feed Stakes (Dec 30). Matchup pages and the bracket optimizer are done. Still to do: the news scan for injuries in March (see Tournament mode).
 4. In early March, confirm when the big bracket contests lock for the 76-team field. If they lock at the opening round (March 16) instead, change `lockTime` in `site/lib/calendar.mjs`.
+5. Show seeds (and NCAA regions) on Scoreboard and game pages for conference and NCAA tournament games. Ready by February 16.
 
 ## Decisions locked
 
@@ -401,7 +402,7 @@ Tournament mode brings tournament.jfwiii.net into the site as a template that re
 
 The saved tournament.jfwiii.net page is in `reference/tournament/`: the source for its sections, simulation logic and look.
 
-**Status (2026-12-30):** built for D1 and D2 (`pipeline/tournament.py`, `/tournament/` and `/tournament/d2/`). The switch-over below isn't built.
+**Status (2026-12-30):** built for D1 and D2 (`pipeline/tournament.py`, `/tournament/` and `/tournament/d2/`). Seeds and regions on the Scoreboard aren't built.
 
 **Calendar** (owner, 2026-12-30; `site/lib/calendar.mjs`, by the visitor's clock in Eastern time, so no deploy is needed):
 
@@ -417,7 +418,7 @@ The saved tournament.jfwiii.net page is in `reference/tournament/`: the source f
 - **March news scan:** between Selection Sunday and the first game, search news for every team in the field for players out, doubtful or returning; record each with its source, and check it again before each round. Official NCAA availability reports take priority if they return for 2027.
 
 - **Conference tournament week (late February to Selection Sunday):** each conference page gets a bracket simulation with title and auto-bid odds. Tonight ranks tournament games higher through the Stakes component.
-- **Switch-over:** when the ncaa.com brackets endpoint returns a field for the current season, `/` redirects to `/tournament` until the day after the title game. A config date override is kept as a backup.
+- **Home page:** `/` stays the Scoreboard during the tournament; no switch-over (owner, Dec 31). Games in conference tournaments and the NCAA tournaments show each team's seed there, plus the region for NCAA games.
 - **D1 tournament:** keep the existing sections (Methodology, Team Probabilities, Full Bracket, Path Analysis, TV Guide) and the stage selector. Build with the 35% KenPom / 25% Torvik / 25% site / 15% Massey composite and show the site's own AdjEM as a comparison column. TV Guide matchup matrices use the site's own adjusted factors.
 - **D2 tournament:** the same template at `/tournament/d2`, with the D2 field of 64 in eight regions. The simulation gives home court to regional hosts. The composite is the site's own AdjEM blended with Massey.
 - **D3:** the same template, only if D3 passes Phase 0.
@@ -473,7 +474,7 @@ The goal is a working site as soon as possible. The first usable version ships b
    - Gate: live at cbb.jfwiii.net and updating every night.
 4. **Phase 3 — Tuning:** backfill 2024–25; backtest harness; additive vs. log fit; tune on 2024–25, test on 2025–26, then re-tune on both; uncertainty bands; returning-minutes prior.
    - Gate: MAE, log loss, Brier and calibration plot reported per division; beats both baselines; D1 rank correlation of at least 0.95 with the 2026 tournament composite for the 68-team field, as of Selection Sunday. The beta badge comes off.
-5. **Phase 4 — Rest of the site and tournament mode:** Players, Conferences with simulations, Game pages, methodology page, a Watch Score tuning pass after a week of real use of Tonight, conference tournament sims, D1 and D2 NCAA templates ported from tournament.jfwiii.net, automatic switch-over, and the D1 composite decision. Tournament mode has to be done before conference tournaments start.
+5. **Phase 4 — Rest of the site and tournament mode:** Players, Conferences with simulations, Game pages, methodology page, a Watch Score tuning pass after a week of real use of Tonight, conference tournament sims, D1 and D2 NCAA templates ported from tournament.jfwiii.net, and the D1 composite decision. Tournament mode has to be done before conference tournaments start.
    - Gate: a full dry run against the 2026 D1 and D2 brackets reproduces the live site's stage tables.
 6. **Phase 5 — Play-by-play:** event parser per source format, `game_quality` PBP checks, garbage-time trimming in the ratings, shot-type and transition splits, FD/40, on/off ORtg / DRtg / net rating, the BPM-style rating (tested against ORtg + Usg% on next-season impact), post-game Excitement and the Watch Score archive.
    - Also: D2/D3 tip times. ncaa.com sometimes lists placeholder or outdated times (e.g. Christian Brothers @ Harding on 2026-11-28 listed at 4:00 PM ET; the school had 7:00 PM CT). Cross-check against school schedule pages (PrestoSports/Sidearm) alongside the PBP parsers. D1 times come via ESPN and are reliable.
@@ -489,22 +490,16 @@ Items raised during the build and deliberately left for later. Each has its evid
 - **Player availability in predictions.** Game and team pages list missing and returning players (`pipeline/absences.py`), but regular-season predictions ignore them: guessing from box scores doesn't help enough (`reports/phase5/absences.md`). The tournament pages can use sourced news (`data/availability.csv`); extending that to regular-season games needs a reliable daily source.
 - **Teams that changed division.** Past seasons file a team under its current division (West Florida, West Georgia, Saint Francis (PA), Azusa Pacific), so their old games count as cross-division. Only old-season replays are affected.
 - **On/off.** Replaced by on-court ORtg / DRtg / net while bench samples are tiny; revisit late in the season when samples are larger.
-- **Tip times beyond Sidearm.** The school-page check reads Sidearm sites (about 80% of D2/D3 home teams); add PrestoSports and other platforms.
+- **Tip times, wider coverage.** 74% of D2/D3 home games are checked against the school's page. Most misses are old addresses in `data/team_sites.csv`, not PrestoSports; fixing those could reach about 85%. Schools that refuse automated requests are left alone (`reports/phase5/tip-times-and-d3-regions.md`).
 - **2024-25 play-by-play.** Parse the older feed's "lineup change" events (lineups) if a backtest needs that season.
-- **D3 regions.** Add once a trustworthy region list is available (D3 regions are assigned school by school).
-- **Opponent-adjusted player stats (within each division).** Not on the site; a design sketch only, with no report yet.
+- **D3 regions.** A filter only, from the NCAA's prechampionship manual (ten regions, whole conferences except the UAA and Coast-to-Coast); no region strength table, because D3 bids aren't tied to regions. Recheck when the 2026-27 manual is posted, about February (same report).
+- **Opponent-adjusted player stats (within each division).** Not on the site; a design sketch only, with no report yet. If it ships, unadjusted stats stay the default and a toggle shows the adjusted version (owner, Dec 31).
   - *Opponent effects:* fit per-stat defensive effects with the same schedule-adjusted fit as AdjO/AdjD and the adjusted Four Factors, including home court. Stats: rim FG%, mid FG%, 3P% and 3PA rate allowed, TOV% forced, ORB% allowed and FT rate allowed. Shrink each effect by how stable it is: rim defense and turnover pressure are repeatable, 3P% allowed is mostly noise, and FT% gets no adjustment.
   - *Player-games:* adjust each player-game in log-odds against that opponent's effect, weighted by the player's attempts of that kind, using per-game box scores and PBP zones. Do it per game rather than with season SOS, so missed games count. Adjust ORB%, AST% and TOV% against the matching defensive effect; usage needs none.
   - *BPM:* it's already anchored to the team's adjusted margin. Feed it adjusted box stats so a player who missed the hard games doesn't inherit his team's schedule.
   - *Out-of-division games:* drop them at first (D2 vs NAIA, D3 vs D2), or give those opponents a fixed rating later.
   - *Shrinkage:* pull each adjusted stat toward a position-and-division prior, scaled by the stat's stability. For small samples, shrinkage matters more than schedule.
   - *Validation:* build it as an offline script first. Keep a stat's adjustment only if adjusted first-half stats predict second-half raw stats better than raw ones do, using split halves and non-conference vs conference.
-
-## Ideas (low priority)
-
-Nice-to-haves nobody is waiting for; no plan or date.
-
-- **Browser notifications for the switch-now games.** Today the alert shows only while the Scoreboard is open.
 
 ## Open questions
 
