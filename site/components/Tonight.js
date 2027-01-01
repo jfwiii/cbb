@@ -2,7 +2,7 @@
 import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
-import { addDays, fmtDate, onNow, pct0, tipET, todayET, useData } from "@/lib/data";
+import { addDays, byRegion, fmtDate, onNow, pct0, tipET, todayET, useData } from "@/lib/data";
 import { feedCovers, liveLine, liveOdds, useLive, useLiveExcitement } from "@/lib/live";
 import { ConfName, DivPill, Loading, Tags, TeamLink, QUALITY_T, playedQuality } from "@/components/ui";
 import Why from "@/components/Why";
@@ -177,7 +177,7 @@ function Slate({ data, prev, div, minScore, live, now, feed }) {
   useEffect(() => { setConf(""); setRegion(""); }, [div]);
   // teams in the chosen division on this date: their conferences and (D2) regions
   const sides = useMemo(() => data.games.flatMap((g) => [g.home, g.away]).filter((s) => s.div === div), [data, div]);
-  const regions = useMemo(() => [...new Set(sides.map((s) => s.region).filter(Boolean))].sort(), [sides]);
+  const regions = useMemo(() => [...new Set(sides.map((s) => s.region).filter(Boolean))].sort(byRegion), [sides]);
   const confs = useMemo(() => {
     const m = new Map(sides.filter((s) => s.conf && (!region || s.region === region))
       .map((s) => [s.conf, s.conf_short || s.conf.toUpperCase()]));
@@ -201,7 +201,7 @@ function Slate({ data, prev, div, minScore, live, now, feed }) {
       {div !== "all" && (confs.length || regions.length) ? (
         <div className="tbl-ctrl" style={{ marginTop: -4 }}>
           {regions.length ? (
-            <select className="tsel" value={region} onChange={(e) => { setRegion(e.target.value); setConf(""); }} title="NCAA tournament region">
+            <select className="tsel" value={region} onChange={(e) => { setRegion(e.target.value); setConf(""); }} title="NCAA region">
               <option value="">All regions</option>{regions.map((r) => <option key={r}>{r}</option>)}
             </select>
           ) : null}

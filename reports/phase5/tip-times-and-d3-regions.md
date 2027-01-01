@@ -1,6 +1,6 @@
 # D2/D3 tip times and D3 regions (2026-12-31)
 
-Research only; nothing on the site changed.
+Research first, then what was built from it at the end.
 
 ## Tip times
 
@@ -33,3 +33,12 @@ The 15 schools with no address are mostly new or reclassifying members and the P
 - **New members:** a school that changed conference takes its new conference's region. Regent, JWU Charlotte and Azusa Pacific aren't in the list and need an assignment.
 - **What regions mean in D3:** not the same as D2. At-large bids are chosen nationally, with no quota or limit per region, and the bracket isn't built from the regions. The men's committee's June 2026 report also records the end of the Regional Advisory Committees from 2026-27. Whether regional rankings are still published this season wasn't confirmed.
 - **So:** a region filter is worthwhile. The D2 "region strength" table isn't, since it is about eight bids per region.
+
+## Built (2026-12-31)
+
+- **Addresses:** 85 added or corrected in `data/team_sites.csv`. Each was accepted only if its page lists the same game dates as our schedule.
+- **"At" in a school's name:** home games of eight schools (Texas at Tyler, Arkansas at Monticello, Maine at Farmington and others) were read as road games, so never checked. Fixed.
+- **Newer Sidearm layout:** read from the game cards (Millersville, St. Cloud State, UC Santa Cruz); every remaining game matched.
+- **Refusals:** a site that refuses or doesn't answer is now asked once a run, not three times.
+- **Still unread:** the schools that refuse (several more turned out to, once at the right address), Pitt-Bradford, VTSU Johnson, Penn State Brandywine and the Puerto Rico schools.
+- **Regions:** of the 294 D3 schools matched to the manual by name, 291 get the same region from their conference; New England College, Marywood and Alfred State changed conference this season and take the new one's. Regent, JWU Charlotte and Azusa Pacific were placed in 6, 6 and 10, as in the NCAA's 2026-27 volleyball manual.

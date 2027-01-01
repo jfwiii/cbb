@@ -14,7 +14,7 @@ from pathlib import Path
 import numpy as np
 
 from . import bids, conf_tourney, config
-from .names import conf_mid, conf_name, conf_region, conf_short, team_towns
+from .names import conf_mid, conf_name, conf_region, conf_short, team_region, team_towns
 from .ratings import MODEL_VERSION, load_fit
 from .season_sim import SIMS
 
@@ -152,9 +152,9 @@ def build(conn, site: Path, sid: int, factor_result: dict, players: dict, sims: 
         conf_rows.sort(key=lambda x: -x["avg_em"])
         for i, r in enumerate(conf_rows, 1):
             r["rk"] = i
-        # ---- region strength (D2: NCAA tournament regions are whole conferences) ----
+        # ---- region strength (D2 only: its bids are split evenly by region; D3's aren't) ----
         regions = collections.defaultdict(list)
-        for c, ts in members.items():
+        for c, ts in members.items() if div == "d2" else ():
             reg = conf_region(c)
             if reg:
                 regions[reg] += [t for t in ts if t in cur]
@@ -203,7 +203,7 @@ def build(conn, site: Path, sid: int, factor_result: dict, players: dict, sims: 
                 board.append({
                     "name": p["name"], "team": teams[t]["name"], "slug": teams[t]["slug"],
                     "conf": conf_of.get(t), "conf_short": conf_short(conf_of.get(t)),
-                    "region": conf_region(conf_of.get(t)),
+                    "region": team_region(teams[t]["slug"], conf_of.get(t)),
                     "town": towns.get(t), "cls": p["class"], "pos": p["position"],
                     "no": p["jersey"], "g": p["g"], "tg": tg, "min_pct": r1(p["min_pct"]),
                     "pts": p["pts"], "fgm": p["fgm"], "fga": p["fga"], "tpm": p["tpm"], "tpa": p["tpa"],

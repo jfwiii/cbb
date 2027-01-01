@@ -23,7 +23,7 @@ from . import config, excitement
 from .factors import FACTORS
 from .absences import absences
 from .players import season_players
-from .names import conf_mid, conf_name, conf_region, conf_short, team_towns
+from .names import conf_mid, conf_name, conf_short, team_region, team_towns
 from .ratings import MODEL_VERSION, load_fit
 from .season_sim import crossover_rates, simulate
 
@@ -131,7 +131,7 @@ def build(conn: sqlite3.Connection, site: Path, sid: int, factor_result: dict) -
         v["town"] = towns.get(t)
         v["conf_short"] = conf_short(v["conf_id"])
         v["conf_full"] = conf_name(v["conf_id"])
-        v["region"] = conf_region(v["conf_id"])
+        v["region"] = team_region(v["slug"], v["conf_id"])
         v["conf_mid"] = conf_mid(v["conf_id"])
     rec = collections.defaultdict(lambda: [0, 0])
     conf_rec = collections.defaultdict(lambda: [0, 0])

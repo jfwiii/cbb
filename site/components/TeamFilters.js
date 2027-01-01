@@ -1,5 +1,6 @@
 "use client";
 import { useEffect, useMemo, useState } from "react";
+import { byRegion } from "@/lib/data";
 
 const EMPTY = { region: "", confs: [], q: "" };
 // Ratings and Four Factors are separate routes, so the choice lives outside the components:
@@ -24,7 +25,12 @@ export function TeamSearch({ f }) {
 }
 
 export function TeamFilterButtons({ teams, f }) {
-  const regions = useMemo(() => [...new Set(teams.map((t) => t.region).filter(Boolean))].sort(), [teams]);
+  // each region with the conferences in it, for the buttons' tooltips
+  const regions = useMemo(() => {
+    const m = new Map();
+    for (const t of teams) if (t.region) m.set(t.region, (m.get(t.region) || new Set()).add(t.conf_short || t.conf));
+    return [...m].sort((a, b) => byRegion(a[0], b[0])).map(([r, c]) => [r, [...c].filter(Boolean).sort().join(", ")]);
+  }, [teams]);
   const confs = useMemo(() => {
     const m = new Map(teams.filter((t) => t.conf && (!f.region || t.region === f.region))
       .map((t) => [t.conf, { short: t.conf_short || t.conf.toUpperCase(), name: t.conf_name }]));
@@ -35,8 +41,8 @@ export function TeamFilterButtons({ teams, f }) {
     <>
       {regions.length ? (
         <div className="fbtns" style={{ marginBottom: 8 }}>
-          <span className="lbl" style={{ alignSelf: "center", marginRight: 4 }} title="NCAA tournament regions (D2 regions are made of whole conferences)">Region</span>
-          {["", ...regions].map((r) => <button key={r || "all"} className={`fb ${f.region === r ? "on" : ""}`} onClick={() => f.set({ region: r, confs: [] })}>{r || "All"}</button>)}
+          <span className="lbl" style={{ alignSelf: "center", marginRight: 4 }} title="NCAA regions">Region</span>
+          {[["", ""], ...regions].map(([r, c]) => <button key={r || "all"} title={c} className={`fb ${f.region === r ? "on" : ""}`} onClick={() => f.set({ region: r, confs: [] })}>{r.replace(/^Region /, "") || "All"}</button>)}
         </div>
       ) : null}
       <div className="fbtns" style={{ marginBottom: 12 }}>

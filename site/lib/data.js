@@ -112,3 +112,6 @@ export function useGlossary() {
 
 /** Opacity for percentile cell shading in tables. */
 export const SHADE = 0.34;
+
+/** Sorts region names, with "Region 10" after "Region 9". */
+export const byRegion = (a, b) => a.localeCompare(b, "en", { numeric: true });

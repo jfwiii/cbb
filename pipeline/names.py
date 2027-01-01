@@ -40,8 +40,20 @@ def conf_mid(conf_id: str | None) -> str | None:
 
 
 def conf_region(conf_id: str | None) -> str | None:
-    """NCAA tournament region (D2: regions are made of whole conferences)."""
+    """NCAA region shared by the whole conference (every D2 one, and all in D3 but the UAA and C2C)."""
     return conferences().get(conf_id or "", {}).get("region")
+
+
+@lru_cache(maxsize=1)
+def _team_regions() -> dict[str, str]:
+    with open(CONF_FILE.parent / "team_regions.csv", newline="") as fh:
+        return {r["slug"]: r["region"] for r in csv.DictReader(fh)}
+
+
+def team_region(slug: str | None, conf_id: str | None) -> str | None:
+    """A team's NCAA region. D3 follows the prechampionship manual; the UAA, C2C and independents
+    are split school by school (data/team_regions.csv)."""
+    return _team_regions().get(slug or "") or conf_region(conf_id)
 
 
 def team_towns(conn: sqlite3.Connection) -> dict[int, str]:

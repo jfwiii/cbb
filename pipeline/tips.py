@@ -77,6 +77,9 @@ CITY_TZ = {   # split states: cities off their state's main zone
 }
 
 
+TEAM_TZ = {"shenandoah": "America/New_York", "villa-maria": "America/New_York"}   # no town on file
+
+
 def zone_for(town: str | None) -> str | None:
     if not town:
         return None
@@ -142,6 +145,8 @@ def parse_cards(body: str, sid: int) -> list[dict]:
 def school_page(site: str, sid: int) -> tuple[str | None, list[dict]]:
     for plat, url in schedule_urls(site, sid):
         code, body = fetch(url)
+        if code in (0, 403):          # no such address, or the site refuses us: don't keep asking
+            break
         if code == 200 and len(body) > 5000:
             ev = parse_events(body) or parse_cards(body, sid)
             if ev:
@@ -183,7 +188,7 @@ def check(conn, sid: int, today, days: int = 3, workers: int = 8, apply: bool = 
     for slug, (url, events) in pages.items():
         if not url:
             continue
-        zone = zone_for(towns.get(by_team[slug][0]["home_id"]))
+        zone = zone_for(towns.get(by_team[slug][0]["home_id"])) or TEAM_TZ.get(slug)
         if not zone:
             continue
         for g in by_team[slug]:

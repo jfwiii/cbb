@@ -56,47 +56,47 @@ rmac,RMAC,Rocky Mountain Athletic Conference,Rocky Mountain AC,South Central
 sac,SAC,South Atlantic Conference,,Southeast
 siac,SIAC,Southern Intercollegiate Athletic Conference,Southern IAC,South
 sunshine-state,Sunshine State,Sunshine State Conference,,South
-amcc,AMCC,Allegheny Mountain Collegiate Conference,Allegheny Mountain CC,
-american-rivers,A-R-C,American Rivers Conference,,
-asc,ASC,American Southwest Conference,American Southwest,
-atlantic-east,Atlantic East,Atlantic East Conference,,
+amcc,AMCC,Allegheny Mountain Collegiate Conference,Allegheny Mountain CC,Region 7
+american-rivers,A-R-C,American Rivers Conference,,Region 9
+asc,ASC,American Southwest Conference,American Southwest,Region 10
+atlantic-east,Atlantic East,Atlantic East Conference,,Region 5
 c2c,C2C,Coast to Coast Athletic Conference,Coast to Coast AC,
-cciw,CCIW,College Conference of Illinois and Wisconsin,CCIW,
-ccs,CCS,Collegiate Conference of the South,CC of the South,
-centennial,Centennial,Centennial Conference,,
-cne,CNE,Conference of New England,,
-cunyac,CUNYAC,City University of New York Athletic Conference,CUNY Athletic Conference,
+cciw,CCIW,College Conference of Illinois and Wisconsin,CCIW,Region 8
+ccs,CCS,Collegiate Conference of the South,CC of the South,Region 6
+centennial,Centennial,Centennial Conference,,Region 5
+cne,CNE,Conference of New England,,Region 2
+cunyac,CUNYAC,City University of New York Athletic Conference,CUNY Athletic Conference,Region 4
 diii-independent,DIII Ind.,DIII Independents,,
-empire-8,Empire 8,Empire 8,,
-great-northeast,GNAC,Great Northeast Athletic Conference,Great Northeast AC,
-hcac,HCAC,Heartland Collegiate Athletic Conference,Heartland CAC,
-landmark,Landmark,Landmark Conference,,
-liberty-league,Liberty,Liberty League,,
-little-east,Little East,Little East Conference,,
-mac-commonwealth,MAC Commonwealth,Middle Atlantic Conferences – Commonwealth,MAC Commonwealth,
-mac-freedom,MAC Freedom,Middle Atlantic Conferences – Freedom,MAC Freedom,
-mascac,MASCAC,Massachusetts State Collegiate Athletic Conference,Massachusetts State CAC,
-miac,MIAC,Minnesota Intercollegiate Athletic Conference,Minnesota IAC,
-michigan-intercol. ath. assn.,MIAA,Michigan Intercollegiate Athletic Association,Michigan IAA,
-mwc,Midwest,Midwest Conference,,
-nacc,NACC,Northern Athletics Collegiate Conference,Northern Athletics CC,
-ncac,NCAC,North Coast Athletic Conference,North Coast AC,
-nescac,NESCAC,New England Small College Athletic Conference,NESCAC,
-newmac,NEWMAC,New England Women's and Men's Athletic Conference,NEWMAC,
-njac,NJAC,New Jersey Athletic Conference,New Jersey AC,
-north-atlantic,NAC,North Atlantic Conference,,
-nwc,NWC,Northwest Conference,,
-oac,OAC,Ohio Athletic Conference,,
-odac,ODAC,Old Dominion Athletic Conference,Old Dominion AC,
-pac,PAC,Presidents' Athletic Conference,Presidents' AC,
-saa,SAA,Southern Athletic Association,Southern AA,
-scac,SCAC,Southern Collegiate Athletic Conference,Southern CAC,
-sciac,SCIAC,Southern California Intercollegiate Athletic Conference,Southern California IAC,
-skyline,Skyline,Skyline Conference,,
-sliac,SLIAC,St. Louis Intercollegiate Athletic Conference,St. Louis IAC,
-sunyac,SUNYAC,State University of New York Athletic Conference,SUNY Athletic Conference,
+empire-8,Empire 8,Empire 8,,Region 3
+great-northeast,GNAC,Great Northeast Athletic Conference,Great Northeast AC,Region 1
+hcac,HCAC,Heartland Collegiate Athletic Conference,Heartland CAC,Region 8
+landmark,Landmark,Landmark Conference,,Region 5
+liberty-league,Liberty,Liberty League,,Region 3
+little-east,Little East,Little East Conference,,Region 2
+mac-commonwealth,MAC Commonwealth,Middle Atlantic Conferences – Commonwealth,MAC Commonwealth,Region 5
+mac-freedom,MAC Freedom,Middle Atlantic Conferences – Freedom,MAC Freedom,Region 4
+mascac,MASCAC,Massachusetts State Collegiate Athletic Conference,Massachusetts State CAC,Region 1
+miac,MIAC,Minnesota Intercollegiate Athletic Conference,Minnesota IAC,Region 9
+michigan-intercol. ath. assn.,MIAA,Michigan Intercollegiate Athletic Association,Michigan IAA,Region 7
+mwc,Midwest,Midwest Conference,,Region 9
+nacc,NACC,Northern Athletics Collegiate Conference,Northern Athletics CC,Region 8
+ncac,NCAC,North Coast Athletic Conference,North Coast AC,Region 7
+nescac,NESCAC,New England Small College Athletic Conference,NESCAC,Region 1
+newmac,NEWMAC,New England Women's and Men's Athletic Conference,NEWMAC,Region 2
+njac,NJAC,New Jersey Athletic Conference,New Jersey AC,Region 4
+north-atlantic,NAC,North Atlantic Conference,,Region 1
+nwc,NWC,Northwest Conference,,Region 10
+oac,OAC,Ohio Athletic Conference,,Region 7
+odac,ODAC,Old Dominion Athletic Conference,Old Dominion AC,Region 6
+pac,PAC,Presidents' Athletic Conference,Presidents' AC,Region 7
+saa,SAA,Southern Athletic Association,Southern AA,Region 6
+scac,SCAC,Southern Collegiate Athletic Conference,Southern CAC,Region 10
+sciac,SCIAC,Southern California Intercollegiate Athletic Conference,Southern California IAC,Region 10
+skyline,Skyline,Skyline Conference,,Region 3
+sliac,SLIAC,St. Louis Intercollegiate Athletic Conference,St. Louis IAC,Region 8
+sunyac,SUNYAC,State University of New York Athletic Conference,SUNY Athletic Conference,Region 3
 uaa,UAA,University Athletic Association,University AA,
-umac,UMAC,Upper Midwest Athletic Conference,Upper Midwest AC,
-united-east,United East,United East Conference,,
-usa-south,USA South,USA South Athletic Conference,USA South,
-wiac,WIAC,Wisconsin Intercollegiate Athletic Conference,Wisconsin IAC,
+umac,UMAC,Upper Midwest Athletic Conference,Upper Midwest AC,Region 9
+united-east,United East,United East Conference,,Region 4
+usa-south,USA South,USA South Athletic Conference,USA South,Region 6
+wiac,WIAC,Wisconsin Intercollegiate Athletic Conference,Wisconsin IAC,Region 9

@@ -62,13 +62,13 @@ team_id,slug,site
 62,barry,gobarrybucs.com
 63,barton,bartonbulldogs.com
 64,baruch,baruchathletics.com
-65,bates,athletics.bates.edu
+65,bates,gobatesbobcats.com
 66,baylor,baylorbears.com
 67,belhaven,blazers.belhaven.edu
 68,bellarmine,athletics.bellarmine.edu
 69,belmont,belmontbruins.com
 70,belmont-abbey,abbeyathletics.com
-71,beloit,beloit.edu/bucs
+71,beloit,beloitcollegeathletics.com
 72,bemidji-st,bsubeavers.com
 73,benedict,benedicttigers.com
 74,benedictine-il,benueagles.com
@@ -451,7 +451,7 @@ team_id,slug,site
 452,lander,landerbearcats.com
 453,lane,golcdragons.com
 454,lasell,laserpride.lasell.edu
-455,lawrence,lawrence.edu/athletics
+455,lawrence,vikings.lawrence.edu
 456,le-moyne,lemoynedolphins.com
 457,lebanon-valley,godutchmen.com
 458,lee,goleeflames.com
@@ -490,7 +490,7 @@ team_id,slug,site
 491,lyndon-st,lyndonhornets.com
 492,lynn,lynnfightingknights.com
 493,lyon,lyonscots.com
-494,macalester,macalester.edu/athletics
+494,macalester,athletics.macalester.edu
 495,maine,goblackbears.com
 496,maine-maritime,marinersports.org
 497,malone,malonepioneers.com
@@ -1007,7 +1007,7 @@ team_id,slug,site
 1015,western-st,gomountaineers.com
 1016,western-wash,wwuvikings.com
 1017,westfield-st,westfieldstateowls.com
-1018,westminster-mo,westminster-mo.edu/athletics/index.html
+1018,westminster-mo,wcbluejays.wcmo.edu
 1019,westminster-pa,athletics.westminster.edu
 1020,westminster-ut,westminstergriffins.com
 1021,westmont-college,athletics.westmont.edu

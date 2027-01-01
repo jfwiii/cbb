@@ -1,6 +1,6 @@
 "use client";
 import { useMemo, useState } from "react";
-import { f1, useData } from "@/lib/data";
+import { byRegion, f1, useData } from "@/lib/data";
 import { CsvButton, DivTabs, Loading, TeamLink, Th } from "@/components/ui";
 import { confLabel } from "@/components/ConferencesView";
 import { ScatterChart } from "@/components/charts";
@@ -87,7 +87,7 @@ function Board({ div, d }) {
     const m = new Map(d.players.filter((p) => p.conf && (!region || p.region === region)).map((p) => [p.conf, p.conf_short || confLabel(p.conf)]));
     return [...m.entries()].sort((a, b) => a[1].localeCompare(b[1]));
   }, [d, region]);
-  const regions = useMemo(() => [...new Set(d.players.map((p) => p.region).filter(Boolean))].sort(), [d]);
+  const regions = useMemo(() => [...new Set(d.players.map((p) => p.region).filter(Boolean))].sort(byRegion), [d]);
   const rows = useMemo(() => {
     const [k, dir] = sort;
     return d.players
@@ -105,7 +105,7 @@ function Board({ div, d }) {
       <div className="tbl-ctrl">
         <DivTabs div={div} base="players" />
         <input className="tsearch" placeholder="Search players or teams" value={q} onChange={(e) => setQ(e.target.value)} />
-        {regions.length ? <select className="tsel" value={region} onChange={(e) => { setRegion(e.target.value); setConf(""); }} title="NCAA tournament region"><option value="">All regions</option>{regions.map((r) => <option key={r}>{r}</option>)}</select> : null}
+        {regions.length ? <select className="tsel" value={region} onChange={(e) => { setRegion(e.target.value); setConf(""); }} title="NCAA region"><option value="">All regions</option>{regions.map((r) => <option key={r}>{r}</option>)}</select> : null}
         <select className="tsel" value={conf} onChange={(e) => setConf(e.target.value)}><option value="">All conferences</option>{confs.map(([c, label]) => <option key={c} value={c}>{label}</option>)}</select>
         <select className="tsel" value={cls} onChange={(e) => setCls(e.target.value)}><option value="">All classes</option>{CLASSES.map((c) => <option key={c}>{c}</option>)}</select>
         <select className="tsel" value={pos} onChange={(e) => setPos(e.target.value)}><option value="">All positions</option>{["G", "F", "C"].map((c) => <option key={c}>{c}</option>)}</select>
