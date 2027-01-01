@@ -1,5 +1,6 @@
 "use client";
 import { useMemo, useState } from "react";
+import Link from "next/link";
 import { byRegion, f1, useData } from "@/lib/data";
 import { CsvButton, DivTabs, Loading, TeamLink, Th } from "@/components/ui";
 import { confLabel } from "@/components/ConferencesView";
@@ -28,6 +29,9 @@ const SIGNED = { on_net: true, bpm: true, obpm: true, dbpm: true };
 const ONCOURT = { on_ortg: true, on_drtg: true, on_net: true };
 const CLASSES = ["Fr", "So", "Jr", "Sr", "Gr"];
 const MIN_PCT = 40;
+// "Adjust for opponents": only the stats where adjusting predicted later games better
+const ADJ = ["ppg", "ortg", "ts", "efg", "ftr"];
+let adjSaved = false;      // carries over between divisions
 // Shooting minimums: [attempt field, attempts per team game, what is counted]
 const SHOT_MIN = {
   tp_pct: ["tpa", 1.5, "3-point attempts"], ft_pct: ["fta", 1.5, "free-throw attempts"],
@@ -83,6 +87,11 @@ function Board({ div, d }) {
   const [q, setQ] = useState("");
   const [minOn, setMinOn] = useState(true);
   const [shotMode, setShotMode] = useState("site");
+  const [adj, setAdjState] = useState(adjSaved);
+  const setAdj = (v) => { adjSaved = v; setAdjState(v); };
+  const isAdj = (k) => adj && ADJ.includes(k);
+  // adjusted values replace the shown ones; `raw` keeps the originals for the tooltips
+  const players = useMemo(() => (adj ? d.players.map((p) => ({ ...p, ...Object.fromEntries(ADJ.map((k) => [k, p.adj?.[k] ?? null])), raw: p })) : d.players), [d, adj]);
   const confs = useMemo(() => {
     const m = new Map(d.players.filter((p) => p.conf && (!region || p.region === region)).map((p) => [p.conf, p.conf_short || confLabel(p.conf)]));
     return [...m.entries()].sort((a, b) => a[1].localeCompare(b[1]));
@@ -90,7 +99,7 @@ function Board({ div, d }) {
   const regions = useMemo(() => [...new Set(d.players.map((p) => p.region).filter(Boolean))].sort(byRegion), [d]);
   const rows = useMemo(() => {
     const [k, dir] = sort;
-    return d.players
+    return players
       .filter((p) => (!minOn || p.min_pct >= MIN_PCT) && shotOk(shotMode, k, p) && (!conf || p.conf === conf) && (!region || p.region === region) && (!cls || p.cls === cls) && (!pos || (p.pos || "").includes(pos)) &&
         (!q || `${p.name} ${p.team}`.toLowerCase().includes(q.toLowerCase())))
       .sort((a, b) => {
@@ -98,7 +107,7 @@ function Board({ div, d }) {
         if (va == null) return 1; if (vb == null) return -1;
         return (typeof va === "string" ? va.localeCompare(vb) : va - vb) * dir;
       }).slice(0, 500);
-  }, [d, sort, conf, region, cls, pos, q, minOn, shotMode]);
+  }, [players, sort, conf, region, cls, pos, q, minOn, shotMode]);
   const click = (k) => setSort(([sk, sd]) => (sk === k ? [k, -sd] : [k, k === "name" ? 1 : -1]));
   return (
     <>
@@ -111,23 +120,25 @@ function Board({ div, d }) {
         <select className="tsel" value={pos} onChange={(e) => setPos(e.target.value)}><option value="">All positions</option>{["G", "F", "C"].map((c) => <option key={c}>{c}</option>)}</select>
         <span className="spacer" />
         <span className="lbl">{rows.length === 500 ? "Top 500 shown" : `${rows.length} players`}</span>
-        <CsvButton filename={`${div}-players.csv`} header={["Player", "Team", "Conf", "Cls", "Pos", "G", "Team G", ...ALL.map(([, l]) => l), "PTS", "FGM", "FGA", "3PM", "3PA", "FTM", "FTA", "Rim att", "Mid att"]}
+        <CsvButton filename={`${div}-players.csv`} header={["Player", "Team", "Conf", "Cls", "Pos", "G", "Team G", ...ALL.map(([k, l]) => (isAdj(k) ? `Adj ${l}` : l)), "PTS", "FGM", "FGA", "3PM", "3PA", "FTM", "FTA", "Rim att", "Mid att"]}
           rows={() => rows.map((p) => [p.name, p.team, p.conf, p.cls, p.pos, p.g, p.tg, ...ALL.map(([k]) => p[k]), p.pts, p.fgm, p.fga, p.tpm, p.tpa, p.ftm, p.fta, p.rim_a, p.mid_a])} />
       </div>
       <div className="fbtns" style={{ marginBottom: 6 }}>
         {Object.keys(GROUPS).map((g) => <button key={g} className={`fb ${group === g ? "on" : ""}`} onClick={() => setGroup(g)}>{g}</button>)}
       </div>
       <div className="pmins">
+        <label title="Show scoring stats adjusted for the defenses each player has faced"><input type="checkbox" checked={adj} onChange={(e) => setAdj(e.target.checked)} /> Adjust for opponents</label>
         <label title="Only players who have played at least 40% of their team's minutes"><input type="checkbox" checked={minOn} onChange={(e) => setMinOn(e.target.checked)} /> 40%+ of team minutes</label>
         <select className="tsel" value={shotMode} onChange={(e) => setShotMode(e.target.value)} title="When sorting by a shooting percentage, only players who meet the minimum">
           {Object.entries(SHOT_MODES).map(([v, [l]]) => <option key={v} value={v}>{l}</option>)}</select>
         <span className="lbl">{SHOT_MODES[shotMode][1]}{shotMode !== "off" ? " Gray = below the minimum." : ""}</span>
       </div>
+      {adj ? <div className="legend" style={{ margin: "0 0 8px" }}>PPG, ORtg, TS%, eFG% and FTr are adjusted for the defenses each player has faced and for home court. Other stats aren't, because adjusting them didn't help or barely moved them. <Link href="/methodology/#opponent-adjusted" style={{ color: "var(--blue)", textDecoration: "underline" }}>How it works</Link></div> : null}
       <div className="tw"><table>
         <thead><tr>
           <Th k="Player" left onClick={() => click("name")} sorted={sort[0] === "name"} dir={sort[1]} />
           <Th k="Team" left /><Th k="Cls" left /><Th k="Pos" left /><Th k="G" />
-          {COLS.map(([k, l, g]) => <Th key={k} k={g || l} label={l} onClick={() => click(k)} sorted={sort[0] === k} dir={sort[1]} />)}
+          {COLS.map(([k, l, g]) => <Th key={k} k={g || l} label={isAdj(k) ? `Adj ${l}` : l} cls={isAdj(k) ? "adjh" : ""} onClick={() => click(k)} sorted={sort[0] === k} dir={sort[1]} />)}
         </tr></thead>
         <tbody>{rows.map((p, i) => (
           <tr key={p.name + p.slug + i}>
@@ -138,8 +149,9 @@ function Board({ div, d }) {
               const oc = ONCOURT[k];
               const small = oc && p[k] != null && (p.on_poss ?? 0) < 150;
               const few = !oc && p[k] != null && !shotOk(shotMode === "off" ? "site" : shotMode, k, p);
-              const tip = oc && p.on_poss != null ? `${p.on_poss} possessions with him on the floor` : shotTip(shotMode, k, p, few);
-              return <td key={k} className={small || few ? "muted" : undefined} title={tip}>{SIGNED[k] && p[k] != null ? (p[k] > 0 ? "+" : "") + f1(p[k]) : f1(p[k])}</td>;
+              const was = isAdj(k) ? `Unadjusted: ${f1(p.raw[k])}` : null;
+              const base = oc && p.on_poss != null ? `${p.on_poss} possessions with him on the floor` : shotTip(shotMode, k, p, few);
+              return <td key={k} className={small || few ? "muted" : undefined} title={[was, base].filter(Boolean).join(" · ") || undefined}>{SIGNED[k] && p[k] != null ? (p[k] > 0 ? "+" : "") + f1(p[k]) : f1(p[k])}</td>;
             })}
           </tr>))}
         </tbody>

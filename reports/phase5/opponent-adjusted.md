@@ -1,6 +1,6 @@
 # Opponent-adjusted player stats: does it work? (2026-12-31)
 
-Offline test, `pipeline/opp_adjust.py`. Nothing here is on the site.
+Offline test, `pipeline/opp_adjust.py`. See "What shipped" at the end for the version on the site.
 
 **Question.** Does adjusting a player's first-half stats (through December 31) for the opponents he faced
 predict his unadjusted stats from January on better than the unadjusted first half does? That was the
@@ -37,7 +37,7 @@ points of the variance explained. ORtg and Pts/100 use "Pts/100" opponent effect
 
 **What it says**
 - **ORtg gains the most**, in D1 and D3. Using our own opponent AdjD in place of the fitted effect is a little better: +0.97 overall
-  (D1 +0.90, D2 +0.03, D3 +1.65), slope 0.97. That's the version to ship, if any.
+  (D1 +0.90, D2 +0.03, D3 +1.65), slope 0.97. (Not what shipped: see the end.)
 - **Shooting percentages split.** TS% and eFG% improve; the pieces don't. 3P%, mid-range and rim
   percentages have small samples and little opponent signal, and adjusting rim% made predictions worse.
   Free throws, the control, do nothing, as they should.
@@ -57,3 +57,26 @@ games were tougher or easier than his team's, is worth about 0.6 points of ORtg 
 
 **Limits.** Out-of-division games are left out of both versions. Seventeen stats were tested, so one borderline result could be luck;
 the "Yes" rows are all well clear of zero. Per-division gains have no ranges shown and are noisier.
+
+## What shipped: "Adjust for opponents" on the Players pages
+
+PPG, ORtg, TS%, eFG% and FTr, in all three divisions, off by default. D2 is included so the switch is the same everywhere (owner's call);
+it neither clearly helps nor hurts there.
+
+The test above left games outside the division out of both versions, but the site's stats include them. Measured against what
+the site shows (gain in points of variance explained, 90% range; 2023-24 to 2025-26):
+
+| Stat | Drop outside games | Rate each outside level | Outside games at face value (shipped) | D1 | D2 | D3 |
+| --- | --- | --- | --- | --- | --- | --- |
+| ORtg | worse than unadjusted | +0.39 | **+0.62** (+0.41 to +0.80) | +0.77 | -0.04 | +0.96 |
+| FT rate | worse | +0.38 | **+0.36** (+0.24 to +0.46) | +0.80 | -0.04 | +0.04 |
+| Points | worse | +0.30 | **+0.28** (+0.21 to +0.34) | +0.56 | +0.06 | +0.07 |
+| TS% | worse | +0.05 | **+0.16** (+0.06 to +0.26) | +0.28 | -0.07 | +0.16 |
+| eFG% | worse | -0.05 | **+0.10** (-0.01 to +0.19) | +0.14 | -0.08 | +0.16 |
+
+The version was picked after seeing these three, so the gains are slightly flattering. eFG% is borderline. ORtg uses the fitted
+points effect; the site's AdjD was only tested with outside games rated (+0.54). The shown value is the unadjusted
+stat divided by how easy the player's schedule made it, so nothing else about it changes.
+
+Among players with 40% of minutes (through December 30, 2026), the ORtg shift has a standard deviation of 2.5 in D1, 1.6 in D2 and 2.1 in D3; PPG about 0.2.
+The D1 ORtg examples above (Harris, Holloway) come from the first version, and differ on the site.

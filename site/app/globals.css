@@ -297,3 +297,6 @@ td.tvo { max-width: 130px; overflow: hidden; text-overflow: ellipsis; }
 .whybox { position: fixed; z-index: 50; width: min(310px, calc(100vw - 16px)); background: var(--surf); border: 1px solid #4a6282; box-shadow: 0 8px 24px rgba(0,0,0,.5); padding: 10px 13px; font-size: 13px; line-height: 1.45; color: var(--t1); pointer-events: none; }
 .whybox b { font-family: 'Bebas Neue', sans-serif; font-weight: 400; font-size: 17px; letter-spacing: .5px; color: var(--gold); } .whybox p { margin: 4px 0 0; }
 .bars.three { grid-template-columns: max-content 1fr 24px; } .bars .bn { text-align: right; }
+
+/* columns showing opponent-adjusted values */
+th.adjh { color: var(--gold); }

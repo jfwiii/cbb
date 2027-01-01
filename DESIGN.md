@@ -493,7 +493,7 @@ Items raised during the build and deliberately left for later. Each has its evid
 - **Tip times, the rest.** School addresses and page reading fixed Dec 31 (`reports/phase5/tip-times-and-d3-regions.md`). What's left: schools that refuse automated requests (left alone) and a handful on PrestoSports or without a working address.
 - **2024-25 play-by-play.** Parse the older feed's "lineup change" events (lineups) if a backtest needs that season.
 - **D3 regions, yearly check.** In the region filters since Dec 31 (`region` in `data/conferences.csv`; `data/team_regions.csv` for the UAA, C2C and independents). Recheck against the 2026-27 prechampionship manual when it's posted, about February. No region strength table: D3 bids aren't tied to regions.
-- **Opponent-adjusted player stats.** Tested offline Dec 31 (`reports/phase5/opponent-adjusted.md`): worth doing for ORtg, TS%, eFG%, FT rate and points; not for 3P%, 2P%, rim, mid-range, FT% or TOV%. Rebound, assist, steal and block rates improve but barely move. BPM already accounts for schedule. Unadjusted stats stay the default, with a toggle (owner, Dec 31). Not built.
+- **Opponent-adjusted player stats.** On the Players pages since Dec 31 as "Adjust for opponents", off by default, all divisions: PPG, ORtg, TS%, eFG% and FTr (`reports/phase5/opponent-adjusted.md`). Retest after the season with 2026-27 added; eFG% is borderline.
 
 ## Open questions
 

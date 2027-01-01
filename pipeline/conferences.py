@@ -14,6 +14,7 @@ from pathlib import Path
 import numpy as np
 
 from . import bids, conf_tourney, config
+from .opp_adjust import season as opponent_adjusted
 from .names import conf_mid, conf_name, conf_region, conf_short, team_region, team_towns
 from .ratings import MODEL_VERSION, load_fit
 from .season_sim import SIMS
@@ -193,6 +194,8 @@ def build(conn, site: Path, sid: int, factor_result: dict, players: dict, sims: 
         # Everyone who played is exported; the page applies the 40%-of-minutes and
         # shooting-attempt minimums (both on by default, both can be switched off).
         board = []
+        # "Adjust for opponents": the five stats where it predicts better (opp_adjust.py)
+        adj = opponent_adjusted(conn, sid, div)
         for t in cur:
             plist = players.get(t, [])
             tg = max((p["g"] or 0 for p in plist), default=0)  # team games so far
@@ -222,7 +225,9 @@ def build(conn, site: Path, sid: int, factor_result: dict, players: dict, sims: 
                     "rim_a": p.get("rim_a"), "rim_m": p.get("rim_m"),
                     "bpm": r1(p.get("bpm")), "obpm": r1(p.get("obpm")), "dbpm": r1(p.get("dbpm")),
                     "on_ortg": r1(p.get("on_ortg")), "on_drtg": r1(p.get("on_drtg")),
-                    "on_net": r1(p.get("on_net")), "on_poss": p.get("on_poss")})
+                    "on_net": r1(p.get("on_net")), "on_poss": p.get("on_poss"),
+                    "adj": {k: r1(v / easy) for k, easy in adj.get((p["player_id"], t), {}).items()
+                            if (v := p["pts"] / g if k == "ppg" else p[k]) is not None}})
         _w(site / f"players/{div}.json", {"season": sid, "div": div, "asof": ds,
                                           "min_pct": LEADER_MIN_PCT, "players": board})
         n_q = sum(1 for b in board if b["min_pct"] >= LEADER_MIN_PCT)

@@ -1,4 +1,7 @@
-"""Opponent-adjusted player stats: offline test (not on the site). reports/phase5/opponent-adjusted.md
+"""Opponent-adjusted player stats. reports/phase5/opponent-adjusted.md
+
+`season` makes the Players page's "Adjust for opponents" values, for the five stats where the
+offline test found the adjustment worthwhile. The test:
 
     python -m pipeline.opp_adjust test --db cbb.sqlite --out results.json
 
@@ -53,11 +56,36 @@ def player_rate(k, p, t, o, s):
     return (p[ON_COURT[k]], s * d) if k in ON_COURT else (n, d)
 
 
-def load(conn, sid, div):
+OUTSIDE = ("d1", "d2", "d3", "other")       # opponents from elsewhere: one shared "team" per level
+
+
+def outside_games(conn, sid, div):
+    """Validated games against other divisions and non-NCAA teams, as rows like factors.team_games;
+    the opponent is its level: -1 for D1 to -4 for non-NCAA."""
+    from .factors import STAT_KEYS
+    rows = []
+    for r in conn.execute(
+            f"""SELECT g.game_id, g.date, g.home_id, COALESCE(g.neutral,0), b.team_id, ob.division,
+                   {','.join('b.' + k for k in STAT_KEYS)}, {','.join('o.' + k for k in STAT_KEYS)}
+                FROM team_game_box b JOIN team_game_box o ON o.game_id=b.game_id AND o.team_id=b.opp_id
+                JOIN games g ON g.game_id=b.game_id
+                JOIN game_quality q ON q.game_id=g.game_id AND q.ok_for_ratings=1
+                JOIN team_seasons tb ON tb.team_id=b.team_id AND tb.season_id=g.season_id
+                LEFT JOIN team_seasons ob ON ob.team_id=b.opp_id AND ob.season_id=g.season_id
+                WHERE g.season_id=? AND tb.division=? AND COALESCE(ob.division,'')<>?""", (sid, div, div)):
+        lvl, n = r[5] if r[5] in OUTSIDE else "other", len(STAT_KEYS)
+        rows.append({"game_id": r[0], "date": r[1], "team": r[4], "opp": -1 - OUTSIDE.index(lvl),
+                     "venue": 0 if r[3] else (1 if r[2] == r[4] else -1),
+                     "o": dict(zip(STAT_KEYS, (x or 0 for x in tuple(r)[6:6 + n]))),
+                     "d": dict(zip(STAT_KEYS, (x or 0 for x in tuple(r)[6 + n:])))})
+    return rows
+
+
+def load(conn, sid, div, outside=False):
     """Column arrays for a division-season: team-games (both sides) and player-games pointing at them."""
     from .factors import team_games
     conn.row_factory = sqlite3.Row
-    rows = team_games(conn, sid, div)
+    rows = team_games(conn, sid, div) + (outside_games(conn, sid, div) if outside else [])
     mins = {(r[0], r[1]): r[2] or 40 for r in conn.execute(
         "SELECT b.game_id,b.team_id,b.minutes FROM team_game_box b JOIN games g USING(game_id) WHERE g.season_id=?", (sid,))}
     zt = {(r[0], r[1]): tuple(r)[2:] for r in conn.execute(
@@ -67,10 +95,10 @@ def load(conn, sid, div):
     O = {k: np.array([r["d"][k] for r in rows], float) for k in rows[0]["o"]}
     for i, z in enumerate(ZONES):
         T[z] = np.array([(zt.get((r["game_id"], r["team"])) or (0,) * 4)[i] or 0 for r in rows], float)
-    teams = sorted({r["team"] for r in rows})
+    teams = sorted({r["team"] for r in rows}) + ([-1, -2, -3, -4] if outside else [])
     ix = {t: i for i, t in enumerate(teams)}
     G = {"team": np.array([ix[r["team"]] for r in rows]), "opp": np.array([ix[r["opp"]] for r in rows]),
-         "venue": np.array([r["venue"] for r in rows], float),
+         "free": 4 if outside else 0, "venue": np.array([r["venue"] for r in rows], float),
          "min": np.array([mins[(r["game_id"], r["team"])] for r in rows], float),
          "half": np.array([0 if f"{sid - 1}-08" <= r["date"] < f"{sid}-{SPLIT}" else 1 for r in rows])}
     at = {(r["game_id"], r["team"]): i for i, r in enumerate(rows)}
@@ -110,7 +138,7 @@ def effects(num, den, G, n, iters=40):
     ok = den > 0
     y, w = num[ok] / den[ok], den[ok]
     a, b, v = G["team"][ok], G["opp"][ok], G["venue"][ok]
-    m = 2 + 2 * n
+    m, free = 2 + 2 * n, G.get("free", 0)         # the last `free` opponents aren't shrunk
     idx = np.stack([np.zeros(len(y), int), np.ones(len(y), int), 2 + a, 2 + n + b], 1)
     val = np.stack([np.ones(len(y)), v, np.ones(len(y)), np.ones(len(y))], 1)
     A, rhs = np.zeros((m, m)), np.zeros(m)
@@ -118,26 +146,31 @@ def effects(num, den, G, n, iters=40):
         np.add.at(rhs, idx[:, i], w * val[:, i] * y)
         for j in range(4):
             np.add.at(A, (idx[:, i], idx[:, j]), w * val[:, i] * val[:, j])
+    A[1, 1] += 1e-9 * A[0, 0]            # solvable even if every game is at a neutral site
     mu0 = np.average(y, weights=w)
     tot = np.sum(w * (y - mu0) ** 2) / len(y)
+    tot = max(tot, 1e-9)
+    low = 1e-5 * tot / w.mean()          # floors keep the matrix solvable when an effect is nil
     se, st, so = tot, tot / w.mean() / 5, tot / w.mean() / 10
-    S = [slice(2, 2 + n), slice(2 + n, m)]
+    S = [slice(2, 2 + n - free), slice(2 + n, m - free)]
+    pen = np.ones(n)
+    pen[n - free:] = 1e-9
     for _ in range(iters):
         R = A / se
         R[np.arange(2, 2 + n), np.arange(2, 2 + n)] += 1 / st
-        R[np.arange(2 + n, m), np.arange(2 + n, m)] += 1 / so
+        R[np.arange(2 + n, m), np.arange(2 + n, m)] += pen / so
         C = np.linalg.inv(R)
         x = C @ (rhs / se)
-        st2 = (x[S[0]] @ x[S[0]] + np.trace(C[S[0], S[0]])) / n
-        so2 = (x[S[1]] @ x[S[1]] + np.trace(C[S[1], S[1]])) / n
+        st2 = (x[S[0]] @ x[S[0]] + np.trace(C[S[0], S[0]])) / (n - free)
+        so2 = (x[S[1]] @ x[S[1]] + np.trace(C[S[1], S[1]])) / (n - free)
         res = y - (val * x[idx]).sum(1)
         se2 = (np.sum(w * res ** 2) + np.sum(A * C)) / len(y)
         done = abs(so2 - so) < 1e-3 * so and abs(st2 - st) < 1e-3 * st
-        se, st, so = se2, max(st2, 1e-12), max(so2, 1e-12)
+        se, st, so = max(se2, 1e-4 * tot), max(st2, low), max(so2, low)
         if done:
             break
     rel = 1 - np.mean(np.diag(C)[S[1]]) / so
-    return x[0], x[1], x[S[1]], {"opp_sd": float(so ** .5), "team_sd": float(st ** .5),
+    return x[0], x[1], x[2 + n:m], {"opp_sd": float(so ** .5), "team_sd": float(st ** .5),
                                  "opp_rel": float(rel), "home": float(x[1]), "mu": float(x[0])}
 
 
@@ -181,7 +214,7 @@ def halves(data):
             g = G["half"] == h
             if td[g].sum() == 0:
                 break
-            mu, hm, d, diag = effects(tn[g], td[g], {a: b[g] for a, b in G.items()}, n)
+            mu, hm, d, diag = effects(tn[g], td[g], {a: b if a == "free" else b[g] for a, b in G.items()}, n)
             r[h] = (1 + (d[G["opp"]] + hm * G["venue"]) / mu, 1 + d[G["opp"]] / mu, diag)
         if len(r) < 2:
             continue
@@ -199,6 +232,7 @@ def halves(data):
             q[f"adj{h + 1}"] = raw * D / np.where(M > 0, M, np.nan)
         ok = keep & (q["den1"] > 0) & (q["den2"] > 0) & np.isfinite(q["raw1"] + q["raw2"] + q["adj1"] + q["adj2"])
         q.update({a: b[ok] for a, b in q.items() if a != "diag"})
+        q["key"] = np.where(ok)[0]
         q["guard"], q["cl"] = meta["guard"][ok], meta["pteam"][ok]
         out[k] = q
     return out
@@ -255,6 +289,30 @@ def judge(parts, seed=1, boot=400):
                     "gain_hi": float(np.quantile(gain, .95)),
                     "slope": float(cy.sum() / cx.sum()), "slope_se": float(sl.std())}
     return res
+
+
+def season(conn, sid: int, div: str) -> dict[tuple[int, int], dict]:
+    """{(player_id, team_id): {ppg, ortg, ts, efg, ftr: how easy his schedule made it}}. Divide the
+    unadjusted stat by it to adjust. Games outside the division count at face value (1), which
+    predicted better than dropping them or rating the outside levels."""
+    from .factors import team_games
+    conn.row_factory = sqlite3.Row
+    if len(team_games(conn, sid, div)) < 200:      # the first few days: too little to go on
+        return {}
+    G, T, O, P, meta = load(conn, sid, div, outside=True)
+    n, npl, tg = len(meta["teams"]), len(meta["keys"]), P["tg"]
+    share = P["min"] / G["min"][tg] * ((T["poss"] + O["poss"]) / 2)[tg]
+    weight = {"ppg": ("Pts/100", share), "ortg": ("Pts/100", P["fga"] + .475 * P["fta"] + P["tov"]),
+              **{key: (k, TEAM[k](P, None)[1]) for key, k in (("ts", "TS%"), ("efg", "eFG%"), ("ftr", "FT rate"))}}
+    fits, out = {}, {}
+    for key, (k, w) in weight.items():
+        if k not in fits:
+            mu, home, d, _ = effects(*TEAM[k](T, O), G, n)
+            fits[k] = np.where(G["opp"] >= n - G["free"], 1, 1 + (d[G["opp"]] + home * G["venue"]) / mu)
+        tot = np.bincount(P["id"], w, npl)
+        out[key] = np.bincount(P["id"], w * fits[k][tg], npl) / np.where(tot > 0, tot, np.nan)
+    return {key: {k: float(v[i]) for k, v in out.items() if np.isfinite(v[i])}
+            for i, key in enumerate(meta["keys"])}
 
 
 def _one(a):
