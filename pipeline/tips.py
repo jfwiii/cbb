@@ -6,14 +6,13 @@ publish their schedule on Sidearm or PrestoSports sites (data/team_sites.csv, fr
 school pages). This module fetches the home team's schedule page and, where it names a
 different time for the same game, the school's time wins.
 
-    python -m pipeline.tips sample --teams harding,... --out DIR   # save raw pages (development)
+    python -m pipeline.tips sample --teams harding,new=host1|host2   # test addresses
 """
 from __future__ import annotations
 
 import argparse
 import csv
 import sys
-import time
 import urllib.error
 import urllib.request
 from pathlib import Path
@@ -217,45 +216,53 @@ def cmd_check(args) -> int:
     return 0
 
 
-def describe(slug: str, body: str) -> None:
-    """Print what a schedule page offers (development aid: artifacts aren't reachable)."""
-    import json
+def probe_site(slug: str, hosts: list[str], sid: int) -> list[str]:
+    """What each candidate address returns, as log lines: the games it lists (to compare with
+    ours before trusting an address) and, without schedule data, a few cleaned-up game cards."""
+    import html
     import re
-    blocks = re.findall(r'<script[^>]*application/ld\+json[^>]*>(.*?)</script>', body, re.S)
-    print(f"  {slug}: {len(blocks)} ld+json blocks")
-    shown = 0
-    for b in blocks:
-        try:
-            d = json.loads(b)
-        except ValueError:
-            print("   (unparseable ld+json)", b[:200].replace("\n", " "))
+    lines = []
+    for host in hosts:
+        codes = []
+        for plat, url in schedule_urls(host, sid):
+            code, body = fetch(url)
+            codes.append(f"{code}/{len(body)}")
+            if code in (0, 403):
+                break
+            if code != 200 or len(body) <= 5000:
+                continue
+            title = re.search(r"<title[^>]*>(.*?)</title>", body, re.S)
+            title = html.unescape(re.sub(r"\s+", " ", title.group(1))).strip()[:90] if title else ""
+            ev = parse_events(body)
+            lines.append(f"PROBE {slug} {host} {plat} ok n={len(ev)} title={title!r} "
+                         + " ".join(f"{e['date'][2:]}{'H' if e['home'] else 'A'}{e['time'] or '-'}" for e in ev))
+            if ev:
+                return lines
+            cards = body.split('data-test-id="s-game-card-standard__root')[1:]
+            for c in [c for c in cards if "team-score" not in c][:2]:
+                c = re.sub(r'\s(class|style|data-v-\w+|src|srcset|d|href)(="[^"]*")?', "", c[:60000])
+                lines.append("CARD " + re.sub(r"<!--.*?-->|\s+", " ", c)[:2500])
+            if not cards:
+                lines.append("TEXT " + re.sub(r"\s+", " ", re.sub(r"<(script|style).*?</\1>|<[^>]+>", " ",
+                                                                 body, flags=re.S))[:300])
+        else:
+            lines.append(f"PROBE {slug} {host} no-events {' '.join(codes)}")
             continue
-        items = d if isinstance(d, list) else d.get("@graph", [d]) if isinstance(d, dict) else []
-        for it in items:
-            if isinstance(it, dict) and "Event" in str(it.get("@type")) and shown < 3:
-                print("   EVENT", json.dumps(it)[:700])
-                shown += 1
-    for m in list(re.finditer(r"schedule-game-time|game-time|data-game-time", body))[:2]:
-        print("   HTML", re.sub(r"\s+", " ", body[max(0, m.start() - 300):m.start() + 400]))
+        lines.append(f"PROBE {slug} {host} stopped {' '.join(codes)}")
+    return lines
 
 
 def cmd_sample(args) -> int:
+    """--teams slug,slug=host|host,...: try the listed address, or the candidates given."""
+    import concurrent.futures as cf
     sites = team_sites()
-    out = Path(args.out)
-    out.mkdir(parents=True, exist_ok=True)
-    for slug in args.teams.split(","):
-        site = sites.get(slug)
-        if not site:
-            print(f"{slug}: no site")
-            continue
-        for plat, url in schedule_urls(site, args.season):
-            code, body = fetch(url)
-            print(f"{slug}: {code} {len(body):>8} {url}")
-            if code == 200 and len(body) > 5000:
-                (out / f"{slug}--{plat}.html").write_text(body)
-                describe(slug, body)
-                break
-            time.sleep(0.5)
+    jobs = []
+    for item in args.teams.split(","):
+        slug, _, hosts = item.strip().partition("=")
+        jobs.append((slug, hosts.split("|") if hosts else [sites[slug]] if slug in sites else []))
+    with cf.ThreadPoolExecutor(8) as ex:
+        for lines in ex.map(lambda j: probe_site(j[0], j[1], args.season), jobs):
+            print("\n".join(lines))
     return 0
 
 
@@ -265,7 +272,6 @@ def main(argv=None) -> int:
     p = sub.add_parser("sample")
     p.add_argument("--teams", required=True)
     p.add_argument("--season", type=int, default=2027)
-    p.add_argument("--out", default="work/tips")
     p.set_defaults(fn=cmd_sample)
     p = sub.add_parser("check")
     p.add_argument("--db", default="work/cbb.sqlite")

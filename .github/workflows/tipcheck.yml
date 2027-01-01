@@ -1,5 +1,5 @@
 # D2/D3 tip times, development and spot checks. Read-only: nothing is saved or published.
-#   sample: fetch the listed teams' schedule pages and describe them in the log
+#   sample: fetch the listed teams' schedule pages (or candidate addresses) and log the games found
 #   check:  compare upcoming D2/D3 home games with schools' pages (dry run) and log differences
 name: tipcheck
 
@@ -11,7 +11,7 @@ on:
         options: [check, sample]
         default: check
       teams:
-        description: "sample: comma-separated team slugs"
+        description: "sample: comma-separated slugs, or slug=host|host to test addresses"
         type: string
         default: "harding,christian-bros"
       days:
@@ -28,6 +28,7 @@ jobs:
     timeout-minutes: 30
     env:
       GH_TOKEN: ${{ github.token }}
+      TEAMS: ${{ inputs.teams }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
@@ -36,7 +37,7 @@ jobs:
           cache: pip
       - run: pip install -r requirements.txt
       - if: inputs.mode == 'sample'
-        run: python -m pipeline.tips sample --teams "${{ inputs.teams }}" --out work/tips
+        run: python -m pipeline.tips sample --teams "$TEAMS"
       - if: inputs.mode == 'check'
         run: |
           mkdir -p work
