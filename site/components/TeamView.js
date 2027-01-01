@@ -350,7 +350,7 @@ function Schedule({ d }) {
   const [view, setView] = useState("all");
   const today = todayET();
   // Past: finished, or dated before today (postponed and canceled games included)
-  const past = (g) => over(g) || g.date < today;
+  const past = (g) => over(g) || (g.date < today && g.live?.state !== "live");
   const rows = d.schedule.filter((g) => view === "all" || (view === "past") === past(g));
   const csv = () => rows.map((g) => [g.date, g.site, g.opp.name, g.status, g.pts, g.opp_pts, g.pred_margin, g.margin, g.win_prob,
     g.factors?.off.efg, g.factors?.off.tov, g.factors?.off.orb, g.factors?.off.ftr, g.factors?.def.efg, g.factors?.def.tov, g.factors?.def.orb, g.factors?.def.ftr]);

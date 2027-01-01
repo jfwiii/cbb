@@ -1,5 +1,7 @@
 "use client";
 import { useEffect, useState } from "react";
+import { tipTBA } from "./clock.mjs";
+export * from "./clock.mjs";
 
 /** Nightly data lives on GitHub Pages; configurable for local testing. */
 export const DATA_BASE = (process.env.NEXT_PUBLIC_DATA_BASE || "https://jfwiii.github.io/cbb").replace(/\/$/, "");
@@ -40,42 +42,9 @@ export const signed = (x, d = 1) => (x == null ? "—" : (x > 0 ? "+" : "") + Nu
 export const odds = (x) => (x == null ? "—" : x > 0 && x < 0.01 ? "<1%" : x < 1 && x > 0.99 ? ">99%" : pct0(x));
 export const pct0 = (x) => (x == null ? "—" : `${Math.round(100 * x)}%`);
 
-export function todayET() {
-  const s = new Date().toLocaleDateString("en-CA", { timeZone: "America/New_York" });
-  return s; // YYYY-MM-DD
-}
-export function addDays(iso, n) {
-  const d = new Date(iso + "T12:00:00Z");
-  d.setUTCDate(d.getUTCDate() + n);
-  return d.toISOString().slice(0, 10);
-}
 export function fmtDate(iso, opts = { weekday: "short", month: "short", day: "numeric" }) {
   return new Date(iso + "T12:00:00Z").toLocaleDateString("en-US", { timeZone: "UTC", ...opts });
 }
-/** ncaa.com lists a tip it doesn't know yet as midnight in the home team's zone (12-5 AM ET) at
- *  the start of the game's date. The pipeline dates real late-night games, like Hawaii's 7 PM
- *  home tips, to the evening before, so their ET tip falls on the day after the game's date. */
-export function tipTBA(utc, date) {
-  if (!utc) return true;
-  if (!date) return false;
-  const p = Object.fromEntries(new Intl.DateTimeFormat("en-CA", { timeZone: "America/New_York",
-    year: "numeric", month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit", hourCycle: "h23" })
-    .formatToParts(new Date(utc)).map((x) => [x.type, x.value]));
-  return `${p.year}-${p.month}-${p.day}` === date && Number(p.hour) < 6;
-}
-
-/** Whether a game is probably being played right now, from its tip time alone (no live
- *  feed): tipped, and less than a typical game length plus a margin for a late tip or
- *  overtime has passed. */
-export const GAME_MINUTES = { d1: 135, d2: 120, d3: 120 };
-export function onNow(g, date, now = Date.now()) {
-  if (g.status === "final" || g.status === "postponed" || g.status === "canceled") return false;
-  if (tipTBA(g.tip, date)) return false;
-  const t = Date.parse(g.tip);
-  const div = [g.home?.div, g.away?.div].includes("d1") ? "d1" : "d2";
-  return now >= t && now < t + GAME_MINUTES[div] * 60000;
-}
-
 export function tipET(utc, date) {
   if (!utc || tipTBA(utc, date)) return "TBA";
   return new Date(utc).toLocaleTimeString("en-US", { timeZone: "America/New_York", hour: "numeric", minute: "2-digit" }) + " ET";

@@ -1,11 +1,11 @@
 "use client";
 import { useEffect, useMemo, useRef, useState } from "react";
-import { addDays, pct0, tipTBA, todayET, useData } from "@/lib/data";
+import { LONGEST, addDays, hourET, pct0, tipTBA, todayET, useData } from "@/lib/data";
 import { project, winProb } from "@/lib/excite.mjs";
 import { mergeFeed } from "@/lib/feed.mjs";
 
 const URL_ = process.env.NEXT_PUBLIC_LIVE_URL || "/api/live";
-const MIN = 60000, POLL = MIN, IDLE = 15 * MIN, STUCK = 5 * 60 * MIN, EARLY = 10 * MIN;
+const MIN = 60000, POLL = MIN, IDLE = 15 * MIN, STUCK = LONGEST, EARLY = 10 * MIN;
 const DONE = ["final", "postponed", "canceled"];
 
 /** How long to wait between reads: a minute while a listed game is on or about to start, 15
@@ -79,8 +79,7 @@ export function liveOdds(g, L) {
 
 /** Whether the feed can cover a game dated `date`: today, or last night until 6 AM ET. */
 export function feedCovers(date, now = Date.now()) {
-  const h = Number(new Date(now).toLocaleString("en-US", { timeZone: "America/New_York", hour: "numeric", hourCycle: "h23" })) % 24;
-  return date === todayET() || (h < 6 && date === addDays(todayET(), -1));
+  return date === todayET(now) || (hourET(now) < 6 && date === addDays(todayET(now), -1));
 }
 
 /** {game id: live line} for a list of games, for pages about one game or team. Reads the feed

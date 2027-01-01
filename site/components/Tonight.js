@@ -2,7 +2,7 @@
 import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
-import { addDays, byRegion, fmtDate, onNow, pct0, tipET, todayET, useData } from "@/lib/data";
+import { addDays, byRegion, fmtDate, lastNight, onNow, pct0, stillOn, tipET, todayET, useData } from "@/lib/data";
 import { feedCovers, liveLine, liveOdds, useLive, useLiveExcitement } from "@/lib/live";
 import { ConfName, DivPill, Loading, Tags, TeamLink, QUALITY_T, playedQuality } from "@/components/ui";
 import Why from "@/components/Why";
@@ -125,35 +125,56 @@ function WatchCard({ g, date, live, line }) {
 export default function Tonight() {
   const params = useSearchParams();
   const router = useRouter();
-  const date = params.get("date") || todayET();
+  const asked = params.get("date");
   const [div, setDiv] = useState("all");
   const [minScore, setMin] = useState(0);
   const [now, setNow] = useState(() => Date.now());
   useEffect(() => { const i = setInterval(() => setNow(Date.now()), 60000); return () => clearInterval(i); }, []);
-  const isToday = date === todayET();
+  // The day the page opens on: today in ET, but after midnight still last night until its last
+  // game ends (5 AM at the latest). A page already showing last night stays there until then, so
+  // it doesn't jump to a new day the moment a game ends. null while finding out.
+  const today = todayET(now), late = lastNight(now);
+  const [held, setHeld] = useState(null);
+  const slateDay = !late ? today : held === late || held === today ? held : null;
+  const date = asked || slateDay || late;
   const [live, setLive] = useState(false);
-  const state = useData(`tonight/${date}.json`);
-  // After midnight ET, last night's late games can still be on: read yesterday's slate too.
-  const etHour = Number(new Date(now).toLocaleString("en-US", { timeZone: "America/New_York", hour: "numeric", hour12: false })) % 24;
-  const prev = useData(isToday && etHour < 4 ? `tonight/${addDays(date, -1)}.json` : null);
+  const got = useData(`tonight/${date}.json`);
+  const state = got.data && got.data.date !== date ? { data: null, error: null, loading: true } : got;
   const current = feedCovers(date, now);
-  const feed = useLive(useMemo(() => (current ? [prev.data, state.data].flatMap((d) => (d?.games || []).map((g) => ({ ...g, _date: d.date }))) : []),
-    [current, prev.data, state.data]), now);
-  const go = (d) => router.push(d === todayET() ? "/" : `/?date=${d}`);
+  const feed = useLive(useMemo(() => (current ? (state.data?.games || []).map((g) => ({ ...g, _date: date })) : []),
+    [current, state.data, date]), now);
+  const deciding = !asked && !slateDay;
+  const [waited, setWaited] = useState(false);
+  useEffect(() => {
+    setWaited(false);
+    if (!deciding || !state.data) return undefined;
+    const i = setTimeout(() => setWaited(true), 5000);
+    return () => clearTimeout(i);
+  }, [deciding, state.data]);
+  useEffect(() => {
+    if (asked) setHeld(null);
+    else if (slateDay) setHeld(slateDay);
+    else if (state.error) setHeld(today);
+    else if (state.data) {
+      const on = stillOn(state.data, feed, now, waited);
+      if (on != null) setHeld(on ? late : today);
+    }
+  }, [asked, slateDay, state.data, state.error, feed, now, waited, today, late]);
+  const go = (d) => router.push(d === slateDay ? "/" : `/?date=${d}`);
 
   return (
     <>
       <div className="sh">
-        <div className="st">{date === todayET() ? "Today's Games" : "Games"}</div>
+        <div className="st">{!asked || asked === slateDay ? "Today's Games" : "Games"}</div>
         <div className="sd">Ranked by <Link href="/methodology/">Watch Score</Link></div>
       </div>
       <div className="datenav">
         <button className="fb" onClick={() => go(addDays(date, -1))}>◀ Prev</button>
-        <span className="day">{fmtDate(date, { weekday: "long", month: "short", day: "numeric" })}</span>
+        <span className="day">{deciding ? "\u00a0" : fmtDate(date, { weekday: "long", month: "short", day: "numeric" })}</span>
         <button className="fb" onClick={() => go(addDays(date, 1))}>Next ▶</button>
-        {date !== todayET() ? <button className="fb" onClick={() => go(todayET())}>Today</button> : null}
+        {asked && asked !== slateDay ? <button className="fb" onClick={() => router.push("/")}>Today</button> : null}
         <span className="spacer" />
-        {isToday ? <button className={`fb ${live ? "on" : ""}`} onClick={() => setLive(!live)} title="Games being played right now">● On now</button> : null}
+        {current ? <button className={`fb ${live ? "on" : ""}`} onClick={() => setLive(!live)} title="Games being played right now">● On now</button> : null}
         <div className="fbtns">
           {["all", "d1", "d2", "d3"].map((d) => (
             <button key={d} className={`fb ${div === d ? "on" : ""}`} onClick={() => setDiv(d)}>{d === "all" ? "ALL" : d.toUpperCase()}</button>
@@ -164,14 +185,14 @@ export default function Tonight() {
           <input type="range" min="0" max="80" step="5" value={minScore} onChange={(e) => setMin(+e.target.value)} />
         </label>
       </div>
-      <Loading state={state.error ? { ...state, error: { message: "No slate published for this date yet (the slate covers 3 days back to 7 days ahead)" } } : state}>
-        {(data) => <Slate data={data} prev={prev.data} div={div} minScore={minScore} live={isToday && live} now={now} feed={feed} />}
+      <Loading state={deciding ? { data: null, error: null, loading: true } : state.error ? { ...state, error: { message: "No slate published for this date yet (the slate covers 3 days back to 7 days ahead)" } } : state}>
+        {(data) => <Slate data={data} div={div} minScore={minScore} live={current && live} now={now} feed={feed} />}
       </Loading>
     </>
   );
 }
 
-function Slate({ data, prev, div, minScore, live, now, feed }) {
+function Slate({ data, div, minScore, live, now, feed }) {
   const [conf, setConf] = useState("");
   const [region, setRegion] = useState("");
   useEffect(() => { setConf(""); setRegion(""); }, [div]);
@@ -184,16 +205,14 @@ function Slate({ data, prev, div, minScore, live, now, feed }) {
     return [...m.entries()].sort((a, b) => a[1].localeCompare(b[1]));
   }, [sides, region]);
   const match = (s) => s.div === div && (!region || s.region === region) && (!conf || s.conf === conf);
-  const all = useMemo(() => {
-    const tag = (d) => d ? d.games.map((g) => ({ ...g, _date: d.date }))
-      .map((g) => { const line = liveLine(feed, g, g._date, now); return { ...g, _line: line, _live: line ? line.state === "live" : onNow(g, g._date, now) }; }) : [];
-    return [...tag(prev), ...tag(data)];
-  }, [data, prev, now, feed]);
+  const all = useMemo(() => data.games.map((g) => {
+    const line = liveLine(feed, g, data.date, now);
+    return { ...g, _date: data.date, _line: line, _live: line ? line.state === "live" : onNow(g, data.date, now) };
+  }), [data, now, feed]);
   const inDiv = (g) => (div === "all" || g.home.div === div || g.away.div === div) &&
     (div === "all" || (!region && !conf) || match(g.home) || match(g.away)) && (minScore === 0 || (g.watch ?? -1) >= minScore);
   const games = useMemo(() => all.filter((g) =>
-    (!live || g._live) && (live || g._date === data.date || g._line?.close) && inDiv(g)), [all, data, live, div, minScore, region, conf]);
-  // after midnight, last night's late games count too
+    (!live || g._live) && inDiv(g)), [all, live, div, minScore, region, conf]);
   const hot = all.filter((g) => g._line?.close && inDiv(g));
   return (
     <>
