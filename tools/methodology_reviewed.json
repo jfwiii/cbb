@@ -1,18 +1,10 @@
 {
- "Picking winners": {
-  "page": "daf6dc3c75b5",
-  "reports/phase3/backtest.md": "24bf2959fd61"
- },
- "Predicted margins": {
-  "page": "f8b583027d3e",
-  "reports/phase3/backtest.md": "24bf2959fd61"
- },
- "Win percentages": {
-  "page": "6298fd431ab5",
+ "How accurate is it?": {
+  "page": "f2d9aa3fb072",
   "reports/phase3/backtest.md": "24bf2959fd61"
  },
  "Team ratings": {
-  "page": "7b7beedbc9c6",
+  "page": "81e40eb75dfc",
   "pipeline/ratings.py:fit,division_games,_solve": "43aa22362ffc"
  },
  "Luck and schedule": {
@@ -97,7 +89,7 @@
   "reports/phase5/live-excitement.md": "2e0b203820d8"
  },
  "BPM": {
-  "page": "3f55e1f436dd",
+  "page": "e95c7e744501",
   "pipeline/bpm.py": "bd4ea245952b"
  },
  "ORtg, usage and TS%": {

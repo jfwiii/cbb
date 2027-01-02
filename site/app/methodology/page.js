@@ -7,22 +7,17 @@ const Rows = ({ rows }) => (
   <table className="mtab"><tbody>{rows.map(([a, b]) => <tr key={a}><th scope="row">{a}</th><td>{b}</td></tr>)}</tbody></table>
 );
 
-// [section, id, [[title, lead sentence, details, id]], note]; with a note, the cards' titles aren't shown
+// [section, id, [[title, lead sentence, details, id]]]
 const SECTIONS = [
-  ["How accurate is it?", "accuracy", [
-    ["Picking winners", "We picked the winner in 72% of games last season.",
-      <p>Always taking the home team would have gotten 60%, and going by the previous season&apos;s final ratings, 67%.</p>],
-    ["Predicted margins", "Our predicted margin was off by about 9 points on average.",
-      <p>That sounds like a lot, but college games swing widely. Always predicting a typical home win would have missed by 12.</p>],
-    ["Win percentages", "Our percentages mean what they say.",
-      <p>Teams we gave a 70–80% chance won about 74% of the time. So roughly one in four of those favorites lost, as expected.</p>],
-  ], "Based on 14,724 games across all three divisions in 2025–26, each predicted using only earlier games."],
   ["Ratings & Predictions", "ratings", [
-    ["Team ratings", "How many points better or worse than an average team in its division, per 100 possessions.",
+    ["Team ratings", "Ratings numerically represent the number of points that a team is better or worse than an average team in its division, per 100 possessions.",
       <><p>Each rating accounts for who a team played and where. The three divisions are rated separately, and games against other divisions count toward records only. Every rating has a margin of error: hover over or tap a team&apos;s rank to see its likely range.</p>
         <Rows rows={[["Margin", "Off minus Def: the overall rating"], ["Off", "Points scored per 100 possessions"], ["Def", "Points allowed per 100 (lower is better)"], ["Tempo", "Possessions per 40 minutes"]]} />
         <p>All four are against an average opponent on a neutral floor. Some pages call them AdjEM, AdjO, AdjD and AdjT.</p>
         <p><b>What&apos;s a good Margin?</b> An average team is 0. The best tenth of a division starts in the low 20s in D1, the mid-teens in D2 and the high teens in D3. Compare teams only within a division.</p></>],
+    ["How accurate is it?", "We picked the winner in 72% of games last season.",
+      <><Rows rows={[["Picking winners", "Always taking the home team would have gotten 60%, and going by the previous season's final ratings, 67%."], ["Predicted margins", "Off by about 9 points on average. College games swing widely: always predicting a typical home win would have missed by 12."], ["Win percentages", "Teams we gave a 70–80% chance won about 74% of the time. So roughly one in four of those favorites lost, as expected."]]} />
+        <p>Based on 14,724 games across all three divisions in 2025–26, each predicted using only earlier games.</p></>, "accuracy"],
     ["Luck and schedule", "Three columns on the Ratings table that put a team's record in context.",
       <Rows rows={[["Luck", "Wins above or below what our predictions expected. A high number usually means close or surprising wins."], ["SOS", "Strength of schedule: the average Margin of the division opponents it has played. Higher is tougher."], ["NCSOS", "The same, for nonconference opponents only"]]} />],
     ["Last season's role", "Early on, a rating leans on last season. Its own games take over as they add up.",
@@ -76,7 +71,7 @@ const SECTIONS = [
   ]],
   ["Players", "players", [
     ["BPM", "Box plus-minus: how many points per 100 possessions a player adds over an average player.",
-      <p>Each thing in the box score is worth what it has meant to winning (a made 3 is +1.7, a turnover −1.0), compared with other players at his position. Each team&apos;s players are then adjusted so that together they match the team&apos;s rating. Among regulars, 0 is typical, about +6 is the best tenth and +11 or so is the best one in a hundred. It predicts next season&apos;s team strength better than ORtg and usage do. <a href="https://github.com/jfwiii/cbb/blob/main/reports/phase5/bpm.md">Read the full report</a>.</p>],
+      <p>Each number in the box score is worth what it has meant to winning (a made 3 is +1.7, a turnover −1.0), compared with other players at his position. Each team&apos;s players are then adjusted so that together they match the team&apos;s rating. Among regulars, 0 is typical, about +6 is the best tenth and +11 or so is the best one in a hundred. BPM predicts next season&apos;s team strength better than ORtg and usage do. <a href="https://github.com/jfwiii/cbb/blob/main/reports/phase5/bpm.md">Read the full report</a>.</p>],
     ["ORtg, usage and TS%", "Three common stats for how well, and how much, a player scores.",
       <Rows rows={[["ORtg", "Points he produces per 100 possessions he uses, counting assists and offensive rebounds"], ["Usg%", "Share of his team's possessions he uses while on the floor. An even share is 20%."], ["TS%", "Shooting efficiency with 3s and free throws counted"]]} />],
     ["Shot types and on-court numbers", "These come from play-by-play, and only from games where it matches the box score.",
@@ -104,13 +99,12 @@ export default function Methodology() {
     <>
       <div className="sh"><div className="st">Methodology</div><div className="sd">How the numbers on this site are made, in plain terms.</div></div>
       <nav className="mjump" aria-label="Sections">{SECTIONS.map(([t, id]) => <a key={id} className="fb" href={`#${id}`}>{t}</a>)}</nav>
-      {SECTIONS.map(([section, sid, entries, note]) => (
+      {SECTIONS.map(([section, sid, entries]) => (
         <section key={sid} id={sid} className="msec">
           <h2 className="h2">{section}</h2>
           <div className="mcards">{entries.map(([t, lead, body, id]) => (
-            <MethodCard key={t} id={id} title={t} lead={lead} fixed={!!note}>{body}</MethodCard>
+            <MethodCard key={t} id={id} title={t} lead={lead}>{body}</MethodCard>
           ))}</div>
-          {note ? <div className="legend">{note}</div> : null}
         </section>
       ))}
     </>

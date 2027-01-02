@@ -31,9 +31,7 @@ LOG = Path(__file__).with_name("methodology_reviewed.json")
 
 # Entry -> the code (or report) it describes. "file.py:a,b" means only those functions or constants.
 SOURCES = {
-    "Picking winners": ["reports/phase3/backtest.md"],
-    "Predicted margins": ["reports/phase3/backtest.md"],
-    "Win percentages": ["reports/phase3/backtest.md"],
+    "How accurate is it?": ["reports/phase3/backtest.md"],
     "Team ratings": ["pipeline/ratings.py:fit,division_games,_solve"],
     "Luck and schedule": ["pipeline/ratings.py:compute_luck_sos"],
     "Last season's role": ["pipeline/ratings.py:Params,keep_for,prior_for"],
@@ -95,12 +93,12 @@ def facts() -> list[tuple[str, str]]:
             re.findall(r"\| (\d+-\d+)% \| ([\d,]+) \| [\d.]+% \| ([\d.]+)%", backtest)}
     (n1, up), (n2, down) = bins["70-80"], bins["20-30"]                 # home favorites, and road ones
     out = [
-        ("Picking winners", f"winner in {ours[5]:.0f}% of games"),
-        ("Picking winners", f"home team would have gotten {home[5]:.0f}%"),
-        ("Picking winners", f"final ratings, {last[5]:.0f}%"),
-        ("Predicted margins", f"off by about {ours[1]:.0f} points"),
-        ("Predicted margins", f"missed by {home[1]:.0f}."),
-        ("Win percentages", f"70–80% chance won about {(n1 * up + n2 * (100 - down)) / (n1 + n2):.0f}% of the time"),
+        ("How accurate is it?", f"winner in {ours[5]:.0f}% of games"),
+        ("How accurate is it?", f"home team would have gotten {home[5]:.0f}%"),
+        ("How accurate is it?", f"final ratings, {last[5]:.0f}%"),
+        ("How accurate is it?", f"Off by about {ours[1]:.0f} points"),
+        ("How accurate is it?", f"missed by {home[1]:.0f}."),
+        ("How accurate is it?", f"70–80% chance won about {(n1 * up + n2 * (100 - down)) / (n1 + n2):.0f}% of the time"),
         ("Last season's role", f"starts from {pc(P.prior_keep)} of last season's"),
         ("Game predictions", f"shrink the gap by {pc(1 - P.conf_scale)}"),
         ("Season projection", f"{season_sim.SIMS:,} times"),
@@ -151,7 +149,7 @@ def claims() -> list[str]:
         bad.append("Home court: says the edge is the same for every team in a division")
     games = re.search(r"Tuned model \| ([\d,]+)", (ROOT / "reports/phase3/backtest.md").read_text()).group(1)
     if f"Based on {games} games" not in PAGE.read_text():
-        bad.append(f"How accurate is it: the backtest covers {games} games, and the note doesn't say so")
+        bad.append(f"How accurate is it?: the backtest covers {games} games, and the entry doesn't say so")
     d = next(x[2] for x in glossary.GLOSSARY if x[0] == "Watch")
     for n, v in (("quality", watch.W_CQ), ("style", watch.W_X), ("stakes", watch.W_S)):
         if f"{round(100 * v)}% {n}" not in d:
