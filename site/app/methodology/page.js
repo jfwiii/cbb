@@ -18,7 +18,7 @@ const SECTIONS = [
     ["Home court", "Worth roughly 2 to 3 points a game, depending on the division.",
       <p>The edge is measured from each division&apos;s own games and is the same for every team in it. Neutral-site games get none.</p>],
     ["Game predictions", "The predicted margin is the gap between the two ratings, plus home court, at the pace both teams usually play.",
-      <p>The win chance comes from how often real results stray that far from the prediction. Predictions are locked before tipoff and never changed afterward.</p>],
+      <p>In conference games we shrink the gap by 6%, because teams that know each other play a little closer than their ratings suggest. The win chance comes from how far real results tend to stray from the prediction. Predictions are locked before tipoff and never changed afterward.</p>],
     ["Four factors", "The four things that decide most games, on offense and defense.",
       <><Rows rows={[["eFG%", "Shooting, with a made 3 counting 1.5 times"], ["TOV%", "Turnovers per possession"], ["ORB%", "Share of its own misses a team rebounds"], ["FTr", "Free throws made per shot attempt"]]} />
         <p>We show each one as is and adjusted for opponents. How much each factor matters is worked out separately for each division, and that drives the &ldquo;where the margin comes from&rdquo; chart.</p></>],

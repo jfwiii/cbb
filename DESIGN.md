@@ -41,7 +41,9 @@ As of 2026-12-31. Update this list as items finish.
 3. D1 and D2 NCAA tournament pages are built (2026-12-25) and go in the navigation on January 1. Bid and top-seed chances feed Stakes (Dec 30). Matchup pages and the bracket optimizer are done. Still to do: the news scan for injuries in March (see Tournament mode).
 4. In early March, confirm when the big bracket contests lock for the 76-team field. If they lock at the opening round (March 16) instead, change `lockTime` in `site/lib/calendar.mjs`.
 5. Seeds and regions show on tournament games: Scoreboard, game pages and team schedules (`pipeline/seeds.py`, built Jan 2, 2027; `reports/phase5/tournament-seeds.md`). During D2 and D3 conference tournaments, fill the blanks from each conference's published bracket in `data/tournament/conf-seeds-2027.csv` (conf_id,slug,seed). On February 16, check the first games.
-6. **Decide Stakes for NCAA tournament games** (owner, January 2, 2027). They score 0 now, which caps those games' Watch Score and Excitement at 70. They should probably be high in most cases. Propose options, then build it for all three divisions before D3's first round (the first weekend of March); update the Watch Score entry on the Methodology page to match.
+6. **Decide Stakes for NCAA tournament games** (owner, January 2, 2027). They score 0 now, which caps those games' Watch Score and Excitement at 70. They should probably be high in most cases. Propose options, then build it for all three divisions before D3's first round (the first weekend of March); update the Methodology page's Watch Score entry to match.
+
+**Methodology page audit** (January 2, 2027; owner's rule): the page stays in sync with the code. `python -m tools.methodology` compares its numbers with the code and lists entries to reread when their code changes. It runs in the tests and on every push (`.github/workflows/tests.yml`). Steps are in `CLAUDE.md`.
 
 ## Decisions locked
 

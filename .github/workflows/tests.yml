@@ -1,0 +1,32 @@
+# Every push: the test suite, including the check that the Methodology page matches the code
+# (tools/methodology.py). A failure is a warning; it doesn't hold back a deploy or the nightly run.
+name: tests
+
+on:
+  push:
+    branches-ignore: [gh-pages]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  tests:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+      - run: pip install -r requirements.txt pytest
+      - name: Methodology page matches the code
+        run: python -m tools.methodology
+      - if: always()
+        run: python -m pytest -q tests
+      - if: always()
+        run: node --test tests/*.test.mjs

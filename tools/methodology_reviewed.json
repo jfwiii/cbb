@@ -1,0 +1,117 @@
+{
+ "Team ratings": {
+  "page": "fa63f652e629",
+  "pipeline/ratings.py:fit,division_games,_solve": "43aa22362ffc"
+ },
+ "Last season's role": {
+  "page": "7a2c15ee5e9f",
+  "pipeline/ratings.py:Params,keep_for,prior_for": "4e3628f819f6"
+ },
+ "Home court": {
+  "page": "280a95778e7e",
+  "pipeline/ratings.py:Params,fit,predict": "4f940ac4def6"
+ },
+ "Game predictions": {
+  "page": "de841667389e",
+  "pipeline/ratings.py:predict,phi,write_predictions": "ac83f55d26ff"
+ },
+ "Four factors": {
+  "page": "2d5208f1e60c",
+  "pipeline/factors.py": "aac112786861"
+ },
+ "Season projection": {
+  "page": "cf8a3d0905b8",
+  "pipeline/season_sim.py": "f5d4e380b2b5"
+ },
+ "Tournament odds": {
+  "page": "28fd92eb7cef",
+  "pipeline/bids.py": "2323005ef79a",
+  "pipeline/conf_tourney.py": "de17744bbe5c",
+  "reports/phase4/tournament-odds.md": "4685dad47ae3"
+ },
+ "The projected bracket": {
+  "page": "9b250c69e9f8",
+  "pipeline/tournament.py:SEED_WEIGHT,project,_project_d2": "4c9993ddb3de"
+ },
+ "Bracket simulation": {
+  "page": "7faefb9b05f9",
+  "pipeline/tournament.py:SIMS,DRIFT,simulate,model,build": "f5b8a8763d7c"
+ },
+ "The ratings blend": {
+  "page": "f43b040b9600",
+  "pipeline/composite.py:WEIGHTS,blend": "9ab80f72f009",
+  "pipeline/tournament.py:composite": "d744b9044f34",
+  "reports/phase4/tournament-weights.md": "b95a32c4330a"
+ },
+ "Lineup news in the tournament": {
+  "page": "96c15e707f2f",
+  "pipeline/availability.py": "b2cc4069560b"
+ },
+ "Bracket Optimizer": {
+  "page": "e6fc0da948bf",
+  "site/lib/pool.mjs": "723e8195da21",
+  "site/lib/pool.worker.mjs": "f18db9e7aa14",
+  "site/lib/calendar.mjs": "551b5c0236a0"
+ },
+ "Seeds": {
+  "page": "6c954b4827c2",
+  "pipeline/seeds.py": "7434c012ccb6"
+ },
+ "Watch Score": {
+  "page": "059cc5d511e4",
+  "pipeline/watch.py": "427fad21a540",
+  "site/lib/quality.mjs": "08c1513a8886",
+  "site/lib/why.mjs": "408e6aa930b9"
+ },
+ "Excitement": {
+  "page": "61dae35102b4",
+  "pipeline/excitement.py": "aa009701bfd9",
+  "site/lib/quality.mjs": "08c1513a8886"
+ },
+ "Live scores": {
+  "page": "3b3dfec6534c",
+  "site/lib/live.js": "5074e565a8c8",
+  "site/lib/feed.mjs": "4ccaf1d05372",
+  "site/netlify/functions/live.mjs": "2d1154075f1d"
+ },
+ "Live Excitement": {
+  "page": "a8cd7f1c8357",
+  "site/lib/excite.mjs": "529a70e9d0f7",
+  "site/lib/live.js": "5074e565a8c8",
+  "reports/phase5/live-excitement.md": "dbecb159ddb5"
+ },
+ "BPM": {
+  "page": "769af15c8e66",
+  "pipeline/bpm.py": "bd4ea245952b"
+ },
+ "Shot types and on-court numbers": {
+  "page": "0a7545a0a432",
+  "pipeline/pbp.py": "8a5d68784158",
+  "pipeline/pbp_season.py": "5ab6c77b7098"
+ },
+ "Opponent-adjusted player stats": {
+  "page": "0f8c353abe92",
+  "pipeline/opp_adjust.py": "87933538e21d",
+  "reports/phase5/opponent-adjusted.md": "cec28800c14b"
+ },
+ "Missing players": {
+  "page": "8b78cedf4b05",
+  "pipeline/absences.py": "8c0269bd3063",
+  "reports/phase5/absences.md": "3cc3df5f1526"
+ },
+ "Where the data comes from": {
+  "page": "b3f53a65600c",
+  "pipeline/espn.py": "88856a7855c5",
+  "pipeline/tips.py": "7e40ea9974ab",
+  "site/netlify/functions/dispatch-pipeline.mjs": "1d4b94eb75ff"
+ },
+ "Checking the box scores": {
+  "page": "97d8275ba000",
+  "pipeline/ingest.py:ingest_game,finalize": "9dd1523a14eb"
+ },
+ "How we test it": {
+  "page": "41bf069a3d47",
+  "pipeline/backtest.py": "43163de3324a",
+  "reports/phase3/backtest.md": "24bf2959fd61"
+ }
+}
