@@ -60,18 +60,19 @@ const SECTIONS = [
       <p>Seeds appear only on conference and NCAA tournament games. ncaa.com doesn&apos;t list them for D2 and D3 conference tournaments, so we work them out from the standings and the pairings, and leave them off when more than one answer fits. The D3 NCAA tournament isn&apos;t seeded.</p>],
   ]],
   ["Watch Score & Excitement", "watch", [
-    ["Watch Score", "How much a game is worth watching, from 0 to 100, before it's played.",
-      <><Rows rows={[["Quality 35%", "A close game between good teams. A quarter of the closeness counts whoever is playing; the rest depends on how good they are."], ["Style 35%", "Mostly how fast and high-scoring it should be. A fifth is for teams with unusual or clashing styles."], ["Stakes 30%", "How much the result could change either team's chances at a conference regular-season title, an NCAA bid or a top seed."]]} />
-        <p>A top seed means No. 4 or better in D1, No. 1 in the region in D2 and the top 16 in D3. Stakes reach 100 when those chances would move by 35 points or more in all. Hover over or tap any of the three numbers to see why a game scored that way.</p>
-        <p><b>What&apos;s a good score?</b> A typical game is around 30. The best tenth start in the high 40s, and only about one in a hundred reaches the mid-60s.</p></>, "watch-score"],
-    ["Excitement", "How good the game turned out to be: the Watch Score formula, using what actually happened.",
+    ["Watch Score", "How much a game is worth watching, before it's played. 50 is a typical game, and 100 is the top.",
+      <><Rows rows={[["Quality 35%", "A close game between good teams. A quarter of the closeness counts whoever is playing; the rest depends on how good they are."], ["Style 35%", "Mostly how fast and high-scoring it should be. A fifth is for teams with unusual or clashing styles."], ["Stakes 30%", "How much the result could change either team's chances at a conference title, an NCAA bid or a top seed."]]} />
+        <p>A top seed means No. 4 or better in D1, No. 1 in the region in D2 and the top 16 in D3. Stakes reach 100 when those chances would move by 35 points or more in all. Every NCAA tournament game gets the full 100, because the loser&apos;s season is over, and so do nearly all conference tournament finals. Hover over or tap any of the three numbers to see why a game scored that way.</p>
+        <p>We combine the three, then put the result on a fixed scale like a grading curve, set from games across the whole 2025–26 season. So the three numbers don&apos;t average out to the score, but the scale never changes which game ranks higher.</p>
+        <p><b>What&apos;s a good score?</b> A typical game is 50. The best tenth start in the high 60s, and only about one in a hundred reaches the mid-80s. November and December run a little lower, and NCAA tournament games are usually in the 60s, 70s and 80s.</p></>, "watch-score"],
+    ["Excitement", "How good the game turned out to be: the Watch Score formula and scale, using what actually happened.",
       <><p><b>Quality</b> uses how much the result was really in doubt, from how far each team&apos;s chance to win swung during the game. Late swings count the most.</p>
         <p><b>Style</b> uses the game&apos;s actual pace, scoring, threes, dunks and fast breaks.</p>
         <p><b>Stakes</b> and team strength stay as they were before the game. Quality and Style are measured against every game of 2025–26. Games between divisions have no Watch Score, so they get only Style.</p></>, "excitement"],
     ["Live scores", "Scores come from ncaa.com about once a minute and run a minute or two behind.",
       <p>The live win chance uses the score, the time left and the pregame prediction. We suggest switching to a game when 8 minutes or less are left, or it&apos;s in overtime, and the trailing team still has at least a 20% chance. Over two past seasons, 60% of those games finished within 5 points or in overtime, against 30% of all games.</p>],
     ["Live Excitement", "Where a game's Excitement rating is heading, starting five minutes in.",
-      <p>It combines what has happened so far with what usually still happens from that score and time. On 1,664 games in December 2026, it missed the final rating by about 8.5 points five minutes in, 6 at halftime and 3 with five minutes left. The overnight update sets the final number.</p>],
+      <p>It combines what has happened so far with what usually still happens from that score and time. On 1,664 games in December 2026, it missed the final rating by about 10 points five minutes in, 6 at halftime and 3 with five minutes left. The overnight update sets the final number.</p>],
   ]],
   ["Players", "players", [
     ["BPM", "Box plus-minus: how many points per 100 possessions a player adds over an average player.",

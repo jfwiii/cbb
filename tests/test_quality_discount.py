@@ -22,5 +22,5 @@ def test_reweight_moves_old_scores_once_and_only_this_season():
         conn.execute("INSERT INTO watch_scores VALUES (?,33.3,?)", (gid, json.dumps(comps)))
     assert watch.reweight(conn, 2027) == 1 and watch.reweight(conn, 2027) == 0
     rows = dict((g, (s, json.loads(c))) for g, s, c in conn.execute("SELECT * FROM watch_scores"))
-    assert rows[1][0] == 36.9 and rows[1][1] == {**k, "close_good": .181}
+    assert rows[1][0] == round(watch.scaled(36.89), 1) == 50.7 and rows[1][1] == {**k, "close_good": .181}
     assert rows[2] == (33.3, k) and rows[3] == (33.3, {})

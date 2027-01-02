@@ -119,6 +119,7 @@ class Bids:
         self.no_auto = NO_AUTO.get(sid, set())
         self.watch: dict = {}                           # conference tournament games: {game_id: (home, away, home won, runs where it happens)}
         self.coming: dict[tuple, int] = {}              # conference tournament games to come: {(home, away): game_id}
+        self.ct = np.zeros((n, self.sims), bool)        # won its conference tournament
         self.real = []                                  # conference tournament games: (home, away, home won)
         self.field = (FIELD if sid >= 2027 else FIELD_BEFORE_2027)[div]
 
@@ -172,6 +173,7 @@ class Bids:
                 auto[m[np.argmax(pct[m] + rng.random((len(m), self.sims)) * 1e-4, axis=0)], rows] = True
                 continue
             seeds, champ, second = self._tournament(c, m, pct, noise, rng)
+            self.ct[champ, rows] = True
             if c in self.formats:
                 ct.update({i: {"in": round(float((seeds == i).any(axis=0).mean()), 4),
                                "win": round(float((champ == i).mean()), 4)} for i in m})
@@ -218,9 +220,12 @@ class Bids:
         return out
 
 
-def open_for(div: str, today: str) -> bool:
+def open_for(div: str, today: str, last_day: bool = False) -> bool:
     """Whether the odds are published: from the season's start until selection day, or until
-    conference tournaments start when the season's real formats haven't been collected."""
+    conference tournaments start when the season's real formats haven't been collected. last_day:
+    through selection day itself, whose finals still decide bids and seeds (Stakes)."""
     if today[5:] >= "10-15":
         return True
-    return today[5:] < (SELECTION if conf_tourney.load(int(today[:4]), div) else UNTIL)[div]
+    real = bool(conf_tourney.load(int(today[:4]), div))
+    until = (SELECTION if real else UNTIL)[div]
+    return today[5:] < until or (last_day and real and today[5:] == until)

@@ -1,6 +1,6 @@
 """Watch Score and style tags (DESIGN.md, "Watch Score").
 
-    W = 100 * (0.35 * C * (0.25 + 0.75 * Q) + 0.35 * X + 0.30 * S)
+    W = scaled(100 * (0.35 * C * (0.25 + 0.75 * Q) + 0.35 * X + 0.30 * S))
 
 C: closeness, 1 - 2|p - 0.5| from the pregame win probability.
 Q: quality, geometric mean of the two teams' AdjEM percentiles within the division. A quarter
@@ -19,7 +19,11 @@ S: stakes. How far the result moves three chances, win against loss: a share of 
    the region in D2, the top 16 in D3). Each takes the larger swing of the two teams, and they
    add up; 35 points in all scores 1. All three come from the season simulation (season_sim.py,
    bids.py), so nonconference games and conference tournaments count too. Checked against how far
-   the published chances moved after 2,393 team-games: reports/phase5/stakes.md.
+   the published chances moved after 2,393 team-games: reports/phase5/stakes.md. In a conference
+   tournament, winning it counts as well as the bid, whichever moves more (usually they are the
+   same thing). NCAA tournament games score 1: the loser is out.
+scaled: a fixed curve that puts the typical game of a full season at 50, with a bell-shaped spread
+   (reports/phase5/score-scale.md). Excitement uses the same one.
 
 Only games between two teams in the same division get a score; no team is boosted.
 """
@@ -48,6 +52,9 @@ XS_PRIOR_GAMES = 4       # last season's average counts as this many games...
 XS_PRIOR_KEEP = 0.6      # ...after regressing it 40% toward average
 S_FULL_SWING = 0.35      # swings in title, bid and top-seed chances adding to 35 points score S = 1 (also FULL in site/lib/why.mjs)
 BACKFILL_SIMS = 4000
+# Combined score -> shown score: percentiles of 4,882 games of 2025-26 on a bell curve around 50 with
+# a spread of 15, easing to 100 at the top. Fixed, so a big week in March still scores higher.
+SCALE = ((0, 0), (13, 19), (19, 31), (26, 40), (36, 50), (49, 60), (63, 69), (78, 81), (100, 100))
 FACTOR_NAME = {"efg": "shooting", "tov": "turnovers", "orb": "the glass", "ftr": "the line"}
 # What "top 10%" means on each side of a factor, for tag descriptions
 OFF_PHRASE = {"efg": "shooting", "tov": "ball security", "orb": "offensive rebounding",
@@ -55,6 +62,11 @@ OFF_PHRASE = {"efg": "shooting", "tov": "ball security", "orb": "offensive rebou
 DEF_PHRASE = {"efg": "shot defense", "tov": "forcing turnovers", "orb": "defensive rebounding",
               "ftr": "defending without fouling"}
 WEAK_DEF = {"efg": "shot defense", "orb": "defensive rebounding", "ftr": "fouling"}
+
+
+def scaled(raw: float) -> float:
+    """The combined score on the 50-centered scale, for Watch Score and Excitement alike."""
+    return float(np.interp(raw, *zip(*SCALE)))
 
 
 def quality(c: float, q: float) -> float:
@@ -220,7 +232,9 @@ def game_stakes(conn, sid: int, div: str, fit: dict, horizon: set[int], rates: d
         cols = [r[1] for r in conn.execute("PRAGMA main.table_info(games)")]
         hide = {"home_score": "NULL", "away_score": "NULL", "status": "CASE WHEN status='final' THEN 'scheduled' ELSE status END"}
         conn.execute("CREATE TEMP VIEW games AS SELECT " + ", ".join(
-            f"CASE WHEN date>='{day}' THEN {hide[c]} ELSE {c} END AS {c}" if c in hide else c for c in cols) + " FROM main.games")
+            f"CASE WHEN date>='{day}' THEN {hide[c]} ELSE {c} END AS {c}" if c in hide else c for c in cols)
+            # later rounds' matchups would give away who won
+            + f" FROM main.games WHERE NOT (game_type='conf_tourney' AND date>'{day}')")
     try:
         season_sim.simulate(conn, sid, div, fit, asof or today, rates, np.random.default_rng(sid),
                             sims=BACKFILL_SIMS if asof else season_sim.SIMS, regions=regions, horizon=horizon, stakes=out)
@@ -234,7 +248,7 @@ def game_stakes(conn, sid: int, div: str, fit: dict, horizon: set[int], rates: d
 def _slate(conn, sid: int, div: str, lo: str, hi: str) -> list:
     return conn.execute(
         """SELECT g.game_id, g.date, g.home_id, g.away_id, g.is_conference, p.home_win_prob,
-                  p.poss, p.home_pts + p.away_pts total, p.ratings_date, g.status,
+                  p.poss, p.home_pts + p.away_pts total, p.ratings_date, g.status, g.game_type,
                   EXISTS(SELECT 1 FROM watch_scores w WHERE w.game_id=g.game_id) scored
            FROM games g
            JOIN team_seasons th ON th.team_id=g.home_id AND th.season_id=g.season_id
@@ -263,17 +277,24 @@ def _score(conn, g, fit: dict, prof: dict, ts: TeamStyle, stakes: dict, names: d
     x_exp = expected_style(ts, a, b, g["date"], g["poss"], g["total"])
     x = (1 - EXTREME_SHARE) * x_exp + EXTREME_SHARE * x_con
     none = ((0.0, 0.0, 0.0),) * 2
-    parts = {k: stakes.get(g["game_id"], {}).get(k, none) for k in ("title", "bid", "top")}
+    parts = {k: stakes.get(g["game_id"], {}).get(k, none) for k in ("title", "bid", "ct", "top")}
     # the team with more to gain in each: [0 home / 1 away, chance with a win, with a loss]
     side = {k: max((0, 1), key=lambda i: v[i][0]) for k, v in parts.items()}
-    s_raw, bid, top = (parts[k][side[k]][0] for k in ("title", "bid", "top"))
+    s_raw, bid, ct, top = (parts[k][side[k]][0] for k in ("title", "bid", "ct", "top"))
+    parts.pop("bid" if ct > bid + 0.02 else "ct")       # winning the tournament or the bid it brings: one of them counts
+    swing = s_raw + max(bid, ct) + top
     why = {k: [side[k], *(round(x, 3) for x in parts[k][side[k]][1:])] for k in parts if parts[k][side[k]][0] >= 0.01}
-    s = min(1.0, (s_raw + bid + top) / S_FULL_SWING)
-    score = 100 * (W_CQ * quality(c, q) + W_X * x + W_S * s)
+    ncaa = g["game_type"] == "ncaa"                     # lose and go home
+    s = 1.0 if ncaa else min(1.0, swing / S_FULL_SWING)
+    score = scaled(100 * (W_CQ * quality(c, q) + W_X * x + W_S * s))
     comps = {"close_good": round(quality(c, q), 3), "c": round(c, 3), "q": round(q, 3),
              "style": round(x, 3), "style_exp": round(x_exp, 3), "style_contrast": round(x_con, 3),
              "stakes": round(s, 3), "title_swing": round(s_raw, 3),
              "bid_swing": round(bid, 3), "top_swing": round(top, 3), "why": why}
+    if ct:
+        comps["ct_swing"] = round(ct, 3)
+    if ncaa:
+        comps["ncaa"] = True
     conn.execute("INSERT OR REPLACE INTO watch_scores (game_id, score, components, tags, "
                  "computed_at) VALUES (?,?,?,?,?)",
                  (g["game_id"], round(score, 1), json.dumps(comps), json.dumps(tags), now))
@@ -296,8 +317,8 @@ def reweight(conn: sqlite3.Connection, sid: int) -> int:
         if any(k.get(x) is None for x in ("c", "q", "style", "stakes")):
             continue
         cq = quality(k["c"], k["q"])
-        s = 100 * (W_CQ * cq + W_X * k["style"] + W_S * k["stakes"])
-        if abs(s - score) > 0.2 or abs(cq - k["close_good"]) > 0.002:      # beyond rounding
+        s = scaled(100 * (W_CQ * cq + W_X * k["style"] + W_S * k["stakes"]))
+        if abs(s - score) > 0.3 or abs(cq - k["close_good"]) > 0.002:      # beyond rounding
             new.append((round(s, 1), json.dumps({**k, "close_good": round(cq, 3)}), gid))
     conn.executemany("UPDATE watch_scores SET score=?, components=? WHERE game_id=?", new)
     return len(new)

@@ -3,7 +3,7 @@
 // pipeline/pbp.py for games in progress: it needs no rosters, so it reads only what the
 // Excitement rating uses. Checked against the pipeline in reports/phase5/live-excitement.md.
 
-import { discounted } from "./quality.mjs";
+import { discounted, scaled } from "./quality.mjs";
 
 const GLUED = /([A-Za-z.')])(makes|misses) /g;
 const SHOT = /^(.+?) (makes|misses) (two|three) point ([a-z][a-z -]*)/;
@@ -147,6 +147,6 @@ export function project(r, ref, c, spread, score, over = false) {
   const prior = ref.style_prior * Math.log(ps / (1 - ps)) / 1.7;      // about the normal quantile
   const drama = pct(ref.drama, swing), style = pct(ref.style, w * z.reduce((a, b) => a + b, 0) / z.length + (1 - w) * prior);
   const [wd, wx, ws] = ref.w;
-  return { excitement: Math.round(wd * discounted(drama, c.q) + wx * style + ws * 100 * c.stakes),
+  return { excitement: Math.round(scaled(wd * discounted(drama, c.q) + wx * style + ws * 100 * c.stakes, ref.scale)),
     drama: Math.round(drama), style: Math.round(style), q: Math.round(100 * c.q), stakes: Math.round(100 * c.stakes) };
 }

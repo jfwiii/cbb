@@ -5,7 +5,7 @@ import { addDays, fmtDate, todayET, useData } from "@/lib/data";
 import { CsvButton, DivPill, DivTabs, Loading, TeamLink, Th, QUALITY_T, excTitle, playedQuality } from "@/components/ui";
 
 const PERIODS = [["7", "Last 7 days"], ["30", "Last 30 days"], ["all", "Season"]];
-const BANDS = [[0, 20], [20, 40], [40, 60], [60, 101]];
+const BANDS = [[0, 35], [35, 50], [50, 65], [65, 101]];
 const PAGE = 100;
 
 function corr(xs, ys) {

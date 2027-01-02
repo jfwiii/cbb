@@ -50,10 +50,11 @@ export function stylePlayedWhy(e, b, live = false) {
 /** Stakes: whose chances of what, with a win and with a loss. */
 export function stakesWhy(g, c) {
   if (c?.stakes == null) return [];
-  const sum = n100((c.title_swing || 0) + (c.bid_swing || 0) + (c.top_swing || 0));
+  if (c.ncaa) return ["The loser's season is over, so every NCAA tournament game gets a full 100."];
+  const sum = n100((c.title_swing || 0) + Math.max(c.bid_swing || 0, c.ct_swing || 0) + (c.top_swing || 0));
   const why = c.why || {}, side = (k) => (why[k][0] ? g.away : g.home);
-  const what = { title: (s) => `the ${s.conf_short ? `${s.conf_short} ` : "conference "}regular-season title`, bid: () => "an NCAA tournament bid", top: (s) => TOP[s.div] || "a top seed" };
-  const out = ["title", "bid", "top"].filter((k) => why[k]).map((k) =>
+  const what = { title: (s) => `the ${s.conf_short ? `${s.conf_short} ` : "conference "}regular-season title`, bid: () => "an NCAA tournament bid", ct: (s) => `the ${s.conf_short ? `${s.conf_short} ` : "conference "}tournament title`, top: (s) => TOP[s.div] || "a top seed" };
+  const out = ["title", "bid", "ct", "top"].filter((k) => why[k]).map((k) =>
     `${poss(side(k).name)} chance at ${what[k](side(k))}: ${pc(why[k][1])} with a win, ${pc(why[k][2])} with a loss.`);
   if (!out.length) return [sum >= 1 ? `The result could move title, bid and top-seed chances by ${sum} points in all.` : "The result would barely move either team's title, NCAA bid or top-seed chances."];
   return [...out, `${out.length > 1 ? "Together that's" : "That's"} about ${sum} point${sum === 1 ? "" : "s"}. ${sum >= FULL ? `${FULL} or more is a full 100.` : `It takes ${FULL} for a full 100.`}`];

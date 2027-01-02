@@ -43,3 +43,15 @@ December 8-31, none used above. The softer discount lets Drama count for more, s
 | 30:00 | 3.7 | 4.0 | 0.94 | 8 |
 | 35:00 | 2.7 | 2.9 | 0.97 | 6 |
 | 38:00 | 2.0 | 2.1 | 0.98 | 5 |
+
+**On the 50-centered scale** (`score-scale.md`, January 2, 2027), same 1,664 games. Points are worth a bit more on it, so the
+misses read larger; how well it ranks games barely changes:
+
+| Elapsed | Error | Correlation | 90% within |
+|---|---|---|---|
+| 5:00 | 9.7 | 0.70 | 20 |
+| 10:00 | 8.7 | 0.75 | 19 |
+| Halftime | 6.3 | 0.87 | 14 |
+| 30:00 | 4.5 | 0.93 | 10 |
+| 35:00 | 3.3 | 0.96 | 7 |
+| 38:00 | 2.3 | 0.98 | 5 |

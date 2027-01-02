@@ -124,6 +124,8 @@ def facts() -> list[tuple[str, str]]:
         ("Watch Score", f"move by {js('site/lib/why.mjs', r'FULL = ([0-9.]+)'):.0f} points"),
         ("Watch Score", f"No. {bids.TOP['d1'] // 4} or better in D1, No. {bids.TOP['d2']} in the region in D2 and "
                         f"the top {bids.TOP['d3']} in D3"),
+        ("Watch Score", f"A typical game is {watch.scaled(36):.0f}."),
+        ("Watch Score", "set from games across the whole 2025–26 season"),
         ("Excitement", f"every game of {season}"),
         ("Live scores", f"when {late / 60:.0f} minutes or less"),
         ("Live scores", f"at least a {pc(alive)} chance"),

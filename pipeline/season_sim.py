@@ -69,7 +69,8 @@ def simulate(conn, sid: int, div: str, fit: dict, today: str, rates: dict, rng,
     title (ties split it); top4: chance of a top-4 finish (ties broken at random).
     With `regions` ({conf_id: D2 region}), bid: NCAA tournament odds (bids.py). `stakes` is filled
     with {game_id: {"title", "bid", "top"}} for the games in `horizon`, each bids.swing for (home,
-    away): the conference regular-season title, the NCAA bid and a top seed."""
+    away): the conference regular-season title, the NCAA bid and a top seed; in conference tournament
+    games, "ct" too: winning that tournament."""
     teams, conf = {}, {}
     for r in conn.execute("SELECT team_id, conf_id FROM team_seasons WHERE season_id=? AND "
                           "division=?", (sid, div)):
@@ -125,7 +126,7 @@ def simulate(conn, sid: int, div: str, fit: dict, today: str, rates: dict, rng,
     w = np.repeat(W[:, None], sims, axis=1).astype(np.int16)
     cw = np.repeat(CW[:, None], sims, axis=1).astype(np.int16)
     bid = Bids(conn, sid, div, teams, conf, fit, offset, regions) \
-        if regions is not None and fit["teams"] and open_for(div, today) else None
+        if regions is not None and fit["teams"] and open_for(div, today, last_day=stakes is not None) else None
     if bid:
         bid.real = conf_tourney.settle(real)
         bid.coming = coming
@@ -175,7 +176,7 @@ def simulate(conn, sid: int, div: str, fit: dict, today: str, rates: dict, rng,
             goals = seasons + ([("title", share)] if is_conf and h in full else [])
             stakes[gid] = {k: (swing(x[h], won, p), swing(x[a], ~won, None if p is None else 1 - p)) for k, x in goals}
         for gid, (h, a, won, met) in (bid.watch if bid else {}).items():
-            stakes[gid] = {k: (swing(x[h], won, None, met), swing(x[a], ~won, None, met)) for k, x in seasons}
+            stakes[gid] = {k: (swing(x[h], won, None, met), swing(x[a], ~won, None, met)) for k, x in (*seasons, ("ct", bid.ct))}
     out = {}
     for t, i in teams.items():
         games, cgames = int(W[i] + L[i] + left[i]), int(CW[i] + CL[i] + cleft[i])

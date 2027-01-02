@@ -37,12 +37,12 @@
  },
  "Season projection": {
   "page": "cf8a3d0905b8",
-  "pipeline/season_sim.py": "f5d4e380b2b5"
+  "pipeline/season_sim.py": "1e5c8909c2fd"
  },
  "Tournament odds": {
   "page": "46d31dea253f",
-  "pipeline/bids.py": "2323005ef79a",
-  "pipeline/conf_tourney.py": "de17744bbe5c",
+  "pipeline/bids.py": "cfb137326a5b",
+  "pipeline/conf_tourney.py": "c01ef09c53ac",
   "reports/phase4/tournament-odds.md": "4685dad47ae3"
  },
  "The projected bracket": {
@@ -74,15 +74,15 @@
   "pipeline/seeds.py": "7434c012ccb6"
  },
  "Watch Score": {
-  "page": "18b7b256a867",
-  "pipeline/watch.py": "427fad21a540",
-  "site/lib/quality.mjs": "08c1513a8886",
-  "site/lib/why.mjs": "408e6aa930b9"
+  "page": "e99ad4d5c7e3",
+  "pipeline/watch.py": "af9cc175b162",
+  "site/lib/quality.mjs": "2e6af84dbe09",
+  "site/lib/why.mjs": "536c2f2577dd"
  },
  "Excitement": {
-  "page": "61dae35102b4",
-  "pipeline/excitement.py": "aa009701bfd9",
-  "site/lib/quality.mjs": "08c1513a8886"
+  "page": "1b3cc013389c",
+  "pipeline/excitement.py": "f73738a5a175",
+  "site/lib/quality.mjs": "2e6af84dbe09"
  },
  "Live scores": {
   "page": "3b3dfec6534c",
@@ -91,10 +91,10 @@
   "site/netlify/functions/live.mjs": "2d1154075f1d"
  },
  "Live Excitement": {
-  "page": "a8cd7f1c8357",
-  "site/lib/excite.mjs": "529a70e9d0f7",
+  "page": "26c2624147bb",
+  "site/lib/excite.mjs": "dc0dc3885af2",
   "site/lib/live.js": "5074e565a8c8",
-  "reports/phase5/live-excitement.md": "dbecb159ddb5"
+  "reports/phase5/live-excitement.md": "2e0b203820d8"
  },
  "BPM": {
   "page": "3f55e1f436dd",

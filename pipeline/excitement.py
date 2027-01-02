@@ -1,6 +1,6 @@
 """Post-game Excitement rating (DESIGN.md, "Watch Score" feedback loop; Phase 5).
 
-    Excitement = 100 * (0.35 * Drama * (0.25 + 0.75 * Q) + 0.35 * Style + 0.30 * Stakes)
+    Excitement = scaled(100 * (0.35 * Drama * (0.25 + 0.75 * Q) + 0.35 * Style + 0.30 * Stakes))
 
 The same formula and weights as the Watch Score (pipeline/watch.py), so the two compare
 directly, with what actually happened in place of the two parts that were forecasts:
@@ -93,14 +93,14 @@ LIVE_SWING, LIVE_STYLE_SEC, LIVE_STYLE_PRIOR = 10.3, 1500, 0.4
 def live_reference(ref: Reference) -> dict:
     """What the site needs to score a live game: the style scale, both percentile curves (101
     points) and the weights."""
-    from .watch import W_CQ, W_S, W_X
+    from .watch import SCALE, W_CQ, W_S, W_X
     n = ref.n - 1
     curve = lambda v: [round(v[round(i * n / 100)], 4) for i in range(101)]  # noqa: E731
     mu = sum(ref.style) / ref.n
     sd = (sum((x - mu) ** 2 for x in ref.style) / ref.n) ** 0.5
     return {"stats": {k: [round(m, 4), round(s, 4)] for k, (m, s) in ref.stats.items()},
             "drama": curve(ref.drama), "style": curve(ref.style), "cap": Z_CAP,
-            "w": [W_CQ, W_X, W_S], "swing": LIVE_SWING,
+            "w": [W_CQ, W_X, W_S], "scale": [list(k) for k in SCALE], "swing": LIVE_SWING,
             "style_sec": LIVE_STYLE_SEC, "style_prior": round(LIVE_STYLE_PRIOR * sd, 4)}
 
 
@@ -109,7 +109,7 @@ def scores(conn: sqlite3.Connection, season: int, ref: Reference | None = None) 
     "max_run"}} for a season, all 0-100. `forecast` is the pregame view of what Drama and Style
     measure, the average of the Watch Score's closeness and expected style. excitement, q,
     stakes and forecast are None without a pregame Watch Score."""
-    from .watch import W_CQ, W_S, W_X, quality      # watch imports this module
+    from .watch import W_CQ, W_S, W_X, quality, scaled      # watch imports this module
     ref = ref or Reference(conn)
     if not ref.n:
         return {}
@@ -122,7 +122,7 @@ def scores(conn: sqlite3.Connection, season: int, ref: Reference | None = None) 
         s = ref.pct(ref.style, ref.style_raw(x))
         c = pre.get(gid)
         e = None if c is None else \
-            W_CQ * quality(d, c["q"]) + W_X * s + W_S * 100 * c["stakes"]
+            scaled(W_CQ * quality(d, c["q"]) + W_X * s + W_S * 100 * c["stakes"])
         out[gid] = {"excitement": None if e is None else round(e), "drama": round(d),
                     "style": round(s), "q": None if c is None else round(100 * c["q"]),
                     "stakes": None if c is None else round(100 * c["stakes"]),

@@ -87,18 +87,23 @@ def describe(f: dict, host: str | None = None) -> str:
 
 
 def tag(conn, sid: int) -> int:
-    """Marks the season's conference tournament games. Run after is_conference is set."""
+    """Marks the season's conference tournament games. Run after is_conference is set. None come after
+    selection day: conference rivals can meet again in the NIT and the like."""
+    from .bids import SELECTION                     # bids imports this module
     n = 0
     for div in ("d1", "d2", "d3"):
         for c, f in load(sid, div).items():
             if f["teams"] and f["start"]:
                 n += conn.execute(
-                    """UPDATE games SET game_type=? WHERE season_id=? AND is_conference=1 AND date>=?
+                    """UPDATE games SET game_type=? WHERE season_id=? AND is_conference=1 AND date BETWEEN ? AND ?
                        AND game_type='regular' AND home_id IN (SELECT team_id FROM team_seasons
                          WHERE season_id=? AND division=? AND conf_id=?)""",
-                    (TAG, sid, f["start"], sid, div, c)).rowcount
-    n += conn.execute("""UPDATE games SET game_type=? WHERE season_id=? AND is_conference=1 AND game_type='regular'
-                         AND home_seed IS NOT NULL AND away_seed IS NOT NULL""", (TAG, sid)).rowcount
+                    (TAG, sid, f["start"], f"{sid}-{SELECTION[div]}", sid, div, c)).rowcount
+        end = f"{sid}-{SELECTION[div] if load(sid, div) else '12-31'}"
+        n += conn.execute("""UPDATE games SET game_type=? WHERE season_id=? AND is_conference=1 AND game_type='regular'
+                             AND home_seed IS NOT NULL AND away_seed IS NOT NULL AND date<=? AND home_id IN
+                             (SELECT team_id FROM team_seasons WHERE season_id=? AND division=?)""",
+                          (TAG, sid, end, sid, div)).rowcount
     return n
 
 
