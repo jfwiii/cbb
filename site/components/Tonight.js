@@ -166,7 +166,7 @@ export default function Tonight() {
     <>
       <div className="sh">
         <div className="st">{!asked || asked === slateDay ? "Today's Games" : "Games"}</div>
-        <div className="sd">Ranked by <Link href="/methodology/">Watch Score</Link></div>
+        <div className="sd">Ranked by <Link href="/methodology/#watch-score">Watch Score</Link></div>
       </div>
       <div className="datenav">
         <button className="fb" onClick={() => go(addDays(date, -1))}>◀ Prev</button>

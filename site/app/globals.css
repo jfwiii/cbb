@@ -302,3 +302,11 @@ td.tvo { max-width: 130px; overflow: hidden; text-overflow: ellipsis; }
 th.adjh { color: var(--gold); }
 .seed { font-family: 'DM Mono', monospace; font-size: 11px; font-weight: 500; color: var(--gold); }
 .seedl { color: var(--gold); }
+.mjump { display: flex; flex-wrap: wrap; gap: 6px; } .mjump a { text-decoration: none; }
+.msec { scroll-margin-top: 12px; } .msec .h2 { font-weight: 400; } .mcard { scroll-margin-top: 12px; }
+.mcards { columns: 3 320px; column-gap: 12px; }
+.mcard { break-inside: avoid; margin-bottom: 12px; font-size: 13px; line-height: 1.6; color: var(--t2); }
+.mcard p + p, .mcard .mtab, .mcard .mtab + p { margin-top: 8px; } .mcard .mlead { color: var(--t1); font-weight: 500; }
+.mcard b { color: var(--t1); font-weight: 600; } .mcard a { color: var(--blue); }
+.panel .mtab { width: 100%; font-size: 12.5px; } .panel .mtab th, .panel .mtab td { text-align: left; white-space: normal; vertical-align: top; padding: 4px 8px 4px 0; text-transform: none; letter-spacing: 0; font-family: inherit; font-size: inherit; background: none; position: static; }
+.panel .mtab th { color: var(--t1); font-weight: 600; width: 34%; cursor: default; }

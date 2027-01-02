@@ -23,7 +23,7 @@ export default function ExcitementView({ div }) {
     <>
       <div className="sh">
         <div className="st">{div.toUpperCase()} Best Games</div>
-        <div className="sd">Every final ranked by Excitement: the <Link href="/methodology/" className="tlink">Watch Score</Link> formula with what actually happened. Quality is how much the result was in doubt, weighted toward two good teams. Style is how the game was played. Stakes are from before the game.</div>
+        <div className="sd">Every final ranked by Excitement: the <Link href="/methodology/#watch-score" className="tlink">Watch Score</Link> formula with what actually happened. Quality is how much the result was in doubt, weighted toward two good teams. Style is how the game was played. Stakes are from before the game.</div>
       </div>
       <Loading state={state}>{(d) => <Archive d={d} div={div} />}</Loading>
     </>
