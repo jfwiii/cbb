@@ -14,6 +14,9 @@ export function ConfLink({ conf, div }) {
 }
 
 /** Pass `div` where the team may be a non-NCAA opponent: those have no page to link to. */
+/** A tournament seed, shown before the team's name. */
+export const Seed = ({ n }) => (n ? <><span className="seed" title={`No. ${n} seed`}>{n}</span>{" "}</> : null);
+
 export function TeamLink({ slug, name, div }) {
   if (!slug || (div !== undefined && !["d1", "d2", "d3"].includes(div))) return <span>{name}</span>;
   return <Link href={`/team/${slug}/`} className="tlink">{name}</Link>;

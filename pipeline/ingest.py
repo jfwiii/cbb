@@ -161,8 +161,9 @@ def ingest_game(conn, client: NcaaClient, d: dt.date, gid: str, g: dict, divs: l
     game_type = "ncaa" if g.get("bracketId") else "regular"
     conn.execute(
         """INSERT INTO games (season_id, date, listed_date, tipoff_utc, home_id, away_id, game_type, status,
-             home_score, away_score, broadcast, listed_in, source, source_game_id, updated_at)
-           VALUES (?,?,?,?,?,?,?,?,?,?,?,?,'ncaa',?,?)
+             home_score, away_score, broadcast, listed_in, home_seed, away_seed, source,
+             source_game_id, updated_at)
+           VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,'ncaa',?,?)
            ON CONFLICT(source, source_game_id) DO UPDATE SET
              season_id=excluded.season_id,
              date=CASE WHEN games.listed_date=excluded.listed_date THEN games.date
@@ -172,9 +173,11 @@ def ingest_game(conn, client: NcaaClient, d: dt.date, gid: str, g: dict, divs: l
              status=excluded.status, home_score=excluded.home_score,
              away_score=excluded.away_score,
              broadcast=COALESCE(excluded.broadcast, games.broadcast),
-             listed_in=excluded.listed_in, updated_at=excluded.updated_at""",
+             listed_in=excluded.listed_in, home_seed=excluded.home_seed,
+             away_seed=excluded.away_seed, updated_at=excluded.updated_at""",
         (sid, d.isoformat(), d.isoformat(), tipoff_utc(g), ids["home"], ids["away"], game_type, status,
-         hs, as_, (g.get("network") or None), "|".join(sorted(divs)), gid, now_utc()))
+         hs, as_, (g.get("network") or None), "|".join(sorted(divs)),
+         to_int(g["home"].get("seed")), to_int(g["away"].get("seed")), gid, now_utc()))
     game_id = conn.execute("SELECT game_id FROM games WHERE source='ncaa' AND source_game_id=?",
                            (gid,)).fetchone()[0]
 

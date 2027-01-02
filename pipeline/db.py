@@ -70,6 +70,7 @@ CREATE TABLE IF NOT EXISTS games (
   source_game_id TEXT NOT NULL,
   espn_id TEXT,
   updated_at TEXT NOT NULL,
+  home_seed INTEGER, away_seed INTEGER,   -- tournament seeds as ncaa.com's scoreboard gives them
   UNIQUE (source, source_game_id)
 );
 CREATE INDEX IF NOT EXISTS games_date ON games(date);
@@ -256,6 +257,9 @@ def _migrate(conn: sqlite3.Connection) -> None:
     if "games" in tables and "listed_date" not in _columns(conn, "games"):
         conn.execute("ALTER TABLE games ADD COLUMN listed_date TEXT")
         conn.execute("UPDATE games SET listed_date=date WHERE source='ncaa'")
+    if "games" in tables and "home_seed" not in _columns(conn, "games"):
+        conn.execute("ALTER TABLE games ADD COLUMN home_seed INTEGER")
+        conn.execute("ALTER TABLE games ADD COLUMN away_seed INTEGER")
     if "pbp_game" in tables and "wp_swing" not in _columns(conn, "pbp_game"):
         conn.execute("ALTER TABLE pbp_game ADD COLUMN wp_swing REAL")
         for c in ("lead_changes", "runs", "max_run", "dunks"):

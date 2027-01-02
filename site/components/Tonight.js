@@ -4,7 +4,7 @@ import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { addDays, byRegion, fmtDate, lastNight, onNow, pct0, stillOn, tipET, todayET, useData } from "@/lib/data";
 import { feedCovers, liveLine, liveOdds, useLive, useLiveExcitement } from "@/lib/live";
-import { ConfName, DivPill, Loading, Tags, TeamLink, QUALITY_T, playedQuality } from "@/components/ui";
+import { ConfName, DivPill, Loading, Seed, Tags, TeamLink, QUALITY_T, playedQuality } from "@/components/ui";
 import Why from "@/components/Why";
 import { playedWhy, qualityWhy, stakesWhy, stylePlayedWhy, styleWhy } from "@/lib/why.mjs";
 
@@ -15,7 +15,7 @@ function TeamLine({ s, won }) {
   return (
     <div className="gteam">
       <DivPill div={s.div} />
-      <span className={`tm ${won ? "win" : ""}`}><TeamLink slug={s.slug} div={s.div} name={s.name} /></span>
+      <span className={`tm ${won ? "win" : ""}`}><Seed n={s.seed} /><TeamLink slug={s.slug} div={s.div} name={s.name} /></span>
       <span className="meta">{s.rk ? `#${s.rk} · ` : ""}{s.w}-{s.l}{s.conf ? <> · <ConfName short={s.conf_short} name={s.conf_name} mid={s.conf_mid} conf={s.conf} /></> : ""}{s.town ? <span className="gtown">{s.town}</span> : null}</span>
     </div>
   );
@@ -85,7 +85,7 @@ function SwitchNow({ games }) {
       {sorted.slice(0, all ? undefined : 5).map((g) => (
         <a key={g.id} href={`#g${g.id}`}>
           <span className="onnow">● {g._line.label}</span>
-          <span className="sw-t">{g.away.name} <b>{g._line.away}</b> · {g.home.name} <b>{g._line.home}</b></span>
+          <span className="sw-t"><Seed n={g.away.seed} />{g.away.name} <b>{g._line.away}</b> · <Seed n={g.home.seed} />{g.home.name} <b>{g._line.home}</b></span>
           <span className="sw-m">{[g.tv, liveOdds(g, g._line)].filter(Boolean).join(" · ")}</span>
         </a>
       ))}
@@ -111,7 +111,7 @@ function WatchCard({ g, date, live, line }) {
           {!over && !L && g.status !== "live" && g.tip_src === "school" ? <span title="Time from the home team's schedule page (ncaa.com lists a different time)" style={{ color: "var(--gold)" }}>*</span> : null}
           {!over && g.tv ? ` · ${g.tv}` : ""}
           {live && !line ? <span className="onnow" title="Probably on now, going by the tip time (no live score for this game)"> · ● ON NOW</span> : null}</div>
-        <div className="gnote">{[g.neutral ? "(neutral)" : "", L?.state === "live" ? liveOdds(g, L) : ""].filter(Boolean).join(" · ")}</div>
+        <div className="gnote">{[g.tourney, g.neutral && !g.tourney?.startsWith("NCAA") ? "(neutral)" : "", L?.state === "live" ? liveOdds(g, L) : ""].filter(Boolean).join(" · ")}</div>
         {pts(g.away, g.home)}<TeamLine s={g.away} won={won(g.away, g.home)} />
         {pts(g.home, g.away)}<TeamLine s={g.home} won={won(g.home, g.away)} />
         <span /><Tags tags={g.tags} max={3} />

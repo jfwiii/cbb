@@ -48,7 +48,7 @@ function TeamHead({ s, final, other, live, ours, theirs }) {
   const rt = s.ratings || s.pregame_rating;
   return (
     <div style={{ flex: "1 1 300px", minWidth: 260 }}>
-      <div className="lbl"><DivPill div={s.div} /> {s.conf ? <ConfName short={s.conf_short} name={s.conf_name} conf={s.conf} /> : ""}</div>
+      <div className="lbl"><DivPill div={s.div} /> {s.seed ? <span className="seedl">No. {s.seed} seed · </span> : null}{s.conf ? <ConfName short={s.conf_short} name={s.conf_name} conf={s.conf} /> : ""}</div>
       <div className="lbl" style={{ marginBottom: 8, marginTop: 3, letterSpacing: 0.4 }}>{s.w}-{s.l}{s.ratings ? ` · #${s.ratings.rk} of ${s.ratings.n}` : ""}{s.town ? ` · ${s.town}` : ""}</div>
       <div className="tname" style={{ fontFamily: "'Bebas Neue',sans-serif", fontSize: 38, lineHeight: 1, color: won ? "var(--gold)" : undefined }}>
         <TeamLink slug={s.slug} div={s.div} name={s.full_name || s.name} />
@@ -309,8 +309,8 @@ export default function GameView({ id }) {
         return (
           <>
             <div className="lbl" style={{ marginBottom: 8 }}>
-              {g.date ? fmtDate(g.date, { weekday: "long", month: "short", day: "numeric" }) : ""} · {final ? "Final" : L ? (L.state === "final" ? L.label : <span className="onnow">● {L.label}</span>) : g.status === "live" ? "Live" : tipET(g.tip, g.date)}{!final && !L && g.status !== "live" && g.tip_src === "school" ? <span title="Time from the home team's schedule page (ncaa.com lists a different time)" style={{ color: "var(--gold)" }}>*</span> : null}
-              {g.tv && !final ? ` · ${g.tv}` : ""}{g.venue ? ` · ${g.venue}` : ""}{g.neutral ? " · neutral site" : ""}{g.conf_game ? " · conference game" : ""}
+              {g.tourney ? <span className="seedl">{g.tourney} · </span> : null}{g.date ? fmtDate(g.date, { weekday: "long", month: "short", day: "numeric" }) : ""} · {final ? "Final" : L ? (L.state === "final" ? L.label : <span className="onnow">● {L.label}</span>) : g.status === "live" ? "Live" : tipET(g.tip, g.date)}{!final && !L && g.status !== "live" && g.tip_src === "school" ? <span title="Time from the home team's schedule page (ncaa.com lists a different time)" style={{ color: "var(--gold)" }}>*</span> : null}
+              {g.tv && !final ? ` · ${g.tv}` : ""}{g.venue ? ` · ${g.venue}` : ""}{g.neutral ? " · neutral site" : ""}{g.conf_game && !g.tourney ? " · conference game" : ""}
             </div>
             <div style={{ display: "flex", gap: 24, flexWrap: "wrap", alignItems: "flex-start", marginBottom: 12 }}>
               <TeamHead s={g.away} final={final} other={g.home} live={L} ours={L?.away} theirs={L?.home} />

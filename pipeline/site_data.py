@@ -19,7 +19,7 @@ from pathlib import Path
 
 import numpy as np
 
-from . import config, excitement
+from . import config, excitement, seeds
 from .factors import FACTORS
 from .absences import absences
 from .players import season_players
@@ -66,6 +66,7 @@ GOOD_OFF = {"efg": True, "tov": False, "orb": True, "ftr": True, "eff": True, "t
 GOOD_DEF = {"efg": False, "tov": True, "orb": False, "ftr": False, "eff": False}
 
 
+TOURNEY: dict[int, dict] = {}  # conference and NCAA tournament games: label and seeds (seeds.py)
 EXC: dict[int, dict] = {}      # post-game Excitement for this build's season, by game
 GBOX: dict[int, dict] = {}     # post-game efficiency and possessions, with percentiles
 
@@ -116,6 +117,8 @@ def build(conn: sqlite3.Connection, site: Path, sid: int, factor_result: dict) -
     files = []
     EXC.clear()
     EXC.update(excitement.scores(conn, sid))
+    TOURNEY.clear()
+    TOURNEY.update(seeds.season(conn, sid))
     GBOX.clear()
     GBOX.update(game_box_stats(conn, sid))
     today = config.today_et()
@@ -441,12 +444,15 @@ def team_json(conn, site, sid, div, t, teams, rec, conf_rec, cur, frow, ft, fr, 
         pm = None if g["home_pts"] is None else (g["home_pts"] - g["away_pts"]) * (1 if home else -1)
         am = None if g["home_score"] is None or g["status"] != "final" else \
             (g["home_score"] - g["away_score"]) * (1 if home else -1)
+        ty = TOURNEY.get(g["game_id"], {})
         sched.append({
             "id": g["game_id"], "date": g["date"], "tip": g["tipoff_utc"], "status": g["status"],
             "nid": g["source_game_id"] if g["source"] == "ncaa" else None, "home": home,   # for live scores
             "site": "N" if g["neutral"] else ("H" if home else "A"),
             "opp": {"slug": o.get("slug"), "name": o.get("name"), "div": o.get("division"),
-                    "rk": orow["rank_em"] if orow else None},
+                    "rk": orow["rank_em"] if orow else None,
+                    "seed": ty.get("away" if home else "home")},
+            "seed": ty.get("home" if home else "away"), "tourney": ty.get("label"),
             "pts": g["home_score"] if home else g["away_score"],
             "opp_pts": g["away_score"] if home else g["home_score"],
             "pred_margin": r1(pm), "margin": am,
@@ -552,9 +558,10 @@ def tonight(conn, sid, d: dt.date, teams, rec) -> dict:
                WHERE g.date=? AND g.status NOT IN ('missing','canceled')""",
             (MODEL_VERSION, MODEL_VERSION, MODEL_VERSION, d.isoformat())):
         h, a = teams.get(g["home_id"], {}), teams.get(g["away_id"], {})
+        ty = TOURNEY.get(g["game_id"], {})
 
-        def side(tm, tid, pts, rk, pred):
-            return {"slug": tm.get("slug"), "name": tm.get("name"), "div": tm.get("division"),
+        def side(tm, tid, pts, rk, pred, seed):
+            return {"slug": tm.get("slug"), "seed": seed, "name": tm.get("name"), "div": tm.get("division"),
                     "conf": tm.get("conf_id"), "conf_short": tm.get("conf_short"),
                     "conf_name": tm.get("conf_full"), "conf_mid": tm.get("conf_mid"),
                     "region": tm.get("region"),
@@ -565,9 +572,9 @@ def tonight(conn, sid, d: dt.date, teams, rec) -> dict:
             "tip": g["tipoff_utc"], "status": g["status"],
             "tip_src": "school" if g["game_id"] in school_tips(conn) else None,
             "neutral": g["neutral"], "tv": g["broadcast"], "conf_game": g["is_conference"],
-            "crossover": g["crossover"], "type": g["game_type"], "venue": g["venue"],
-            "home": side(h, g["home_id"], g["home_score"], g["h_rk"], g["home_pts"]),
-            "away": side(a, g["away_id"], g["away_score"], g["a_rk"], g["away_pts"]),
+            "crossover": g["crossover"], "type": g["game_type"], "tourney": ty.get("label"), "venue": g["venue"],
+            "home": side(h, g["home_id"], g["home_score"], g["h_rk"], g["home_pts"], ty.get("home")),
+            "away": side(a, g["away_id"], g["away_score"], g["a_rk"], g["away_pts"], ty.get("away")),
             "home_win_prob": r3(g["home_win_prob"]), "poss": r1(g["poss"]),
             "watch": g["score"], "components": json.loads(g["components"]) if g["components"] else None,
             "tags": json.loads(g["tags"]) if g["tags"] else [],
@@ -644,10 +651,11 @@ def game_detail(conn, sid, g, teams, rec, div_ctx, players, gone) -> dict | None
            "status": g["status"], "tv": g["tv"],
            "venue": g["venue"], "neutral": g["neutral"], "conf_game": g["conf_game"],
            "crossover": g["crossover"], "home_win_prob": g["home_win_prob"], "poss": g["poss"],
+           "tourney": g.get("tourney"),
            "watch": g["watch"], "components": g["components"], "tags": g["tags"],
            "excitement": g.get("excitement"),
-           "home": {**side(hid, h), "pts": h["pts"], "pred": h["pred"]},
-           "away": {**side(aid, a), "pts": a["pts"], "pred": a["pred"]}}
+           "home": {**side(hid, h), "seed": h.get("seed"), "pts": h["pts"], "pred": h["pred"]},
+           "away": {**side(aid, a), "seed": a.get("seed"), "pts": a["pts"], "pred": a["pred"]}}
     row = conn.execute("SELECT date FROM games WHERE game_id=?", (g["id"],)).fetchone()
     out["date"] = row[0] if row else None
 
@@ -807,9 +815,11 @@ def game_archive(conn, g, teams, rec) -> dict | None:
                 "ftr": pc(b["ftm"], b["fga"]), "tpar": pc(b["tpa"], b["fga"]), "box": b,
                 "poss": r1(poss)}
 
+    ty = TOURNEY.get(g["game_id"], {})
+
     def side(tid, oid, pts, pred_pts):
         tm = teams[tid]
-        return {"slug": tm["slug"], "name": tm["name"], "div": tm["division"],
+        return {"slug": tm["slug"], "seed": ty.get("home" if tid == hid else "away"), "name": tm["name"], "div": tm["division"],
                 "full_name": tm["full_name"] or tm["name"], "nickname": tm["nickname"],
                 "conf": tm["conf_id"], "conf_short": tm["conf_short"], "conf_name": tm["conf_full"],
                 "town": tm["town"], "w": rec[tid][0], "l": rec[tid][1], "pts": pts,
@@ -819,7 +829,7 @@ def game_archive(conn, g, teams, rec) -> dict | None:
 
     return {"id": g["game_id"], "archived": True, "date": g["date"], "tip": g["tipoff_utc"],
             "status": "final", "tv": g["broadcast"], "venue": g["venue"], "neutral": g["neutral"],
-            "conf_game": g["is_conference"], "crossover": g["crossover"],
+            "conf_game": g["is_conference"], "crossover": g["crossover"], "tourney": ty.get("label"),
             "home_win_prob": r3(pred["home_win_prob"]) if pred else None,
             "poss": r1(pred["poss"]) if pred else None, "ratings_date": pred["ratings_date"] if pred else None,
             "watch": ws["score"] if ws else None,

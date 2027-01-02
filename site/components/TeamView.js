@@ -2,7 +2,7 @@
 import { useMemo, useState } from "react";
 import Link from "next/link";
 import { f1, fmtDate, odds, pct0, signed, tipET, todayET, useData } from "@/lib/data";
-import { Absences, CsvButton, DivPill, Excite, Loading, PercentileChip, Stat, TeamLink, Th, ValRank, excTitle } from "@/components/ui";
+import { Absences, CsvButton, DivPill, Excite, Loading, PercentileChip, Seed, Stat, TeamLink, Th, ValRank, excTitle } from "@/components/ui";
 import { useLiveLines } from "@/lib/live";
 import { FACTORS } from "@/components/FactorsView";
 import PlayerTable from "@/components/PlayerTable";
@@ -197,7 +197,7 @@ function GameList({ games }) {
       {games.map((g) => (
         <tr key={g.id}>
           <td className="tl">{fmtDate(g.date, { month: "short", day: "numeric" })}</td>
-          <td className="tl">{g.site === "A" ? "@" : g.site === "N" ? "vs" : ""} <TeamLink slug={g.opp.slug} div={g.opp.div} name={g.opp.name} />{g.opp.rk ? <span className="rk">#{g.opp.rk}</span> : null}</td>
+          <td className="tl">{g.site === "A" ? "@" : g.site === "N" ? "vs" : ""} <Seed n={g.opp.seed} /><TeamLink slug={g.opp.slug} div={g.opp.div} name={g.opp.name} />{g.opp.rk ? <span className="rk">#{g.opp.rk}</span> : null}</td>
           <td><GameLink g={g} /></td>
           <td>{over(g) ? "" : g.live?.wp != null ? winPct(g.live.wp) : g.win_prob != null ? pct0(g.win_prob) : ""}</td>
           <td>{over(g) ? <Excite e={g.excitement} /> : g.watch != null ? <span title="Watch Score" style={{ color: "var(--gold)" }}>★ {Math.round(g.watch)}</span> : ""}</td>
@@ -377,7 +377,7 @@ function Schedule({ d }) {
             return (
               <tr key={g.id} title={g.crossover ? "Crossover / non-NCAA opponent: counts toward the record only" : undefined}>
                 <td className="tl">{fmtDate(g.date, { month: "short", day: "numeric" })}</td>
-                <td className="tl">{g.site === "A" ? "@ " : g.site === "N" ? "vs " : ""}<TeamLink slug={g.opp.slug} div={g.opp.div} name={g.opp.name} />{g.opp.rk ? <span className="rk">#{g.opp.rk}</span> : null}{g.opp.div && g.opp.div !== d.team.div ? <> <DivPill div={g.opp.div} /></> : null}{g.conf_game ? <span className="rk">conf</span> : null}</td>
+                <td className="tl">{g.site === "A" ? "@ " : g.site === "N" ? "vs " : ""}<Seed n={g.opp.seed} /><TeamLink slug={g.opp.slug} div={g.opp.div} name={g.opp.name} />{g.opp.rk ? <span className="rk">#{g.opp.rk}</span> : null}{g.opp.div && g.opp.div !== d.team.div ? <> <DivPill div={g.opp.div} /></> : null}{g.tourney ? <span className="rk">{g.tourney}</span> : g.conf_game ? <span className="rk">conf</span> : null}</td>
                 <td><GameLink g={g} /></td>
                 <td>{signed(g.pred_margin)}</td>
                 <td>{g.win_prob != null ? pct0(g.win_prob) : "—"}</td>

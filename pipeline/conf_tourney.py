@@ -15,7 +15,8 @@ game), where each round is played and whether the bracket reseeds. Sites:
 odd bracket can be written out instead, as nested pairs of seeds: [1,[8,9]] is the 1 seed
 against the winner of 8 v 9.
 
-ncaa.com lists these games as ordinary conference games, so tag() marks them; standings,
+ncaa.com lists these games as ordinary conference games, so tag() marks them, by date or (D1) by
+the seeds ncaa.com gives only to tournament games; standings,
 regular-season title odds and Stakes leave the marked games out.
 """
 from __future__ import annotations
@@ -96,6 +97,8 @@ def tag(conn, sid: int) -> int:
                        AND game_type='regular' AND home_id IN (SELECT team_id FROM team_seasons
                          WHERE season_id=? AND division=? AND conf_id=?)""",
                     (TAG, sid, f["start"], sid, div, c)).rowcount
+    n += conn.execute("""UPDATE games SET game_type=? WHERE season_id=? AND is_conference=1 AND game_type='regular'
+                         AND home_seed IS NOT NULL AND away_seed IS NOT NULL""", (TAG, sid)).rowcount
     return n
 
 
