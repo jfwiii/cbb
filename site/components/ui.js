@@ -184,3 +184,10 @@ export function Absences({ list }) {
     </ul>
   );
 }
+
+/** "Watch: PSAC Sports Digital Network (free)": the home school's stream, for games not on TV. */
+export function Stream({ s, pre = "" }) {
+  if (!s) return null;
+  const t = s.cost === "paid" ? "Needs a subscription or a single-game pass" : s.cost === "free" ? "Live games are free" : "We haven't confirmed whether it's free";
+  return <>{pre}<a className="stream" href={s.url} target="_blank" rel="noopener noreferrer" title={`The home school's stream. ${t}`}>Watch: {s.name}{s.cost ? ` (${s.cost})` : ""} ↗</a></>;
+}

@@ -31,6 +31,7 @@ LOG = Path(__file__).with_name("methodology_reviewed.json")
 
 # Entry -> the code (or report) it describes. "file.py:a,b" means only those functions or constants.
 SOURCES = {
+    "Watch links": ["pipeline/streams.py", "data/streams.csv"],
     "How accurate is it?": ["reports/phase3/backtest.md"],
     "Team ratings": ["pipeline/ratings.py:fit,division_games,_solve"],
     "Luck and schedule": ["pipeline/ratings.py:compute_luck_sos"],

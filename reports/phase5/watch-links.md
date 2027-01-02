@@ -1,6 +1,6 @@
 # Watch links for D2 and D3 games: scope
 
-January 2, 2027. Research only; nothing is built. None of the 737 D2 and D3 games from January 3 to 9 has a TV listing on the site.
+January 2, 2027. The research below came first; what was built for D2 is at the end. None of the 737 D2 and D3 games from January 3 to 9 has a TV listing on the site.
 
 ## What's out there
 
@@ -42,3 +42,23 @@ announcement; flosports.tv releases on the ASC, SAA and USA South; hardingsports
 4. Neutral sites and tournaments get no link unless the school's page has one.
 
 Start with the D2 list, because it is the quickest gain, then the schedule-page links, then D3.
+
+## Built for D2 (January 2, 2027)
+
+The list covers all 23 D2 conferences and links to the home school's own page where its network has one. All 320 D2 home games from
+January 3 to 9 get a link: 66 free, 189 paid, 65 with no cost shown.
+
+| Conference | Stream | Cost | Basis |
+|---|---|---|---|
+| CCAA, ECC | FloCollege | Paid | FAQs on the conference sites |
+| GLIAC, G-MAC, Gulf South, Lone Star, NE10, SAC | FloCollege | Paid | FloCollege's conference pages and the football guide |
+| GNAC, MIAA, RMAC, GAC (seven schools) | Conference network | Paid | The network's own purchase or help page, 2026-27 |
+| GLVC, NSIC | Conference network | Paid | Football guide |
+| Mountain East | Mountain East TV | Free live | Conference announcement, 2026 |
+| CIAA, Conference Carolinas, PSAC | Conference network | Free | Football guide; the networks have no purchase page |
+| CACC, PacWest, Peach Belt, SIAC, Sunshine State | Conference network | Not shown | No purchase page, but nothing says free either |
+| Harding, Ouachita, Henderson St. | Their own | Free | Site owner; YouTube channels |
+| Northwestern Okla., Southwestern Okla. | Hudl, Wright Media | Not shown | Links on the school schedules |
+
+Conference tournaments can be sold separately (Conference Carolinas and the Peach Belt charged in 2026), so tournament games are never
+marked free. Per-game links from school schedule pages weren't needed for D2, because the list already reaches each school's page.

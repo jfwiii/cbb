@@ -85,6 +85,8 @@ const SECTIONS = [
   ["Data & Testing", "data", [
     ["Where the data comes from", "ncaa.com's scoreboards, box scores and play-by-play for every D1, D2 and D3 game.",
       <p>Everything updates early each morning, with a late-morning catch-up. ESPN is a second check on D1 and supplies neutral sites and TV. A gold * next to a tip time means it came from the home school&apos;s own schedule page because ncaa.com listed a different time.</p>],
+    ["Watch links", "D2 games that aren't on TV link to the home school's stream.",
+      <p>The list is kept by hand, one stream per conference plus the schools that run their own. &ldquo;Free&rdquo; means live games cost nothing. &ldquo;Paid&rdquo; means a subscription or a single-game pass. No label means we haven&apos;t confirmed the cost. Neutral-site and NCAA tournament games get no link, and conference tournaments aren&apos;t marked free because some charge separately.</p>],
     ["Checking the box scores", "A game has to add up before it counts in the ratings.",
       <p>Both teams need a box score, the points must match the final, the number of possessions must be believable, and duplicates are dropped. Games that fail don&apos;t count until they&apos;re fixed: we ask ncaa.com for them again every week, and list them on the <Link href="/status/">status page</Link>.</p>],
     ["How we test it", "Nothing goes into the ratings or predictions unless it holds up on past games, each predicted only from earlier ones.",

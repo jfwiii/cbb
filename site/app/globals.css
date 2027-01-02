@@ -147,6 +147,8 @@ tbody tr:nth-child(even) td.sticky { background: #161f2e; } tbody tr:nth-child(o
 .switchnow { border: 1px solid var(--orange); background: rgba(251,146,60,.08); padding: 10px 14px; margin-bottom: 12px; font-size: 13px; }
 .livegame { display: flex; flex-wrap: wrap; gap: 4px 16px; align-items: baseline; border: 1px solid var(--bdr); background: var(--panel); padding: 9px 14px; margin: 10px 0; font-size: 14px; }
 .livegame.close { border-color: var(--orange); } .livegame:hover { border-color: var(--t3); } .livegame > span:first-child { font-family: 'DM Mono', monospace; font-size: 12px; }
+.sw-r { display: flex; flex-wrap: wrap; gap: 0 14px; align-items: baseline; } .sw-r .stream { font-size: 12px; }
+.stream { color: var(--gold); text-transform: none; letter-spacing: 0; } .stream:hover { text-decoration: underline; }
 .sw-h { font-family: 'Bebas Neue', sans-serif; font-size: 18px; letter-spacing: .6px; color: var(--orange); }
 .switchnow a { display: flex; flex-wrap: wrap; gap: 2px 14px; padding: 5px 0; align-items: baseline; }
 .switchnow a:hover .sw-t { text-decoration: underline; }

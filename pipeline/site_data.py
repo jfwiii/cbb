@@ -26,6 +26,7 @@ from .players import season_players
 from .names import conf_mid, conf_name, conf_short, team_region, team_towns
 from .ratings import MODEL_VERSION, load_fit
 from .season_sim import crossover_rates, simulate
+from .streams import stream_for
 
 LOGO = "https://www.ncaa.com/sites/default/files/images/logos/schools/bgl/{slug}.svg"
 SMALL_SAMPLE = 5
@@ -571,8 +572,11 @@ def tonight(conn, sid, d: dt.date, teams, rec) -> dict:
             "id": g["game_id"], "nid": g["source_game_id"] if g["source"] == "ncaa" else None,
             "tip": g["tipoff_utc"], "status": g["status"],
             "tip_src": "school" if g["game_id"] in school_tips(conn) else None,
-            "neutral": g["neutral"], "tv": g["broadcast"], "conf_game": g["is_conference"],
-            "crossover": g["crossover"], "type": g["game_type"], "tourney": ty.get("label"), "venue": g["venue"],
+            "neutral": g["neutral"], "tv": g["broadcast"],
+            "stream": None if g["status"] == "final" else stream_for(
+                {"slug": h.get("slug"), "conf_id": h.get("conf_id"), "division": h.get("division")},
+                g["broadcast"], g["neutral"], ty.get("label")),
+            "conf_game": g["is_conference"], "crossover": g["crossover"], "type": g["game_type"], "tourney": ty.get("label"), "venue": g["venue"],
             "home": side(h, g["home_id"], g["home_score"], g["h_rk"], g["home_pts"], ty.get("home")),
             "away": side(a, g["away_id"], g["away_score"], g["a_rk"], g["away_pts"], ty.get("away")),
             "home_win_prob": r3(g["home_win_prob"]), "poss": r1(g["poss"]),
@@ -648,7 +652,7 @@ def game_detail(conn, sid, g, teams, rec, div_ctx, players, gone) -> dict | None
         return out
 
     out = {"id": g["id"], "nid": g["nid"], "date": None, "tip": g["tip"], "tip_src": g.get("tip_src"),
-           "status": g["status"], "tv": g["tv"],
+           "status": g["status"], "tv": g["tv"], "stream": g.get("stream"),
            "venue": g["venue"], "neutral": g["neutral"], "conf_game": g["conf_game"],
            "crossover": g["crossover"], "home_win_prob": g["home_win_prob"], "poss": g["poss"],
            "tourney": g.get("tourney"),

@@ -2,7 +2,7 @@
 import { useMemo, useState } from "react";
 import { liveOdds, useLiveExcitement, useLiveLines } from "@/lib/live";
 import { f1, fmtDate, pct0, pctColor, SHADE, signed, tipET, useData } from "@/lib/data";
-import { Absences, ConfName, DivPill, Loading, Stat, Tags, TeamLink, Th, excTitle, playedQuality } from "@/components/ui";
+import { Absences, ConfName, DivPill, Loading, Stat, Stream, Tags, TeamLink, Th, excTitle, playedQuality } from "@/components/ui";
 import Why from "@/components/Why";
 import { playedWhy, qualityWhy, stakesWhy, stylePlayedWhy, styleWhy } from "@/lib/why.mjs";
 
@@ -310,7 +310,7 @@ export default function GameView({ id }) {
           <>
             <div className="lbl" style={{ marginBottom: 8 }}>
               {g.tourney ? <span className="seedl">{g.tourney} · </span> : null}{g.date ? fmtDate(g.date, { weekday: "long", month: "short", day: "numeric" }) : ""} · {final ? "Final" : L ? (L.state === "final" ? L.label : <span className="onnow">● {L.label}</span>) : g.status === "live" ? "Live" : tipET(g.tip, g.date)}{!final && !L && g.status !== "live" && g.tip_src === "school" ? <span title="Time from the home team's schedule page (ncaa.com lists a different time)" style={{ color: "var(--gold)" }}>*</span> : null}
-              {g.tv && !final ? ` · ${g.tv}` : ""}{g.venue ? ` · ${g.venue}` : ""}{g.neutral ? " · neutral site" : ""}{g.conf_game && !g.tourney ? " · conference game" : ""}
+              {final || L?.state === "final" ? "" : g.tv ? ` · ${g.tv}` : <Stream s={g.stream} pre=" · " />}{g.venue ? ` · ${g.venue}` : ""}{g.neutral ? " · neutral site" : ""}{g.conf_game && !g.tourney ? " · conference game" : ""}
             </div>
             <div style={{ display: "flex", gap: 24, flexWrap: "wrap", alignItems: "flex-start", marginBottom: 12 }}>
               <TeamHead s={g.away} final={final} other={g.home} live={L} ours={L?.away} theirs={L?.home} />
