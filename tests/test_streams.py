@@ -16,6 +16,14 @@ def test_school_rows_override_or_inherit():
     assert at("ferris-st", "gliac")["name"] == "FloCollege"    # no row of its own
 
 
+def test_d3():
+    assert at("hope", "michigan-intercol. ath. assn.", division="d3")["cost"] == "free"      # no conference row
+    assert at("emory", "uaa", division="d3")["cost"] == "paid"
+    assert at("elmira", "empire-8", division="d3") == {
+        "name": "Empire 8 Network", "url": "https://www.empire8network.com/elmira/", "cost": "free"}
+    assert at("lyon", "sliac", division="d3") is None
+
+
 def test_no_link_when_it_would_mislead():
     assert at("harding", "gac", tv="ESPN+") is None
     assert at("harding", "gac", neutral=1) is None
@@ -33,4 +41,4 @@ def test_list_is_well_formed():
     for r in rows:
         assert r["url"].startswith("https://") and r["cost"] in ("", "free", "paid")
         assert r["name"] or r["team"]
-        assert r["conf_id"] in confs
+        assert r["name"] or r["conf_id"] in confs

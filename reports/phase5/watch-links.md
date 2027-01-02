@@ -62,3 +62,23 @@ January 3 to 9 get a link: 66 free, 189 paid, 65 with no cost shown.
 
 Conference tournaments can be sold separately (Conference Carolinas and the Peach Belt charged in 2026), so tournament games are never
 marked free. Per-game links from school schedule pages weren't needed for D2, because the list already reaches each school's page.
+
+## Built for D3 (January 2, 2027)
+
+408 of the 417 D3 home games from January 3 to 9 get a link: 120 paid, 45 free, 243 with the cost not confirmed.
+
+- **FloCollege, paid (14 conferences):** AMCC, ASC, CUNYAC, Landmark, Little East, NEWMAC, NWC, OAC, ODAC, SAA, SCAC, SCIAC, UAA, USA
+  South. FloCollege says it has 14 D3 partners, and these are the ones on its conference list.
+- **Conference networks (16):** American Rivers, Atlantic East, CCIW, Centennial, CNE, Empire 8, both MACs, MASCAC, MIAC, Midwest, NCAC,
+  NESCAC, PAC, UMAC, WIAC. None has a purchase page. CNE (Endicott's announcement) and Empire 8 (the conference, 2024-25) say free; the rest
+  say nothing, so they stay unconfirmed. American Rivers and MIAC charge for some playoffs.
+- **School by school (the other 14):** each school's usual link on its conference's men's basketball schedule, November to February, home games
+  only. YouTube counts as free. Thirteen or so schools post a new link for every game, so theirs goes to the school's schedule page.
+- **Not found:** Azusa Pacific, Blackburn, Johnson & Wales (Charlotte), Lesley, Lyon, MUW, New England College, Plattsburgh St., Regent, VTSU
+  Johnson, Westminster (MO).
+
+The GNAC, MASCAC, SUNYAC and C2C sites refuse automated requests and were left alone. Their schools' links come from other conferences'
+schedules, often from a single game, so those are the likeliest to be wrong. All 158 links on hosts that could be read open the right
+school or conference; the others (YouTube, Hudl, school sites) were not opened.
+
+The site shows "($)" for paid and nothing otherwise.

@@ -1,7 +1,8 @@
-"""Where to watch D2 games that aren't on TV: the home school's stream.
+"""Where to watch D2 and D3 games that aren't on TV: the home school's stream.
 
 data/streams.csv is kept by hand and checked before each season. A row without a team is the
 conference's stream; a team's row fills in its own page, and its own name and cost if they differ.
+Some conferences have only school rows. "link on X's schedule": the school's links change every game.
 Cost is free, paid or blank (not confirmed). Sources: reports/phase5/watch-links.md.
 """
 from __future__ import annotations
@@ -23,7 +24,7 @@ def stream_for(home: dict, tv: str | None, neutral, tourney: str | None) -> dict
     """{name, url, cost} for a game at `home` (slug, conf_id, division), or None: on TV, at a neutral
     site, in the NCAA tournament, or nobody listed. Conference tournaments can be sold separately, so
     they never say free."""
-    if tv or neutral or home.get("division") != "d2" or (tourney or "").startswith("NCAA"):
+    if tv or neutral or home.get("division") not in ("d2", "d3") or (tourney or "").startswith("NCAA"):
         return None
     conf = streams().get((home.get("conf_id"), ""))
     own = streams().get((home.get("conf_id"), home.get("slug")))
