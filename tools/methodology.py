@@ -57,7 +57,7 @@ SOURCES = {
     "Opponent-adjusted player stats": ["pipeline/opp_adjust.py", "reports/phase5/opponent-adjusted.md"],
     "Missing players": ["pipeline/absences.py", "reports/phase5/absences.md"],
     "Where the data comes from": ["pipeline/espn.py", "pipeline/tips.py", "site/netlify/functions/dispatch-pipeline.mjs"],
-    "Checking the box scores": ["pipeline/ingest.py:ingest_game,finalize"],
+    "Checking the box scores": ["pipeline/ingest.py:PACE,RECHECK_DAYS,ingest_game,recheck,drop_copies,finalize"],
     "How we test it": ["pipeline/backtest.py", "reports/phase3/backtest.md", "reports/phase4/blowouts-recency.md",
                        "reports/phase5/garbage-time.md", "reports/phase5/absences.md"],
 }

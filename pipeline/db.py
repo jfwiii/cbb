@@ -170,7 +170,7 @@ CREATE TABLE IF NOT EXISTS game_quality (
   has_box INTEGER,                        -- both team boxes present
   box_totals_match INTEGER,               -- box points = final score, both teams
   player_box_complete INTEGER,            -- player points sum to team points, both teams
-  poss_ok INTEGER,                        -- possessions between 50 and 95
+  poss_ok INTEGER,                        -- a believable pace (ingest.PACE)
   is_duplicate INTEGER,                   -- same teams, same date, different source id
   has_pbp INTEGER,
   pbp_has_subs INTEGER,

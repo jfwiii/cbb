@@ -11,7 +11,7 @@ from pathlib import Path
 
 from . import config, crosswalk, db
 from .fetch import Fetcher
-from .ingest import (RunState, coverage, enrich_espn, finalize, fix_dates, ingest_date, now_utc, repair_jerseys,
+from .ingest import (RunState, coverage, enrich_espn, finalize, fix_dates, ingest_date, now_utc, recheck, repair_jerseys,
                      write_pbp_bundles)
 from .ncaa import NcaaClient, conf_seo, team_key
 from .publish import publish
@@ -170,6 +170,10 @@ def cmd_nightly(args) -> int:
     except Exception as e:
         st.errors.append(f"tournament brackets failed: {type(e).__name__}: {e}")
     repair_jerseys(conn, client, log=log)
+    try:   # once a week: games with open issues, and past games that never got a final
+        recheck(conn, client, st, today, config.season_for(today), log=log)
+    except Exception as e:
+        st.errors.append(f"weekly recheck failed: {type(e).__name__}: {e}")
     try:   # D2/D3 tip times from the home team's own schedule page (Phase 5)
         from . import tips
         tips.check(conn, config.season_for(today), today, days=3, log=log)

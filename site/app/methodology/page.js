@@ -86,7 +86,7 @@ const SECTIONS = [
     ["Where the data comes from", "ncaa.com's scoreboards, box scores and play-by-play for every D1, D2 and D3 game.",
       <p>Everything updates early each morning, with a late-morning catch-up. ESPN is a second check on D1 and supplies neutral sites and TV. A gold * next to a tip time means it came from the home school&apos;s own schedule page because ncaa.com listed a different time.</p>],
     ["Checking the box scores", "A game has to add up before it counts in the ratings.",
-      <p>Both teams need a box score, the points must match the final, the number of possessions must be believable, and duplicates are dropped. Games that fail are listed on the <Link href="/status/">status page</Link>.</p>],
+      <p>Both teams need a box score, the points must match the final, the number of possessions must be believable, and duplicates are dropped. Games that fail don&apos;t count until they&apos;re fixed: we ask ncaa.com for them again every week, and list them on the <Link href="/status/">status page</Link>.</p>],
     ["How we test it", "Nothing goes into the ratings or predictions unless it holds up on past games, each predicted only from earlier ones.",
       <><p>Settings were chosen on 2024–25 and then tested on 2025–26. Some ideas that sound right didn&apos;t help:</p>
         <Rows rows={[["Favoring recent games", "Strongly was worse; mildly made no difference"], ["Limiting blowouts", "Worse, or no better at the mildest setting"], ["Skipping garbage time", "Worse"], ["Guessing lineups", "Assuming the last game's lineup gave no real gain"]]} />

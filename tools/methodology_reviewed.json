@@ -118,8 +118,8 @@
   "site/netlify/functions/dispatch-pipeline.mjs": "1d4b94eb75ff"
  },
  "Checking the box scores": {
-  "page": "97d8275ba000",
-  "pipeline/ingest.py:ingest_game,finalize": "9dd1523a14eb"
+  "page": "b0882fdeb03b",
+  "pipeline/ingest.py:PACE,RECHECK_DAYS,ingest_game,recheck,drop_copies,finalize": "6bc37d1e4616"
  },
  "How we test it": {
   "page": "11b074a00494",

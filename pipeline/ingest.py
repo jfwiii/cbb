@@ -18,6 +18,10 @@ from .ncaa import (NcaaClient, conf_name, conf_seo, game_status, name_key, parse
 
 
 PBP_FAIL_LIMIT = 25
+# Believable possessions per 40 minutes, both teams' average. Teams that press all game really do
+# reach 125; the limit was 95 until January 2027 and left their games out (reports/phase5/data-issues.md).
+PACE = (50, 130)
+RECHECK_DAYS = 7        # how often games with open issues are asked for again
 
 
 def now_utc() -> str:
@@ -135,7 +139,8 @@ def small_hours(tip_utc: str | None, day: str) -> tuple[int, int] | None:
 
 
 def ingest_game(conn, client: NcaaClient, d: dt.date, gid: str, g: dict, divs: list,
-                st: RunState, details: bool) -> bool:
+                st: RunState, details: bool, bundle: str | None = None) -> bool:
+    """bundle: the play-by-play archive file's name, when it isn't the day's own (recheck)."""
     status = game_status(g)
     ids = {}
     for side in ("home", "away"):
@@ -238,6 +243,11 @@ def ingest_game(conn, client: NcaaClient, d: dt.date, gid: str, g: dict, divs: l
     parsed = parse_boxscore(box) if bs == 200 else {}
     if bs != 200:
         st.errors.append(f"{d} game {gid}: boxscore HTTP {bs}")
+        if conn.execute("SELECT 1 FROM team_game_box WHERE game_id=?", (game_id,)).fetchone():
+            st.u_box += 1                       # an error now mustn't wipe a box score we already have
+            for div in divs:
+                st.with_box[div] += 1
+            return True
     minutes = 40 + 5 * (num_ot or 0)
     conn.execute("DELETE FROM team_game_box WHERE game_id=?", (game_id,))
     conn.execute("DELETE FROM player_game_box WHERE game_id=?", (game_id,))
@@ -312,13 +322,13 @@ def ingest_game(conn, client: NcaaClient, d: dt.date, gid: str, g: dict, divs: l
         if num_ot is None and summ["periods"]:
             num_ot = max(0, summ["periods"] - 2)
             conn.execute("UPDATE games SET num_ot=? WHERE game_id=?", (num_ot, game_id))
-        st.pbp_bundles[d.isoformat()].append((sid, gid, game_id, raw))
+        st.pbp_bundles[bundle or d.isoformat()].append((sid, gid, game_id, raw))
         conn.execute(
             """INSERT INTO pbp_raw_index (game_id, source, path, fetched_at, bytes, sha256, events)
                VALUES (?,?,?,?,?,?,?) ON CONFLICT(game_id) DO UPDATE SET path=excluded.path,
                fetched_at=excluded.fetched_at, bytes=excluded.bytes, sha256=excluded.sha256,
                events=excluded.events""",
-            (game_id, "ncaa", f"release:pbp-{sid}/pbp-{d.isoformat()}.jsonl.gz", now_utc(),
+            (game_id, "ncaa", f"release:pbp-{sid}/pbp-{bundle or d.isoformat()}.jsonl.gz", now_utc(),
              len(raw), hashlib.sha256(raw).hexdigest(), summ["events"]))
     # One game's missing play-by-play isn't a run error: ncaa.com lacks some feeds for good
     # (they answer 502 on every try). It shows in game_quality ("no play-by-play") and in the
@@ -336,7 +346,7 @@ def ingest_game(conn, client: NcaaClient, d: dt.date, gid: str, g: dict, divs: l
         pv = [possessions(b) for b in team_lines.values()]
         if None not in pv:
             per40 = (sum(pv) / 2) * 40 / minutes
-            poss_ok = 50 <= per40 <= 95
+            poss_ok = PACE[0] <= per40 <= PACE[1]
             if not poss_ok:
                 issues.append(f"possessions/40 = {per40:.1f}")
     pcomplete = has_box and len(player_ok) == 2 and all(player_ok)
@@ -403,6 +413,105 @@ def repair_jerseys(conn: sqlite3.Connection, client: NcaaClient, max_games: int 
     return fixed
 
 
+def _problems(box: dict, hs, as_, minutes: float, events: int) -> set[str]:
+    """What keeps a final off the clean list, for a parsed box: the checks ingest_game makes."""
+    lines = [(box.get(s) or {}).get("team") for s in ("home", "away")]
+    out = set() if events else {"no play-by-play"}
+    if not all(lines):
+        return out | {"missing team box"}
+    if (lines[0]["pts"], lines[1]["pts"]) != (hs, as_):
+        out.add("box totals != final score")
+    pv = [possessions(b) for b in lines]
+    if None in pv or not PACE[0] <= sum(pv) / 2 * 40 / minutes <= PACE[1]:
+        out.add("possessions/40")
+    return out
+
+
+def recheck(conn: sqlite3.Connection, client: NcaaClient, st: RunState, today: dt.date, sid: int,
+            log=lambda m: None) -> dict | None:
+    """Once a week, ask ncaa.com again about this season's games that are past the nightly window
+    and still have an open issue or never got a final score. A game is stored again only if
+    something got better, so a worse answer or an error can't replace what we have."""
+    last = conn.execute("SELECT value FROM kv WHERE key='issues_rechecked'").fetchone()
+    if last and (today - dt.date.fromisoformat(last[0])).days < RECHECK_DAYS:
+        return None
+    edge = (today - dt.timedelta(days=config.REFETCH_DAYS)).isoformat()
+    todo = conn.execute(
+        """SELECT g.game_id, g.source_game_id gid, g.listed_date, g.listed_in, g.status, g.num_ot, q.*
+           FROM games g LEFT JOIN game_quality q USING (game_id)
+           WHERE g.season_id=? AND g.source='ncaa' AND g.listed_date<? AND (g.status IN ('scheduled','live')
+             OR (g.status='final' AND (COALESCE(q.ok_for_ratings,0)=0 OR COALESCE(q.has_pbp,0)=0)
+                 AND COALESCE(q.is_duplicate,0)=0))
+           ORDER BY g.listed_date, g.game_id""", (sid, edge)).fetchall()
+    boards, n = {}, {"games": len(todo), "fixed": 0, "late": 0, "dropped": 0}
+    for r in todo:
+        d, divs, g, heard = dt.date.fromisoformat(r["listed_date"]), (r["listed_in"] or "").split("|"), None, True
+        for div in divs:
+            if (div, d) not in boards:
+                status, games = client.scoreboard(div, d)
+                boards[div, d] = {str(x["gameID"]): x for x in games} if status in (200, 404) else None
+            heard &= boards[div, d] is not None
+            g = g or (boards[div, d] or {}).get(r["gid"])
+        try:
+            if g is None:
+                if heard and r["status"] != "final":        # no longer listed: it wasn't played that day
+                    conn.execute("UPDATE games SET status='missing', updated_at=? WHERE game_id=?", (now_utc(), r["game_id"]))
+                    n["dropped"] += 1
+                continue
+            if game_status(g) != "final":
+                continue
+            if r["status"] == "final":
+                old = {k for k, bad in (("missing team box", not r["has_box"]), ("no play-by-play", not r["has_pbp"]),
+                                        ("box totals != final score", r["has_box"] and not r["box_totals_match"]),
+                                        ("possessions/40", r["has_box"] and not r["poss_ok"])) if bad}
+                bs, box = client.boxscore(r["gid"])
+                if bs != 200:
+                    continue
+                ps, pbp, _ = client.pbp(r["gid"])
+                new = _problems(parse_boxscore(box), to_int(g["home"].get("score")), to_int(g["away"].get("score")),
+                                40 + 5 * (r["num_ot"] or 0), pbp_summary(pbp)["events"] if ps == 200 else 0)
+                if not new < old:
+                    continue
+            if ingest_game(conn, client, d, r["gid"], g, divs, st, True, bundle=f"{d}r{today:%m%d}"):
+                n["fixed" if r["status"] == "final" else "late"] += 1
+                fix_dates(conn, d)
+        except Exception as e:
+            st.errors.append(f"recheck {d} game {r['gid']}: {type(e).__name__}: {e}")
+    conn.execute("INSERT OR REPLACE INTO kv (key, value) VALUES ('issues_rechecked', ?)", (today.isoformat(),))
+    conn.commit()
+    log(f"weekly recheck: {n['games']} games, {n['fixed']} fixed, {n['late']} late finals, {n['dropped']} no longer listed")
+    return n
+
+
+def drop_copies(conn: sqlite3.Connection, sid: int) -> int:
+    """ncaa.com sometimes lists one game under two ids. Keep the better copy (a final, then the
+    fuller data; between two unplayed ones the later tip, since ncaa.com's stray copies include
+    women's start times) and mark the other missing. Finals with different scores are left alone:
+    they stay flagged as duplicates."""
+    pairs = conn.execute(
+        """SELECT a.game_id ida, b.game_id idb, a.home_id=b.home_id same_side, a.status sa, b.status sb,
+                  a.home_score ha, a.away_score aa, b.home_score hb, b.away_score ab, a.tipoff_utc ta, b.tipoff_utc tb,
+                  COALESCE(qa.has_box,0)+COALESCE(qa.box_totals_match,0)+COALESCE(qa.player_box_complete,0)+COALESCE(qa.has_pbp,0) fa,
+                  COALESCE(qb.has_box,0)+COALESCE(qb.box_totals_match,0)+COALESCE(qb.player_box_complete,0)+COALESCE(qb.has_pbp,0) fb
+           FROM games a JOIN games b ON b.season_id=a.season_id AND b.date=a.date AND b.game_id>a.game_id
+             AND ((b.home_id=a.home_id AND b.away_id=a.away_id) OR (b.home_id=a.away_id AND b.away_id=a.home_id))
+           LEFT JOIN game_quality qa ON qa.game_id=a.game_id LEFT JOIN game_quality qb ON qb.game_id=b.game_id
+           WHERE a.season_id=? AND a.status IN ('scheduled','live','final') AND b.status IN ('scheduled','live','final')
+           ORDER BY a.game_id""", (sid,)).fetchall()
+    n, gone = 0, set()
+    for p in pairs:
+        if gone & {p["ida"], p["idb"]}:
+            continue
+        if p["sa"] == p["sb"] == "final" and (p["ha"], p["aa"]) != ((p["hb"], p["ab"]) if p["same_side"] else (p["ab"], p["hb"])):
+            continue
+        rank = lambda s, full, tip: ({"final": 2, "live": 1}.get(s, 0), full, tip or "" if s == "scheduled" else "")  # noqa: E731
+        drop = p["idb"] if rank(p["sa"], p["fa"], p["ta"]) >= rank(p["sb"], p["fb"], p["tb"]) else p["ida"]
+        conn.execute("UPDATE games SET status='missing', updated_at=? WHERE game_id=?", (now_utc(), drop))
+        gone.add(drop)
+        n += 1
+    return n
+
+
 def finalize(conn: sqlite3.Connection, seasons: set[int]) -> None:
     """Derived flags that need every team's season row: crossover, is_conference,
     duplicates, ok_for_ratings.
@@ -454,11 +563,19 @@ def finalize(conn: sqlite3.Connection, seasons: set[int]) -> None:
                                 AND a.team_id=games.away_id AND a.season_id=games.season_id)
                WHERE season_id=?""", (sid,))
         conf_tourney.tag(conn, sid)
+        for q in conn.execute(                      # games checked under the old pace limit
+                """SELECT q.game_id, q.issues, (SELECT AVG(b.poss) * 40 / MAX(b.minutes) FROM team_game_box b
+                     WHERE b.game_id=q.game_id) pace FROM game_quality q JOIN games g USING (game_id)
+                   WHERE g.season_id=? AND q.poss_ok=0""", (sid,)).fetchall():
+            if q["pace"] and PACE[0] <= q["pace"] <= PACE[1]:
+                left = "; ".join(x for x in (q["issues"] or "").split("; ") if x and not x.startswith("possessions/40"))
+                conn.execute("UPDATE game_quality SET poss_ok=1, issues=? WHERE game_id=?", (left or None, q["game_id"]))
+        drop_copies(conn, sid)
         conn.execute(
             """UPDATE game_quality SET is_duplicate = EXISTS (
                  SELECT 1 FROM games g1, games g2
                  WHERE g1.game_id=game_quality.game_id AND g2.game_id!=g1.game_id
-                   AND g2.date=g1.date AND g2.status='final'
+                   AND g2.date=g1.date AND g2.status='final' AND g1.status!='missing'
                    AND MIN(g2.home_id,g2.away_id)=MIN(g1.home_id,g1.away_id)
                    AND MAX(g2.home_id,g2.away_id)=MAX(g1.home_id,g1.away_id))
                WHERE game_id IN (SELECT game_id FROM games WHERE season_id=?)""", (sid,))

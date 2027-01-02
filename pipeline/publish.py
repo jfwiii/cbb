@@ -245,7 +245,16 @@ def status(conn: sqlite3.Connection, generated: str) -> dict:
         """SELECT g.game_id, g.date, g.listed_in, th.name home, ta.name away, q.issues
            FROM game_quality q JOIN games g USING (game_id)
            JOIN teams th ON th.team_id=g.home_id JOIN teams ta ON ta.team_id=g.away_id
-           WHERE g.season_id=? AND (q.ok_for_ratings=0 OR q.has_pbp=0)
+           WHERE g.season_id=? AND g.status='final' AND (q.ok_for_ratings=0 OR q.has_pbp=0)
            ORDER BY g.date DESC LIMIT 200""", (sid,))]
-    return {"generated_at": generated, "season": sid, "season_coverage": season_cov,
+    # games past the nightly window with no final score
+    edge = (config.today_et() - dt.timedelta(days=config.REFETCH_DAYS)).isoformat()
+    issues = [{**i, "ours": not i["issues"] or any(x in i["issues"] for x in ("totals", "possessions"))} for i in issues]
+    issues += [{**dict(r), "issues": "no final score", "ours": False} for r in conn.execute(
+        """SELECT g.game_id, g.date, g.listed_in, th.name home, ta.name away FROM games g
+           JOIN teams th ON th.team_id=g.home_id JOIN teams ta ON ta.team_id=g.away_id
+           WHERE g.season_id=? AND g.status IN ('scheduled','live') AND g.date<?""", (sid, edge))]
+    issues.sort(key=lambda i: i["date"], reverse=True)
+    checked = conn.execute("SELECT value FROM kv WHERE key='issues_rechecked'").fetchone()
+    return {"issues_rechecked": checked[0] if checked else None, "generated_at": generated, "season": sid, "season_coverage": season_cov,
             "open_issues": issues, "recent_runs": runs}

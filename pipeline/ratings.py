@@ -71,6 +71,7 @@ class Params:
 
 
 P = Params()
+GAMES_RULE = 2      # which games count; change it to refit every stored date (2: fast games in, January 2027)
 
 
 def phi(x: float) -> float:
@@ -440,7 +441,8 @@ def run(conn: sqlite3.Connection, seasons: list[int] | None = None, recompute_da
             # A stored fit is reusable only if it used the same settings and prior status.
             # ...including which last-season fit the prior came from: when last season's data
             # grows (e.g. a backfill finishes), every date of this season refits.
-            setup = json.dumps({**asdict(P), "prior": prior_date(conn, sid, div) if prior else None})
+            setup = json.dumps({**asdict(P), "prior": prior_date(conn, sid, div) if prior else None,
+                                "games": GAMES_RULE})
             done = {r[0] for r in conn.execute(
                 "SELECT date FROM model_meta WHERE season_id=? AND division=? AND model_version=? "
                 "AND params=?", (sid, div, MODEL_VERSION, setup))}
