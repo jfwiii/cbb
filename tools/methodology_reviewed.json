@@ -1,4 +1,16 @@
 {
+ "Picking winners": {
+  "page": "daf6dc3c75b5",
+  "reports/phase3/backtest.md": "24bf2959fd61"
+ },
+ "Predicted margins": {
+  "page": "f8b583027d3e",
+  "reports/phase3/backtest.md": "24bf2959fd61"
+ },
+ "Win percentages": {
+  "page": "6298fd431ab5",
+  "reports/phase3/backtest.md": "24bf2959fd61"
+ },
  "Team ratings": {
   "page": "fa63f652e629",
   "pipeline/ratings.py:fit,division_games,_solve": "43aa22362ffc"

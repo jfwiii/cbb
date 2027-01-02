@@ -31,6 +31,9 @@ LOG = Path(__file__).with_name("methodology_reviewed.json")
 
 # Entry -> the code (or report) it describes. "file.py:a,b" means only those functions or constants.
 SOURCES = {
+    "Picking winners": ["reports/phase3/backtest.md"],
+    "Predicted margins": ["reports/phase3/backtest.md"],
+    "Win percentages": ["reports/phase3/backtest.md"],
     "Team ratings": ["pipeline/ratings.py:fit,division_games,_solve"],
     "Last season's role": ["pipeline/ratings.py:Params,keep_for,prior_for"],
     "Home court": ["pipeline/ratings.py:Params,fit,predict"],
@@ -82,8 +85,19 @@ def facts() -> list[tuple[str, str]]:
     w = composite.WEIGHTS["d1"]
     season = f"{excitement.REF_SEASON - 1}–{excitement.REF_SEASON % 100}"
     backtest = (ROOT / "reports/phase3/backtest.md").read_text()
-    mae = lambda row: f"{float(re.search(row + r' \| [\d,]+ \| ([\d.]+)', backtest).group(1)):.1f}"
+    cells = lambda row: [float(x.strip(" %").replace(",", "")) for x in            # the all-divisions table comes first
+                         re.search(row + r" \|(.+?)\|\n", backtest).group(1).split("|")]
+    ours, last, home = cells("Tuned model"), cells("Baseline: last season.s final ratings"), cells("Baseline: home court only")
+    bins = {k: (float(n.replace(",", "")), float(a)) for k, n, a in
+            re.findall(r"\| (\d+-\d+)% \| ([\d,]+) \| [\d.]+% \| ([\d.]+)%", backtest)}
+    (n1, up), (n2, down) = bins["70-80"], bins["20-30"]                 # home favorites, and road ones
     out = [
+        ("Picking winners", f"winner in {ours[5]:.0f}% of games"),
+        ("Picking winners", f"home team would have gotten {home[5]:.0f}%"),
+        ("Picking winners", f"final ratings, {last[5]:.0f}%"),
+        ("Predicted margins", f"off by about {ours[1]:.0f} points"),
+        ("Predicted margins", f"missed by {home[1]:.0f}."),
+        ("Win percentages", f"70–80% chance won about {(n1 * up + n2 * (100 - down)) / (n1 + n2):.0f}% of the time"),
         ("Last season's role", f"starts from {pc(P.prior_keep)} of last season's"),
         ("Game predictions", f"shrink the gap by {pc(1 - P.conf_scale)}"),
         ("Season projection", f"{season_sim.SIMS:,} times"),
@@ -117,8 +131,8 @@ def facts() -> list[tuple[str, str]]:
         ("Missing players", f"up to {absences.MAX_MISSED} in a row"),
         ("Missing players", f"within the last {({2: 'two'})[absences.BACK_FOR]} games after missing "
                             f"{({3: 'three'})[absences.BACK_MISSED]} or more"),
-        ("How we test it", f"final margin by {mae('Tuned model')} points"),
-        ("How we test it", f"missed by {mae('Baseline: last season.s final ratings')}."),
+        ("How we test it", f"final margin by {ours[1]:.1f} points"),
+        ("How we test it", f"missed by {last[1]:.1f}."),
     ]
     return out
 
@@ -131,6 +145,9 @@ def claims() -> list[str]:
         bad.append("Last season's role: says older games and blowouts count fully, and the settings now discount them")
     if P.hca_mode == "conf":
         bad.append("Home court: says the edge is the same for every team in a division")
+    games = re.search(r"Tuned model \| ([\d,]+)", (ROOT / "reports/phase3/backtest.md").read_text()).group(1)
+    if f"Based on {games} games" not in PAGE.read_text():
+        bad.append(f"How accurate is it: the backtest covers {games} games, and the note doesn't say so")
     d = next(x[2] for x in glossary.GLOSSARY if x[0] == "Watch")
     for n, v in (("quality", watch.W_CQ), ("style", watch.W_X), ("stakes", watch.W_S)):
         if f"{round(100 * v)}% {n}" not in d:
@@ -146,7 +163,7 @@ def entries(src: str | None = None) -> dict[str, str]:
     for title, body in zip(parts[1::2], parts[2::2]):
         body = re.sub(r"<Rows rows=\{\[(.*?)\]\} />",                            # tables
                       lambda m: re.sub(r'\["([^"]*)", "([^"]*)"\],?', r" \1 \2 ", m.group(1)), body)
-        body = re.sub(r"\n  \]\],.*", "", body, flags=re.S)                      # the next section's heading
+        body = re.sub(r"\n  \](\]|, ).*", "", body, flags=re.S)                      # the next section's heading
         body = html.unescape(re.sub(r"</?[a-zA-Z]*[^<>]*?>", " ", body))
         out[title] = re.sub(r"\s+([.,:;])", r"\1", re.sub(r"\s+", " ", body)).replace("’", "'").strip()
     return out

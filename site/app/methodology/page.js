@@ -6,8 +6,16 @@ const Rows = ({ rows }) => (
   <table className="mtab"><tbody>{rows.map(([a, b]) => <tr key={a}><th scope="row">{a}</th><td>{b}</td></tr>)}</tbody></table>
 );
 
-// [section, id, [[title, lead sentence, details, id]]]
+// [section, id, [[title, lead sentence, details, id]], note]; with a note, the cards' titles aren't shown
 const SECTIONS = [
+  ["How accurate is it?", "accuracy", [
+    ["Picking winners", "We picked the winner in 72% of games last season.",
+      <p>Always taking the home team would have gotten 60%, and going by the previous season&apos;s final ratings, 67%.</p>],
+    ["Predicted margins", "Our predicted margin was off by about 9 points on average.",
+      <p>That sounds like a lot, but college games swing widely. Always predicting a typical home win would have missed by 12.</p>],
+    ["Win percentages", "Our percentages mean what they say.",
+      <p>Teams we gave a 70–80% chance won about 74% of the time. So roughly one in four of those favorites lost, as expected.</p>],
+  ], "Based on 14,724 games across all three divisions in 2025–26, each predicted using only earlier games."],
   ["Ratings & Predictions", "ratings", [
     ["Team ratings", "How many points better or worse than an average team in its division, per 100 possessions.",
       <><p>Each rating accounts for who a team played and where. The three divisions are rated separately, and games against other divisions count toward records only. Every rating has a margin of error: hover over a team&apos;s rank to see its likely range.</p>
@@ -85,12 +93,13 @@ export default function Methodology() {
     <>
       <div className="sh"><div className="st">Methodology</div><div className="sd">How the numbers on this site are made, in plain terms.</div></div>
       <nav className="mjump" aria-label="Sections">{SECTIONS.map(([t, id]) => <a key={id} className="fb" href={`#${id}`}>{t}</a>)}</nav>
-      {SECTIONS.map(([section, sid, entries]) => (
+      {SECTIONS.map(([section, sid, entries, note]) => (
         <section key={sid} id={sid} className="msec">
           <h2 className="h2">{section}</h2>
           <div className="mcards">{entries.map(([t, lead, body, id]) => (
-            <div key={t} id={id} className="panel mcard"><h3>{t}</h3><p className="mlead">{lead}</p>{body}</div>
+            <div key={t} id={id} className="panel mcard">{note ? null : <h3>{t}</h3>}<p className="mlead">{lead}</p>{body}</div>
           ))}</div>
+          {note ? <div className="legend">{note}</div> : null}
         </section>
       ))}
     </>
