@@ -1,5 +1,5 @@
 "use client";
-import { useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { addDays, byRegion, fmtDate, lastNight, onNow, pct0, stillOn, tipET, todayET, useData } from "@/lib/data";
@@ -74,11 +74,11 @@ function Pregame({ g, final }) {
   );
 }
 
-/** Games worth switching to right now, best Watch Score first. */
-function SwitchNow({ games }) {
+/** Games worth switching to right now, best first. */
+function SwitchNow({ games, rank }) {
   const [all, setAll] = useState(false);
   if (!games.length) return null;
-  const sorted = [...games].sort((a, b) => (b.watch ?? -1) - (a.watch ?? -1));
+  const sorted = [...games].sort((a, b) => rank(b) - rank(a));
   return (
     <div className="switchnow">
       <div className="sw-h" title="8 minutes or less left, or overtime, and the trailing team still has at least a 20% chance. Scores run a minute or two behind.">Switch to {games.length > 1 ? "these" : "this"} now</div>
@@ -94,11 +94,13 @@ function SwitchNow({ games }) {
   );
 }
 
-function WatchCard({ g, date, live, line }) {
+function WatchCard({ g, date, live, line, always, onExc }) {
   const final = g.status === "final";
   const L = line && line.state !== "pre" ? line : null;      // live or just finished
   const over = final || L?.state === "final";
-  const [card, exc] = useLiveExcitement(g, final ? null : L);
+  const [card, exc] = useLiveExcitement(g, final ? null : L, always);
+  const rating = exc?.excitement;
+  useEffect(() => { if (rating != null) onExc(g.id, rating); }, [g.id, rating, onExc]);
   const pts_ = (s) => (L ? L[s === g.home ? "home" : "away"] : s.pts);
   const won = (s, o) => over && pts_(s) != null && pts_(o) != null && pts_(s) > pts_(o);
   const pts = (s, o) => over || L ? <span className={`gpts ${won(s, o) ? "win" : ""}`}>{pts_(s)}</span>
@@ -138,6 +140,7 @@ export default function Tonight() {
   const slateDay = !late ? today : held === late || held === today ? held : null;
   const date = asked || slateDay || late;
   const [live, setLive] = useState(false);
+  const [sort, setSort] = useState("exc");      // for On now
   const got = useData(`tonight/${date}.json`);
   const state = got.data && got.data.date !== date ? { data: null, error: null, loading: true } : got;
   const current = feedCovers(date, now);
@@ -166,7 +169,7 @@ export default function Tonight() {
     <>
       <div className="sh">
         <div className="st">{!asked || asked === slateDay ? "Today's Games" : "Games"}</div>
-        <div className="sd">Ranked by <Link href="/methodology/#watch-score">Watch Score</Link></div>
+        <div className="sd">Ranked by {current && live && sort === "exc" ? <Link href="/methodology/#live-excitement">live Excitement</Link> : <Link href="/methodology/#watch-score">Watch Score</Link>}</div>
       </div>
       <div className="datenav">
         <button className="fb" onClick={() => go(addDays(date, -1))}>◀ Prev</button>
@@ -186,13 +189,13 @@ export default function Tonight() {
         </label>
       </div>
       <Loading state={deciding ? { data: null, error: null, loading: true } : state.error ? { ...state, error: { message: "No slate published for this date yet (the slate covers 3 days back to 7 days ahead)" } } : state}>
-        {(data) => <Slate data={data} div={div} minScore={minScore} live={current && live} now={now} feed={feed} />}
+        {(data) => <Slate data={data} div={div} minScore={minScore} live={current && live} now={now} feed={feed} sort={sort} setSort={setSort} />}
       </Loading>
     </>
   );
 }
 
-function Slate({ data, div, minScore, live, now, feed }) {
+function Slate({ data, div, minScore, live, now, feed, sort, setSort }) {
   const [conf, setConf] = useState("");
   const [region, setRegion] = useState("");
   useEffect(() => { setConf(""); setRegion(""); }, [div]);
@@ -211,12 +214,25 @@ function Slate({ data, div, minScore, live, now, feed }) {
   }), [data, now, feed]);
   const inDiv = (g) => (div === "all" || g.home.div === div || g.away.div === div) &&
     (div === "all" || (!region && !conf) || match(g.home) || match(g.away)) && (minScore === 0 || (g.watch ?? -1) >= minScore);
-  const games = useMemo(() => all.filter((g) =>
-    (!live || g._live) && inDiv(g)), [all, live, div, minScore, region, conf]);
+  // Live Excitement by game. Answers arrive one by one; collecting them for a moment keeps the
+  // cards from reshuffling with each.
+  const [exc, setExc] = useState({});
+  const wait = useRef(null), got = useRef({});
+  const onExc = useCallback((id, v) => {
+    got.current[id] = v;
+    wait.current ??= setTimeout(() => { wait.current = null; setExc({ ...got.current }); }, 1500);
+  }, []);
+  useEffect(() => () => clearTimeout(wait.current), []);
+  // The Watch Score, on the same scale, stands in when a game has no rating: its first five minutes, or gaps in the play-by-play.
+  const rank = (g) => (sort === "exc" ? exc[g.id] : null) ?? g.watch ?? -1;
+  const games = useMemo(() => {
+    const on = all.filter((g) => (!live || g._live) && inDiv(g));
+    return live ? on.sort((a, b) => rank(b) - rank(a)) : on;
+  }, [all, live, div, minScore, region, conf, exc, sort]);
   const hot = all.filter((g) => g._line?.close && inDiv(g));
   return (
     <>
-      <SwitchNow games={hot} />
+      <SwitchNow games={hot} rank={rank} />
       {div !== "all" && (confs.length || regions.length) ? (
         <div className="tbl-ctrl" style={{ marginTop: -4 }}>
           {regions.length ? (
@@ -230,8 +246,10 @@ function Slate({ data, div, minScore, live, now, feed }) {
           <span className="lbl">{games.length} game{games.length === 1 ? "" : "s"}</span>
         </div>
       ) : null}
-      {live ? <div className="lbl" style={{ marginBottom: 8 }}>{games.length ? `${games.length} game${games.length === 1 ? "" : "s"} on now` : "Nothing on right now"}{feed ? "" : ", going by tip times (live scores aren't loading)"}</div> : null}
-      {games.length ? <div className="cards">{games.map((g) => <WatchCard key={g.id} g={g} date={g._date} live={g._live} line={g._line} />)}</div> : live ? null : <div className="disc">No games match.</div>}
+      {live ? <div className="lbl" style={{ marginBottom: 8, display: "flex", flexWrap: "wrap", alignItems: "center", gap: 8 }}><span>{games.length ? `${games.length} game${games.length === 1 ? "" : "s"} on now` : "Nothing on right now"}{feed ? "" : ", going by tip times (live scores aren't loading)"}</span>
+        <span className="fbtns" style={{ marginLeft: "auto" }}>{[["exc", "Live Excitement", "Where each game's Excitement is heading. Games without a live rating go by their Watch Score"], ["watch", "Watch Score", "The pregame ranking"]].map(([k, l, t]) => (
+          <button key={k} className={`fb ${sort === k ? "on" : ""}`} title={t} aria-pressed={sort === k} onClick={() => setSort(k)}>{l}</button>))}</span></div> : null}
+      {games.length ? <div className="cards">{games.map((g) => <WatchCard key={g.id} g={g} date={g._date} live={g._live} line={g._line} always={live && sort === "exc"} onExc={onExc} />)}</div> : live ? null : <div className="disc">No games match.</div>}
     </>
   );
 }

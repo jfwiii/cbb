@@ -94,15 +94,32 @@ export function useLiveLines(games) {
 }
 
 const PBP = process.env.NEXT_PUBLIC_PBP_URL || "/api/pbp";
+
+// Play-by-play reads, three at a time: On now asks for every game being played at once, and the
+// service behind them allows only a few requests a second.
+let busy = 0;
+const queue = [];
+function next() {
+  while (busy < 3 && queue.length) {
+    const [id, done] = queue.shift();
+    busy += 1;
+    fetch(`${PBP}?id=${id}`).then((x) => (x.ok ? x.json() : null)).catch(() => null)
+      .then((x) => { busy -= 1; done(x); next(); });
+  }
+}
+const readPbp = (id, done) => { queue.push([id, done]); next(); };
+
 const SOON = 300;       // seconds of play before a projection is shown
 
 /** Live Excitement for a game page or card: [ref for the element it belongs to, rating or null].
  *  Reads play-by-play every two minutes while the game is on and that element is on screen, and
- *  once more at the final. See project() in excite.mjs. */
-export function useLiveExcitement(g, L) {
+ *  once more at the final; with `always`, off screen too, half as often. See project() in excite.mjs. */
+export function useLiveExcitement(g, L, always = false) {
   const el = useRef(null);
   const [seen, setSeen] = useState(false);
   const [r, setR] = useState(null);
+  const read = useRef(0), alive = useRef(true);
+  useEffect(() => { alive.current = true; return () => { alive.current = false; }; }, []);
   const spread = g.home.pred != null && g.away.pred != null ? g.home.pred - g.away.pred : null;
   const on = L?.state === "live" || L?.state === "final", over = L?.state === "final";
   const want = on && spread != null && g.components?.q != null && !g.excitement;
@@ -114,17 +131,22 @@ export function useLiveExcitement(g, L) {
     return () => o.disconnect();
   }, [want]);
   useEffect(() => {
-    if (!want || !seen) return undefined;
-    let ok = true;
+    if (!want || !(seen || always)) return undefined;
     const load = () => {
-      if (document.hidden) return;
-      fetch(`${PBP}?id=${g.nid}`).then((x) => (x.ok ? x.json() : null)).then((x) => { if (ok && x?.el) setR(x); }).catch(() => {});
+      if (document.hidden || (!over && Date.now() - read.current < MIN)) return;     // or just read: scrolled out and back
+      read.current = Date.now();
+      readPbp(g.nid, (x) => {
+        if (!alive.current) return;
+        if (x?.el) setR(x);
+        else if (!x) read.current = 0;
+      });
     };
     load();
-    if (over) return () => { ok = false; };
-    const i = setInterval(load, 2 * MIN);
-    return () => { ok = false; clearInterval(i); };
-  }, [want, seen, over, g.nid]);
+    if (over) return undefined;
+    const i = setInterval(load, (seen ? 2 : 4) * MIN);
+    const again = setInterval(() => { if (!read.current) load(); }, 40000);      // the last read failed
+    return () => { clearInterval(i); clearInterval(again); };
+  }, [want, seen, always, over, g.nid]);
   const e = useMemo(() => (want && r && r.el >= SOON && L.away != null && L.home != null ? project(r, ref, g.components, spread, [L.away, L.home], over) : null),
     [want, r, ref, g.components, spread, L?.away, L?.home, over]);
   return [el, e];

@@ -78,14 +78,14 @@
  },
  "Live scores": {
   "page": "3b3dfec6534c",
-  "site/lib/live.js": "5074e565a8c8",
+  "site/lib/live.js": "6a3a7b898c46",
   "site/lib/feed.mjs": "4ccaf1d05372",
   "site/netlify/functions/live.mjs": "2d1154075f1d"
  },
  "Live Excitement": {
-  "page": "26c2624147bb",
+  "page": "9cda2d7b6597",
   "site/lib/excite.mjs": "dc0dc3885af2",
-  "site/lib/live.js": "5074e565a8c8",
+  "site/lib/live.js": "6a3a7b898c46",
   "reports/phase5/live-excitement.md": "2e0b203820d8"
  },
  "BPM": {

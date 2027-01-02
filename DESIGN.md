@@ -236,6 +236,8 @@ The home page is Tonight, the Watch Score slate, for most of the season and the 
 
 **Switch now.** Live cards show a win probability (`win_prob` in `pipeline/pbp.py`, mirrored in `site/lib/live.js`). A game with 8 minutes or less left, or in overtime, whose trailing team still has at least a 20% chance is outlined and listed at the top of the Scoreboard, best Watch Score first. On 12,000 games from 2024-26 the rule flags 43% of games for about 4 minutes; 60% of those finish within 5 points or in overtime (base rate 30%). A 5-minute window was more selective (35%, 70%) but too short given the feed's delay. Between divisions there is no projection, so the flag uses an even spread and no percentage is shown.
 
+**On now** ranks by live Excitement (Watch Score until five minutes in, or by choice), so it reads play-by-play for every live game: three at a time, every four minutes off screen.
+
 **Live Excitement.** Live D1-D3 games with a Watch Score show their projected final Excitement on the Scoreboard card and game page from five minutes in. `/api/pbp?id=` (`site/netlify/functions/pbp.mjs`) reads one game's play-by-play and returns the score timeline and style counts; the browser asks only for live games on screen, every two minutes, and the CDN keeps each answer 100 seconds. `site/lib/excite.mjs` projects the rating: swing so far plus the swing still expected from this win probability and time left, Style so far blended with pregame Style, and pregame Q and Stakes. The scale comes from `excitement/live.json`. Accuracy: `reports/phase5/live-excitement.md`.
 
 Netlify costs (credit plan): each production deploy is 15 credits, far more than the live feed, so site changes are pushed in batches.

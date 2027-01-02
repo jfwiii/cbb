@@ -67,7 +67,7 @@ const SECTIONS = [
     ["Live scores", "Scores come from ncaa.com about once a minute and run a minute or two behind.",
       <p>The live win chance uses the score, the time left and the pregame prediction. We suggest switching to a game when 8 minutes or less are left, or it&apos;s in overtime, and the trailing team still has at least a 20% chance. Over two past seasons, 60% of those games finished within 5 points or in overtime, against 30% of all games.</p>],
     ["Live Excitement", "Where a game's Excitement rating is heading, starting five minutes in.",
-      <p>It combines what has happened so far with what usually still happens from that score and time. On 1,664 games in December 2026, it missed the final rating by about 10 points five minutes in, 6 at halftime and 3 with five minutes left. The overnight update sets the final number.</p>],
+      <p>It combines what has happened so far with what usually still happens from that score and time. On 1,664 games in December 2026, it missed the final rating by about 10 points five minutes in, 6 at halftime and 3 with five minutes left. The overnight update sets the final number. On the Scoreboard, &ldquo;On now&rdquo; puts the highest live Excitement first. A game without a live rating goes by its Watch Score.</p>, "live-excitement"],
   ]],
   ["Players", "players", [
     ["BPM", "Box plus-minus: how many points per 100 possessions a player adds over an average player.",

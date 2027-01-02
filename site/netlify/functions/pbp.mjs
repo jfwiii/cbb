@@ -1,7 +1,7 @@
 // One game's play-by-play, boiled down to what live Excitement needs: GET /api/pbp?id=<ncaa game id>
 //   {"el": seconds played, "period", "timeline": [[elapsed, home, away, period], ...], "poss",
 //    "threes", "dunks", "trans", "home", "away"}, or {"el": 0} when there is none.
-// Browsers ask only for live games on screen. The CDN keeps each game's answer for 100 seconds,
+// Browsers ask for live games on screen, or for all of them when ranking what is on now. The CDN keeps each game's answer for 100 seconds,
 // so each live game is read from ncaa.com's feed at most about once every two minutes.
 import { readGame } from "../../lib/excite.mjs";
 
