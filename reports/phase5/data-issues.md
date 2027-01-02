@@ -32,3 +32,6 @@ scores are left flagged.
 The nightly job asks for the last three days again. `recheck` now also asks, once every seven days, for this season's games with an
 open issue or no final score. It stores an answer only if something got better, and an error can no longer wipe a stored box score.
 Rechecked play-by-play goes in its own archive file (`pbp-<date>r<MMDD>.jsonl.gz`), so the day's file isn't overwritten.
+
+First run, on a copy of the database: it found 16 finished games whose results never arrived. With all three changes, open issues
+fall from 57 to 15, and 6 of 6,910 finals this season stay out of the ratings.
