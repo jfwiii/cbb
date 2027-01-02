@@ -1,4 +1,5 @@
 import Link from "next/link";
+import MethodCard from "../../components/MethodCard";
 
 export const metadata = { title: "Methodology · jfwiii.net College Basketball" };
 
@@ -18,9 +19,12 @@ const SECTIONS = [
   ], "Based on 14,724 games across all three divisions in 2025–26, each predicted using only earlier games."],
   ["Ratings & Predictions", "ratings", [
     ["Team ratings", "How many points better or worse than an average team in its division, per 100 possessions.",
-      <><p>Each rating accounts for who a team played and where. The three divisions are rated separately, and games against other divisions count toward records only. Every rating has a margin of error: hover over a team&apos;s rank to see its likely range.</p>
+      <><p>Each rating accounts for who a team played and where. The three divisions are rated separately, and games against other divisions count toward records only. Every rating has a margin of error: hover over or tap a team&apos;s rank to see its likely range.</p>
         <Rows rows={[["Margin", "Off minus Def: the overall rating"], ["Off", "Points scored per 100 possessions"], ["Def", "Points allowed per 100 (lower is better)"], ["Tempo", "Possessions per 40 minutes"]]} />
-        <p>All four are against an average opponent on a neutral floor. Some pages call them AdjEM, AdjO, AdjD and AdjT.</p></>],
+        <p>All four are against an average opponent on a neutral floor. Some pages call them AdjEM, AdjO, AdjD and AdjT.</p>
+        <p><b>What&apos;s a good Margin?</b> An average team is 0. The best tenth of a division starts in the low 20s in D1, the mid-teens in D2 and the high teens in D3. Compare teams only within a division.</p></>],
+    ["Luck and schedule", "Three columns on the Ratings table that put a team's record in context.",
+      <Rows rows={[["Luck", "Wins above or below what our predictions expected. A high number usually means close or surprising wins."], ["SOS", "Strength of schedule: the average Margin of the division opponents it has played. Higher is tougher."], ["NCSOS", "The same, for nonconference opponents only"]]} />],
     ["Last season's role", "Early on, a rating leans on last season. Its own games take over as they add up.",
       <p>Each team starts from 75% of last season&apos;s final rating, with the rest pulled toward its conference&apos;s average. After that, every game this season counts about equally, and full margins count. We tested giving less weight to older games and to blowouts, and both made predictions worse.</p>],
     ["Home court", "Worth roughly 2 to 3 points a game, depending on the division.",
@@ -39,14 +43,15 @@ const SECTIONS = [
         <p>The label goes by a team&apos;s chance of getting in <em>without</em> winning its conference tournament:</p>
         <Rows rows={[["Lock", "99% or more"], ["Near-Lock", "90–99%"], ["Solidly In", "70–90%"], ["On the Bubble", "30–70%"], ["Outside Looking In", "10–30%"], ["Must Win Conference Tournament", "Under 10%"]]} />
         <p>Checked as of December 23 in each of the past four seasons, all 99 Locks and Near-Locks made it, as did 124 of 147 Solidly In teams. Three of those seasons helped set the model, so expect it to do a little worse on new ones.</p>
+        <p>D3 odds are less certain than the others. In the one season not used to build the model, they were noticeably less accurate.</p>
         <p>Odds end on selection day: March 1 in D3, March 7 in D2 and March 14 in D1.</p></>, "tournament-odds"],
     ["The projected bracket", "Until the real D1 and D2 brackets come out, the Tournament pages use our best guess at the field.",
-      <p>It takes each conference&apos;s likeliest champion, then the best at-large candidates. Seeds follow the same results measure as the bids, with a small nudge for rating in D1. D2 teams are seeded within their region.</p>],
+      <p>It takes each conference&apos;s likeliest champion, then the best at-large candidates. Seeds follow the same results measure as the bids, with a small nudge for rating in D1. D2 teams are seeded within their region. D3 has odds and labels but no bracket pages, because its tournament isn&apos;t seeded and ncaa.com doesn&apos;t name its regions.</p>],
     ["Bracket simulation", "We play the whole bracket 50,000 times and count how often each team gets to each round.",
       <p>Ratings will shift before Selection Sunday, so the projected bracket allows for a wider range of outcomes. Once games begin, the odds update after each round, and you can look back at what they were earlier. In D2, the top seed gets home court in its regional.</p>],
     ["The ratings blend", "For the real D1 bracket, we combine four rating systems instead of relying on ours alone.",
       <><Rows rows={[["KenPom", "35%"], ["Torvik", "25%"], ["Ours", "25%"], ["Massey", "15%"]]} />
-        <p>In the 2021–2026 tournaments, any sensible blend beat KenPom alone. The blend is set on Selection Sunday, then moves with our own rating. The D2 bracket will combine ours with Massey&apos;s. Until then, both use only ours.</p></>],
+        <p>In the 2021–2026 tournaments, any sensible blend beat KenPom alone. The blend is set on Selection Sunday, then moves with our own rating. The D2 bracket will be half ours and half Massey&apos;s, since KenPom and Torvik cover only D1. Until then, both use only ours.</p></>],
     ["Lineup news in the tournament", "Confirmed injury news can move a team's tournament odds.",
       <p>It counts at half of what the player&apos;s numbers say he&apos;s worth, because in past seasons teammates made up the rest. We use sourced reports only, never a guess from a box score. Regular-season ratings and predictions aren&apos;t adjusted.</p>, "lineup-news"],
     ["Bracket Optimizer", "Finds the bracket most likely to win your pool, which isn't always the likeliest bracket.",
@@ -57,7 +62,8 @@ const SECTIONS = [
   ["Watch Score & Excitement", "watch", [
     ["Watch Score", "How much a game is worth watching, from 0 to 100, before it's played.",
       <><Rows rows={[["Quality 35%", "A close game between good teams. A quarter of the closeness counts whoever is playing; the rest depends on how good they are."], ["Style 35%", "Mostly how fast and high-scoring it should be. A fifth is for teams with unusual or clashing styles."], ["Stakes 30%", "How much the result could change either team's chances at a conference regular-season title, an NCAA bid or a top seed."]]} />
-        <p>A top seed means No. 4 or better in D1, No. 1 in the region in D2 and the top 16 in D3. Stakes reach 100 when those chances would move by 35 points or more in all. Hover over or tap any of the three numbers to see why a game scored that way.</p></>, "watch-score"],
+        <p>A top seed means No. 4 or better in D1, No. 1 in the region in D2 and the top 16 in D3. Stakes reach 100 when those chances would move by 35 points or more in all. Hover over or tap any of the three numbers to see why a game scored that way.</p>
+        <p><b>What&apos;s a good score?</b> A typical game is around 30. The best tenth start in the high 40s, and only about one in a hundred reaches the mid-60s.</p></>, "watch-score"],
     ["Excitement", "How good the game turned out to be: the Watch Score formula, using what actually happened.",
       <><p><b>Quality</b> uses how much the result was really in doubt, from how far each team&apos;s chance to win swung during the game. Late swings count the most.</p>
         <p><b>Style</b> uses the game&apos;s actual pace, scoring, threes, dunks and fast breaks.</p>
@@ -69,7 +75,9 @@ const SECTIONS = [
   ]],
   ["Players", "players", [
     ["BPM", "Box plus-minus: how many points per 100 possessions a player adds over an average player.",
-      <p>Each thing in the box score is worth what it has meant to winning (a made 3 is +1.7, a turnover −1.0), compared with other players at his position. Each team&apos;s players are then adjusted so that together they match the team&apos;s rating. It predicts next season&apos;s team strength better than ORtg and usage do. <a href="https://github.com/jfwiii/cbb/blob/main/reports/phase5/bpm.md">Read the full report</a>.</p>],
+      <p>Each thing in the box score is worth what it has meant to winning (a made 3 is +1.7, a turnover −1.0), compared with other players at his position. Each team&apos;s players are then adjusted so that together they match the team&apos;s rating. Among regulars, 0 is typical, about +6 is the best tenth and +11 or so is the best one in a hundred. It predicts next season&apos;s team strength better than ORtg and usage do. <a href="https://github.com/jfwiii/cbb/blob/main/reports/phase5/bpm.md">Read the full report</a>.</p>],
+    ["ORtg, usage and TS%", "Three common stats for how well, and how much, a player scores.",
+      <Rows rows={[["ORtg", "Points he produces per 100 possessions he uses, counting assists and offensive rebounds"], ["Usg%", "Share of his team's possessions he uses while on the floor. An even share is 20%."], ["TS%", "Shooting efficiency with 3s and free throws counted"]]} />],
     ["Shot types and on-court numbers", "These come from play-by-play, and only from games where it matches the box score.",
       <p>At the rim means layups, dunks and tip-ins. Transition means a shot within 8 seconds of a defensive rebound or steal. On-court numbers show how the team does while a player is on the floor, so they also reflect his teammates and opponents. Leaving out garbage time made predictions worse, so every minute counts.</p>],
     ["Opponent-adjusted player stats", "The Players pages can adjust PPG, ORtg, TS%, eFG% and FTr for the defenses a player has faced and for home court.",
@@ -78,13 +86,15 @@ const SECTIONS = [
       <><p>That means players averaging 20 or more minutes who missed their team&apos;s latest games (up to 11 in a row), or who returned within the last two games after missing three or more. It comes from box scores, so it shows who didn&apos;t play, not why.</p>
         <p>Teams missing such a player fell short of our prediction by about 0.3 points if he played 20–25 minutes and 1.3 if he played 30 or more. Regular-season ratings and predictions aren&apos;t adjusted for it. Tournament odds count <a href="#lineup-news">confirmed news</a> only.</p></>],
   ]],
-  ["Data & Accuracy", "data", [
+  ["Data & Testing", "data", [
     ["Where the data comes from", "ncaa.com's scoreboards, box scores and play-by-play for every D1, D2 and D3 game.",
       <p>Everything updates early each morning, with a late-morning catch-up. ESPN is a second check on D1 and supplies neutral sites and TV. A gold * next to a tip time means it came from the home school&apos;s own schedule page because ncaa.com listed a different time.</p>],
     ["Checking the box scores", "A game has to add up before it counts in the ratings.",
       <p>Both teams need a box score, the points must match the final, the number of possessions must be believable, and duplicates are dropped. Games that fail are listed on the <Link href="/status/">status page</Link>.</p>],
-    ["How we test it", "Settings were chosen on 2024–25 and then tested on 2025–26, predicting each game only from earlier ones.",
-      <p>In the test season, we missed the final margin by 9.3 points on average. Using the previous season&apos;s final ratings all year would have missed by 10.6. On Selection Sunday 2026, our order of the 68-team D1 field nearly matched a blend of KenPom, Torvik and Massey.</p>],
+    ["How we test it", "Nothing goes into the ratings or predictions unless it holds up on past games, each predicted only from earlier ones.",
+      <><p>Settings were chosen on 2024–25 and then tested on 2025–26. Some ideas that sound right didn&apos;t help:</p>
+        <Rows rows={[["Favoring recent games", "Strongly was worse; mildly made no difference"], ["Limiting blowouts", "Worse, or no better at the mildest setting"], ["Skipping garbage time", "Worse"], ["Guessing lineups", "Assuming the last game's lineup gave no real gain"]]} />
+        <p>As an outside check, our order of the 68-team D1 field on Selection Sunday 2026 nearly matched a blend of KenPom, Torvik and Massey.</p></>],
   ]],
 ];
 
@@ -97,7 +107,7 @@ export default function Methodology() {
         <section key={sid} id={sid} className="msec">
           <h2 className="h2">{section}</h2>
           <div className="mcards">{entries.map(([t, lead, body, id]) => (
-            <div key={t} id={id} className="panel mcard">{note ? null : <h3>{t}</h3>}<p className="mlead">{lead}</p>{body}</div>
+            <MethodCard key={t} id={id} title={t} lead={lead} fixed={!!note}>{body}</MethodCard>
           ))}</div>
           {note ? <div className="legend">{note}</div> : null}
         </section>

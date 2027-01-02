@@ -12,8 +12,12 @@
   "reports/phase3/backtest.md": "24bf2959fd61"
  },
  "Team ratings": {
-  "page": "fa63f652e629",
+  "page": "7b7beedbc9c6",
   "pipeline/ratings.py:fit,division_games,_solve": "43aa22362ffc"
+ },
+ "Luck and schedule": {
+  "page": "4204f1f897af",
+  "pipeline/ratings.py:compute_luck_sos": "f52041f33409"
  },
  "Last season's role": {
   "page": "7a2c15ee5e9f",
@@ -36,13 +40,13 @@
   "pipeline/season_sim.py": "f5d4e380b2b5"
  },
  "Tournament odds": {
-  "page": "28fd92eb7cef",
+  "page": "46d31dea253f",
   "pipeline/bids.py": "2323005ef79a",
   "pipeline/conf_tourney.py": "de17744bbe5c",
   "reports/phase4/tournament-odds.md": "4685dad47ae3"
  },
  "The projected bracket": {
-  "page": "9b250c69e9f8",
+  "page": "ac1f9ad22a02",
   "pipeline/tournament.py:SEED_WEIGHT,project,_project_d2": "4c9993ddb3de"
  },
  "Bracket simulation": {
@@ -50,7 +54,7 @@
   "pipeline/tournament.py:SIMS,DRIFT,simulate,model,build": "f5b8a8763d7c"
  },
  "The ratings blend": {
-  "page": "f43b040b9600",
+  "page": "dfad32833314",
   "pipeline/composite.py:WEIGHTS,blend": "9ab80f72f009",
   "pipeline/tournament.py:composite": "d744b9044f34",
   "reports/phase4/tournament-weights.md": "b95a32c4330a"
@@ -70,7 +74,7 @@
   "pipeline/seeds.py": "7434c012ccb6"
  },
  "Watch Score": {
-  "page": "059cc5d511e4",
+  "page": "18b7b256a867",
   "pipeline/watch.py": "427fad21a540",
   "site/lib/quality.mjs": "08c1513a8886",
   "site/lib/why.mjs": "408e6aa930b9"
@@ -93,8 +97,12 @@
   "reports/phase5/live-excitement.md": "dbecb159ddb5"
  },
  "BPM": {
-  "page": "769af15c8e66",
+  "page": "3f55e1f436dd",
   "pipeline/bpm.py": "bd4ea245952b"
+ },
+ "ORtg, usage and TS%": {
+  "page": "c727d03181e6",
+  "pipeline/players.py:oliver,season_players": "42e53b3be086"
  },
  "Shot types and on-court numbers": {
   "page": "0a7545a0a432",
@@ -122,8 +130,11 @@
   "pipeline/ingest.py:ingest_game,finalize": "9dd1523a14eb"
  },
  "How we test it": {
-  "page": "41bf069a3d47",
+  "page": "11b074a00494",
   "pipeline/backtest.py": "43163de3324a",
-  "reports/phase3/backtest.md": "24bf2959fd61"
+  "reports/phase3/backtest.md": "24bf2959fd61",
+  "reports/phase4/blowouts-recency.md": "b3bec4db35dd",
+  "reports/phase5/garbage-time.md": "7b1d51e0b0f1",
+  "reports/phase5/absences.md": "3cc3df5f1526"
  }
 }

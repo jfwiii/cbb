@@ -2,6 +2,7 @@
 import { useMemo, useState } from "react";
 import { f1, f3, fmtDate, pctColor, SHADE, signed, useData } from "@/lib/data";
 import { ConfName, CsvButton, DivTabs, Loading, Sparkline, TeamLink, Th, ValRank, ViewToggle } from "@/components/ui";
+import Why from "@/components/Why";
 import { TeamFilterButtons, TeamSearch, useTeamFilters } from "@/components/TeamFilters";
 
 const SHORT = { AdjEM: "Margin", AdjO: "Off", AdjD: "Def", AdjT: "Tempo" };
@@ -115,7 +116,7 @@ function Table({ div, data, asof, setAsof, hist }) {
           <tbody>
             {shown.map((t) => (
               <tr key={t.id}>
-                <td className="rkcell" title={t.rk_lo ? `80% range: ${t.rk_lo}–${t.rk_hi}` : undefined}>{t.rk}</td>
+                <td className="rkcell"><Why title={`No. ${t.rk}`} lines={t.rk_lo ? [`Likely range (80%): ${t.rk_lo}–${t.rk_hi}`] : null}>{t.rk}</Why></td>
                 <td className="name sticky"><TeamLink slug={t.slug} name={t.name} />{t.town ? <span className="town">{t.town}</span> : null}</td>
                 <td className="tl conf">{t.conf ? <a className="tlink" href={`/${div}/conf/${t.conf}/`}><ConfName short={t.conf_short} name={t.conf_name} mid={t.conf_mid} conf={t.conf} /></a> : "—"}</td>
                 <td>{t.w}-{t.l}</td>

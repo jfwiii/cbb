@@ -35,6 +35,7 @@ SOURCES = {
     "Predicted margins": ["reports/phase3/backtest.md"],
     "Win percentages": ["reports/phase3/backtest.md"],
     "Team ratings": ["pipeline/ratings.py:fit,division_games,_solve"],
+    "Luck and schedule": ["pipeline/ratings.py:compute_luck_sos"],
     "Last season's role": ["pipeline/ratings.py:Params,keep_for,prior_for"],
     "Home court": ["pipeline/ratings.py:Params,fit,predict"],
     "Game predictions": ["pipeline/ratings.py:predict,phi,write_predictions"],
@@ -53,19 +54,21 @@ SOURCES = {
     "Live scores": ["site/lib/live.js", "site/lib/feed.mjs", "site/netlify/functions/live.mjs"],
     "Live Excitement": ["site/lib/excite.mjs", "site/lib/live.js", "reports/phase5/live-excitement.md"],
     "BPM": ["pipeline/bpm.py"],
+    "ORtg, usage and TS%": ["pipeline/players.py:oliver,season_players"],
     "Shot types and on-court numbers": ["pipeline/pbp.py", "pipeline/pbp_season.py"],
     "Opponent-adjusted player stats": ["pipeline/opp_adjust.py", "reports/phase5/opponent-adjusted.md"],
     "Missing players": ["pipeline/absences.py", "reports/phase5/absences.md"],
     "Where the data comes from": ["pipeline/espn.py", "pipeline/tips.py", "site/netlify/functions/dispatch-pipeline.mjs"],
     "Checking the box scores": ["pipeline/ingest.py:ingest_game,finalize"],
-    "How we test it": ["pipeline/backtest.py", "reports/phase3/backtest.md"],
+    "How we test it": ["pipeline/backtest.py", "reports/phase3/backtest.md", "reports/phase4/blowouts-recency.md",
+                       "reports/phase5/garbage-time.md", "reports/phase5/absences.md"],
 }
 
 # Plumbing and wording that the page has no reason to cover.
 NOT_DESCRIBED = {
     "pipeline/__init__.py", "pipeline/__main__.py", "pipeline/config.py", "pipeline/crosswalk.py", "pipeline/db.py",
     "pipeline/fetch.py", "pipeline/names.py", "pipeline/ncaa.py", "pipeline/publish.py", "pipeline/team_names.py",
-    "pipeline/conferences.py", "pipeline/glossary.py", "pipeline/players.py", "pipeline/profiles.py",
+    "pipeline/conferences.py", "pipeline/glossary.py", "pipeline/profiles.py",
     "pipeline/site_data.py", "site/lib/clock.mjs", "site/lib/data.js", "site/lib/matchup.mjs",
 }
 
@@ -131,8 +134,7 @@ def facts() -> list[tuple[str, str]]:
         ("Missing players", f"up to {absences.MAX_MISSED} in a row"),
         ("Missing players", f"within the last {({2: 'two'})[absences.BACK_FOR]} games after missing "
                             f"{({3: 'three'})[absences.BACK_MISSED]} or more"),
-        ("How we test it", f"final margin by {ours[1]:.1f} points"),
-        ("How we test it", f"missed by {last[1]:.1f}."),
+        ("The ratings blend", {0.5: "half ours and half Massey's"}[composite.WEIGHTS["d2"]["site"]]),
     ]
     return out
 
